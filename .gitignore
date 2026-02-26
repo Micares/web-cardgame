@@ -1,0 +1,4 @@
+.env
+backend/tmp/
+node_modules/
+frontend/dist/
