@@ -4,5 +4,5 @@ CREATE TABLE cards (
     description     TEXT,
     attack          INTEGER NOT NULL DEFAULT 0,
     defense         INTEGER NOT NULL DEFAULT 0,
-    mana_cost       INTEGER NOT NULL DEFAULT 0,
+    mana_cost       INTEGER NOT NULL DEFAULT 0
 );

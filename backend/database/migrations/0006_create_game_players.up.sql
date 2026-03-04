@@ -13,6 +13,6 @@ CREATE TABLE game_player (
     CONSTRAINT fk_game_player_user
         FOREIGN KEY (user_id)
         REFERENCES users(id)
-        ON DELETE CASCADE,
+        ON DELETE CASCADE
 
 );
