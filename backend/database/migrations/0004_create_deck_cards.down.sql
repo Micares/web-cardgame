@@ -1,1 +1,1 @@
-DROP TABLE IF EXISTS deck_cards CASCADE;
+DROP TABLE IF EXISTS deck_cards;
