@@ -7,9 +7,11 @@ CREATE TABLE deck_cards (
 
     CONSTRAINT fk_deck_cards_deck
         FOREIGN KEY (deck_id)
-        REFERENCES decks(id),
+        REFERENCES decks(id)
+        ON DELETE CASCADE,
 
     CONSTRAINT fk_deck_cards_card
         FOREIGN KEY (card_id)
         REFERENCES cards(id)
+        ON DELETE RESTRICT
 );
