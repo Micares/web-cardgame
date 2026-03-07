@@ -20,6 +20,11 @@ type Card struct {
 	ManaCost    int32
 }
 
+type CardEffect struct {
+	CardID   int64
+	EffectID int64
+}
+
 type Deck struct {
 	ID        int64
 	UserID    int64
@@ -31,6 +36,12 @@ type DeckCard struct {
 	DeckID   int64
 	CardID   int64
 	Quantity int32
+}
+
+type Effect struct {
+	ID          int64
+	Name        string
+	Description string
 }
 
 type Game struct {
