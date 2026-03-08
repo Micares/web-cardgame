@@ -1,0 +1,55 @@
+package repository
+
+import (
+	db "github.com/Micares/web-cardgame/database/generated"
+)
+
+// Repository interface for database operations
+type Repository interface {
+	// User operations
+	CreateUser(username, email, passwordHash string) (db.User, error)
+	GetUser(id int64) (db.User, error)
+	UpdateUser(id int64, username, email string) (db.User, error)
+	DeleteUser(id int64) error
+
+	// Card operations
+	CreateCard(name, description, cardType, rarity string, attack, defense, manaCost int32) (db.Card, error)
+	GetCard(id int64) (db.Card, error)
+	ListCards() ([]db.Card, error)
+
+	// Deck operations
+	CreateDeck(userID int64, name string) (db.Deck, error)
+	GetDeck(id int64) (db.Deck, error)
+	ListDecksByUser(userID int64) ([]db.Deck, error)
+	DeleteDeck(id int64) error
+
+	// DeckCard operations
+	AddCardToDeck(deckID, cardID int64, quantity int32) (db.DeckCard, error)
+	RemoveCardFromDeck(deckID, cardID int64) error
+	ListCardsByDeck(deckID int64) ([]db.DeckCard, error)
+	UpdateCardQuantity(deckID, cardID int64, quantity int32) (db.DeckCard, error)
+
+	// Game operations
+	CreateGame(numberOfPlayers int32) (db.Game, error)
+	GetGame(id int64) (db.Game, error)
+	UpdateGameStatus(id int64, status string) (db.Game, error)
+	SetGameWinner(gameID, winnerID int64) (db.Game, error)
+	ListGamesByUser(userID int64) ([]db.Game, error)
+
+	// GamePlayer operations
+	AddPlayerToGame(gameID, userID int64, position int32) (db.GamePlayer, error)
+	GetPlayersByGame(gameID int64) ([]db.GamePlayer, error)
+	SetPlayerDeck(gameID, userID, deckID int64) (db.GamePlayer, error)
+
+	// Effect operations
+	CreateEffect(name, description string) (db.Effect, error)
+	GetEffect(id int64) (db.Effect, error)
+	ListEffects() ([]db.Effect, error)
+	DeleteEffect(id int64) error
+
+	// CardEffect operations
+	AddEffectToCard(cardID, effectID int64) error
+	RemoveEffectFromCard(cardID, effectID int64) error
+	ListEffectsByCard(cardID int64) ([]db.Effect, error)
+	ListCardsByEffect(effectID int64) ([]db.Card, error)
+}
