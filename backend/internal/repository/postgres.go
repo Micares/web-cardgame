@@ -1,0 +1,203 @@
+package repository
+
+import (
+	"context"
+	"database/sql"
+
+	db "github.com/Micares/web-cardgame/database/generated"
+)
+
+type PostgresRepository struct {
+	queries *db.Queries
+}
+
+func NewPostgresRepository(conn *sql.DB) *PostgresRepository {
+	return &PostgresRepository{queries: db.New(conn)}
+}
+
+// Users
+
+func (r *PostgresRepository) CreateUser(username, email, passwordHash string) (db.User, error) {
+	return r.queries.CreateUser(context.Background(), db.CreateUserParams{
+		Username:     username,
+		Email:        email,
+		PasswordHash: passwordHash,
+	})
+}
+
+func (r *PostgresRepository) GetUser(id int64) (db.User, error) {
+	return r.queries.GetUserByID(context.Background(), id)
+}
+
+func (r *PostgresRepository) UpdateUser(id int64, username, email string) (db.User, error) {
+	return r.queries.UpdateUser(context.Background(), db.UpdateUserParams{
+		ID:       id,
+		Username: username,
+		Email:    email,
+	})
+}
+
+func (r *PostgresRepository) DeleteUser(id int64) error {
+	return r.queries.DeleteUser(context.Background(), id)
+}
+
+// Cards
+
+func (r *PostgresRepository) CreateCard(name, description, cardType, rarity string, attack, defense, manaCost int32) (db.Card, error) {
+	return r.queries.CreateCard(context.Background(), db.CreateCardParams{
+		Name:        name,
+		Description: sql.NullString{String: description, Valid: description != ""},
+		CardType:    cardType,
+		Rarity:      rarity,
+		Attack:      attack,
+		Defense:     defense,
+		ManaCost:    manaCost,
+	})
+}
+
+func (r *PostgresRepository) GetCard(id int64) (db.Card, error) {
+	return r.queries.GetCardByID(context.Background(), id)
+}
+
+func (r *PostgresRepository) ListCards() ([]db.Card, error) {
+	return r.queries.ListCards(context.Background())
+}
+
+//Decks
+
+func (r *PostgresRepository) CreateDeck(userID int64, name string) (db.Deck, error) {
+	return r.queries.CreateDeck(context.Background(), db.CreateDeckParams{
+		UserID: userID,
+		Name:   name,
+	})
+}
+
+func (r *PostgresRepository) GetDeck(id int64) (db.Deck, error) {
+	return r.queries.GetDeckByID(context.Background(), id)
+}
+
+func (r *PostgresRepository) ListDecksByUser(userID int64) ([]db.Deck, error) {
+	return r.queries.ListDecksByUser(context.Background(), userID)
+}
+
+func (r *PostgresRepository) DeleteDeck(id int64) error {
+	return r.queries.DeleteDeck(context.Background(), id)
+}
+
+func (r *PostgresRepository) AddCardToDeck(deckID, cardID int64, quantity int32) (db.DeckCard, error) {
+	return r.queries.AddCardToDeck(context.Background(), db.AddCardToDeckParams{
+		DeckID:   deckID,
+		CardID:   cardID,
+		Quantity: quantity,
+	})
+}
+
+func (r *PostgresRepository) RemoveCardFromDeck(deckID, cardID int64) error {
+	return r.queries.RemoveCardFromDeck(context.Background(), db.RemoveCardFromDeckParams{
+		DeckID: deckID,
+		CardID: cardID,
+	})
+}
+
+func (r *PostgresRepository) ListCardsByDeck(deckID int64) ([]db.ListCardsByDeckRow, error) {
+	return r.queries.ListCardsByDeck(context.Background(), deckID)
+}
+
+func (r *PostgresRepository) UpdateCardQuantity(deckID, cardID int64, quantity int32) (db.DeckCard, error) {
+	return r.queries.UpdateCardQuantity(context.Background(), db.UpdateCardQuantityParams{
+		DeckID:   deckID,
+		CardID:   cardID,
+		Quantity: quantity,
+	})
+}
+
+// Games
+
+func (r *PostgresRepository) CreateGame(numberOfPlayers int32) (db.Game, error) {
+	return r.queries.CreateGame(context.Background(), numberOfPlayers)
+}
+
+func (r *PostgresRepository) GetGame(id int64) (db.Game, error) {
+	return r.queries.GetGameByID(context.Background(), id)
+}
+
+func (r *PostgresRepository) UpdateGameStatus(id int64, status string) (db.Game, error) {
+	return r.queries.UpdateGameStatus(context.Background(), db.UpdateGameStatusParams{
+		ID:     id,
+		Status: status,
+	})
+}
+
+func (r *PostgresRepository) SetGameWinner(gameID, winnerID int64) (db.Game, error) {
+	return r.queries.SetGameWinner(context.Background(), db.SetGameWinnerParams{
+		ID:       gameID,
+		WinnerID: sql.NullInt64{Int64: winnerID, Valid: true},
+	})
+}
+
+func (r *PostgresRepository) ListGamesByUser(userID int64) ([]db.Game, error) {
+	return r.queries.ListGamesByUser(context.Background(), userID)
+}
+
+func (r *PostgresRepository) AddPlayerToGame(gameID, userID int64, position int32) (db.GamePlayer, error) {
+	return r.queries.AddPlayerToGame(context.Background(), db.AddPlayerToGameParams{
+		GameID:   gameID,
+		UserID:   userID,
+		Position: position,
+	})
+}
+
+func (r *PostgresRepository) GetPlayersByGame(gameID int64) ([]db.GetPlayersByGameRow, error) {
+	return r.queries.GetPlayersByGame(context.Background(), gameID)
+}
+
+func (r *PostgresRepository) SetPlayerDeck(gameID, userID, deckID int64) (db.GamePlayer, error) {
+	return r.queries.SetPlayerDeck(context.Background(), db.SetPlayerDeckParams{
+		GameID: gameID,
+		UserID: userID,
+		DeckID: sql.NullInt64{Int64: deckID, Valid: true},
+	})
+}
+
+// Effects
+
+func (r *PostgresRepository) CreateEffect(name, description string) (db.Effect, error) {
+	return r.queries.CreateEffect(context.Background(), db.CreateEffectParams{
+		Name:        name,
+		Description: description,
+	})
+}
+
+func (r *PostgresRepository) GetEffect(id int64) (db.Effect, error) {
+	return r.queries.GetEffectByID(context.Background(), id)
+}
+
+func (r *PostgresRepository) ListEffects() ([]db.Effect, error) {
+	return r.queries.ListEffects(context.Background())
+}
+
+func (r *PostgresRepository) DeleteEffect(id int64) error {
+	return r.queries.DeleteEffect(context.Background(), id)
+}
+
+func (r *PostgresRepository) AddEffectToCard(cardID, effectID int64) error {
+	return r.queries.AddEffectToCard(context.Background(), db.AddEffectToCardParams{
+		CardID:   cardID,
+		EffectID: effectID,
+	})
+}
+
+func (r *PostgresRepository) RemoveEffectFromCard(cardID, effectID int64) error {
+	return r.queries.RemoveEffectFromCard(context.Background(), db.RemoveEffectFromCardParams{
+		CardID:   cardID,
+		EffectID: effectID,
+	})
+}
+
+func (r *PostgresRepository) ListEffectsByCard(cardID int64) ([]db.Effect, error) {
+	return r.queries.ListEffectsByCard(context.Background(), cardID)
+}
+
+func (r *PostgresRepository) ListCardsByEffect(effectID int64) ([]db.Card, error) {
+	return r.queries.ListCardsByEffect(context.Background(), effectID)
+}

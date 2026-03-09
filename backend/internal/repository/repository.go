@@ -26,7 +26,7 @@ type Repository interface {
 	// DeckCard operations
 	AddCardToDeck(deckID, cardID int64, quantity int32) (db.DeckCard, error)
 	RemoveCardFromDeck(deckID, cardID int64) error
-	ListCardsByDeck(deckID int64) ([]db.DeckCard, error)
+	ListCardsByDeck(deckID int64) ([]db.ListCardsByDeckRow, error)
 	UpdateCardQuantity(deckID, cardID int64, quantity int32) (db.DeckCard, error)
 
 	// Game operations
@@ -38,7 +38,7 @@ type Repository interface {
 
 	// GamePlayer operations
 	AddPlayerToGame(gameID, userID int64, position int32) (db.GamePlayer, error)
-	GetPlayersByGame(gameID int64) ([]db.GamePlayer, error)
+	GetPlayersByGame(gameID int64) ([]db.GetPlayersByGameRow, error)
 	SetPlayerDeck(gameID, userID, deckID int64) (db.GamePlayer, error)
 
 	// Effect operations
