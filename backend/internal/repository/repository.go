@@ -8,7 +8,8 @@ import (
 type Repository interface {
 	// User operations
 	CreateUser(username, email, passwordHash string) (db.User, error)
-	GetUser(id int64) (db.User, error)
+	GetUserByID(id int64) (db.User, error)
+	GetUserByEmail(email string) (db.User, error)
 	UpdateUser(id int64, username, email string) (db.User, error)
 	DeleteUser(id int64) error
 

@@ -1,8 +1,110 @@
 package handlers
 
-import "net/http"
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
 
-// Handler interface for all HTTP handlers
-type Handler interface {
-	ServeHTTP(w http.ResponseWriter, r *http.Request)
+	"github.com/Micares/web-cardgame/internal/models"
+	"github.com/Micares/web-cardgame/internal/repository"
+	"github.com/Micares/web-cardgame/internal/services"
+)
+
+type Handler struct {
+	repo repository.Repository
+	auth *services.AuthService
+}
+
+func NewHandler(repo repository.Repository, auth *services.AuthService) *Handler {
+	return &Handler{repo: repo, auth: auth}
+}
+
+func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
+	var req models.RegisterRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if req.Username == "" || req.Email == "" || req.Password == "" {
+		http.Error(w, "username, email and password are required", http.StatusBadRequest)
+		return
+	}
+
+	hash, err := h.auth.HashPassword(req.Password)
+	if err != nil {
+		http.Error(w, "server error", http.StatusInternalServerError)
+		return
+	}
+
+	dbUser, err := h.repo.CreateUser(req.Username, req.Email, hash)
+	if err != nil {
+		if strings.Contains(err.Error(), "unique constraint") {
+			http.Error(w, "email or username already exists", http.StatusConflict)
+			return
+		}
+		http.Error(w, "could not create user", http.StatusInternalServerError)
+		return
+	}
+
+	token, err := h.auth.GenerateToken(dbUser.ID)
+	if err != nil {
+		http.Error(w, "server error", http.StatusInternalServerError)
+		return
+	}
+
+	resp := models.AuthResponse{
+		Token: token,
+		User: models.User{
+			ID:       dbUser.ID,
+			Username: dbUser.Username,
+			Email:    dbUser.Email,
+		},
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	json.NewEncoder(w).Encode(resp)
+}
+
+func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
+	var req models.LoginRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if req.Email == "" || req.Password == "" {
+		http.Error(w, "email and password are required", http.StatusBadRequest)
+		return
+	}
+
+	dbUser, err := h.repo.GetUserByEmail(req.Email)
+	if err != nil {
+		http.Error(w, "invalid email or password", http.StatusUnauthorized)
+		return
+	}
+
+	if !h.auth.CheckPassword(req.Password, dbUser.PasswordHash) {
+		http.Error(w, "invalid email or password", http.StatusUnauthorized)
+		return
+	}
+
+	token, err := h.auth.GenerateToken(dbUser.ID)
+	if err != nil {
+		http.Error(w, "server error", http.StatusInternalServerError)
+		return
+	}
+
+	resp := models.AuthResponse{
+		Token: token,
+		User: models.User{
+			ID:       dbUser.ID,
+			Username: dbUser.Username,
+			Email:    dbUser.Email,
+		},
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(resp)
 }

@@ -25,8 +25,12 @@ func (r *PostgresRepository) CreateUser(username, email, passwordHash string) (d
 	})
 }
 
-func (r *PostgresRepository) GetUser(id int64) (db.User, error) {
+func (r *PostgresRepository) GetUserByID(id int64) (db.User, error) {
 	return r.queries.GetUserByID(context.Background(), id)
+}
+
+func (r *PostgresRepository) GetUserByEmail(email string) (db.User, error) {
+	return r.queries.GetUserByEmail(context.Background(), email)
 }
 
 func (r *PostgresRepository) UpdateUser(id int64, username, email string) (db.User, error) {

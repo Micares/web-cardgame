@@ -7,6 +7,9 @@ import (
 	"os"
 
 	database "github.com/Micares/web-cardgame/database"
+	handlers "github.com/Micares/web-cardgame/internal/handlers"
+	"github.com/Micares/web-cardgame/internal/repository"
+	"github.com/Micares/web-cardgame/internal/services"
 	"github.com/joho/godotenv"
 )
 
@@ -31,7 +34,17 @@ func main() {
 
 	fmt.Printf("Serveur démarré sur le port %s\n", port)
 
+	/// Initialization of repository, services and handlers
+	repo := repository.NewPostgresRepository(db)
+	authService := &services.AuthService{}
+	handler := handlers.NewHandler(repo, authService)
+
+	/// authentification routes
+	http.HandleFunc("/auth/register", handler.Register)
+	http.HandleFunc("/auth/login", handler.Login)
+
 	if err := http.ListenAndServe(":"+port, nil); err != nil {
 		log.Fatal(err)
 	}
+
 }
