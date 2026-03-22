@@ -11,7 +11,7 @@ type Deck struct {
 	CreatedAt time.Time    `json:"created_at"`
 }
 
-// CardInDeck represents a card with its quantity inside a deck
+// CardInDeck represents the quantity of a card inside a deck
 type CardInDeck struct {
 	Card     Card  `json:"card"`
 	Quantity int32 `json:"quantity"`
