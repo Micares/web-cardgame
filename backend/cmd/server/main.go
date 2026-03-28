@@ -41,9 +41,9 @@ func main() {
 	cardHandler := handlers.NewCardHandler(repo)
 
 	/// authentification routes
-	http.HandleFunc("/auth/register", handler.Register)
-	http.HandleFunc("/auth/login", handler.Login)
-	http.HandleFunc("/cards/list", cardHandler.ListCards)
+	http.HandleFunc("POST /auth/register", handler.Register)
+	http.HandleFunc("POST /auth/login", handler.Login)
+	http.HandleFunc("GET /cards", cardHandler.ListCards)
 	http.HandleFunc("GET /cards/{id}", cardHandler.GetCard)
 	http.HandleFunc("POST /cards", cardHandler.CreateCard)
 
