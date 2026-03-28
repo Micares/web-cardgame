@@ -37,11 +37,15 @@ func main() {
 	/// Initialization of repository, services and handlers
 	repo := repository.NewPostgresRepository(db)
 	authService := &services.AuthService{}
-	handler := handlers.NewHandler(repo, authService)
+	handler := handlers.NewAuthHandler(repo, authService)
+	cardHandler := handlers.NewCardHandler(repo)
 
 	/// authentification routes
 	http.HandleFunc("/auth/register", handler.Register)
 	http.HandleFunc("/auth/login", handler.Login)
+	http.HandleFunc("/cards/list", cardHandler.ListCards)
+	http.HandleFunc("GET /cards/{id}", cardHandler.GetCard)
+	http.HandleFunc("POST /cards", cardHandler.CreateCard)
 
 	if err := http.ListenAndServe(":"+port, nil); err != nil {
 		log.Fatal(err)

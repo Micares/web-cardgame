@@ -10,18 +10,18 @@ import (
 	"github.com/Micares/web-cardgame/internal/services"
 )
 
-type Handler struct {
+type AuthHandler struct {
 	repo repository.Repository
 	auth *services.AuthService
 }
 
 //TODO: add more handlers for game logic, user profile, etc.
 
-func NewHandler(repo repository.Repository, auth *services.AuthService) *Handler {
-	return &Handler{repo: repo, auth: auth}
+func NewAuthHandler(repo repository.Repository, auth *services.AuthService) *AuthHandler {
+	return &AuthHandler{repo: repo, auth: auth}
 }
 
-func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
+func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	var req models.RegisterRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
@@ -69,7 +69,7 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(resp)
 }
 
-func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
+func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var req models.LoginRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
