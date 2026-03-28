@@ -1,6 +1,6 @@
 package models
 
-// Card represents a game card
+//TODO: build a version for sort or plain card maybe.
 type Card struct {
 	ID          int64    `json:"id"`
 	Name        string   `json:"name"`

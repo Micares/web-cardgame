@@ -15,6 +15,8 @@ type Handler struct {
 	auth *services.AuthService
 }
 
+//TODO: add more handlers for game logic, user profile, etc.
+
 func NewHandler(repo repository.Repository, auth *services.AuthService) *Handler {
 	return &Handler{repo: repo, auth: auth}
 }

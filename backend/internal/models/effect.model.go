@@ -1,6 +1,7 @@
 package models
 
-// Effect represents the link between a card and its effect
+//TODO: add more fields (duration, target,..) to Effect struct as needed
+// or create separate structs for different types of sort's effects.
 type Effect struct {
 	ID          int64  `json:"id"`
 	Name        string `json:"name"`

@@ -9,10 +9,10 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-// Middleware is a function type for HTTP middleware
 type Middleware func(http.Handler) http.Handler
-
 type contextKey string
+
+//TODO: add CORS middleware, rate limiting for security of login.
 
 const UserIDKey contextKey = "userID"
 
