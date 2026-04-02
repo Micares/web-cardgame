@@ -29,29 +29,41 @@ type Client struct {
 	send   chan []byte // channel pour envoyer des messages
 }
 
-// Hub maintains the set of active clients and broadcasts messages
+// Hub maintains the set of active clients and all active rooms.
 type Hub struct {
-	// Registered clients - using a map for O(1) lookups
-	clients map[*Client]bool
-
-	// Inbound messages from clients to broadcast
-	broadcast chan []byte
-
-	// Register requests from new clients
-	register chan *Client
-
-	// Unregister requests from disconnecting clients
+	rooms      map[string]*Room // roomID -> Room
+	clients    map[*Client]bool
+	broadcast  chan []byte
+	register   chan *Client
 	unregister chan *Client
 }
 
-// newHub creates a new Hub instance
 func newHub() *Hub {
 	return &Hub{
+		rooms:      make(map[string]*Room),
+		clients:    make(map[*Client]bool),
 		broadcast:  make(chan []byte),
 		register:   make(chan *Client),
 		unregister: make(chan *Client),
-		clients:    make(map[*Client]bool),
 	}
+}
+
+// CreateRoom creates a new Room, registers it in the Hub, and starts its run loop.
+// Returns the existing room if the ID is already taken.
+func (h *Hub) CreateRoom(id string) *Room {
+	if room, exists := h.rooms[id]; exists {
+		return room
+	}
+	room := NewRoom(id)
+	h.rooms[id] = room
+	go room.Run()
+	return room
+}
+
+// GetRoom returns the room for the given ID, or false if it doesn't exist.
+func (h *Hub) GetRoom(id string) (*Room, bool) {
+	room, ok := h.rooms[id]
+	return room, ok
 }
 
 // run starts the hub's main loop - call this in a goroutine
@@ -115,8 +127,9 @@ func (c *Client) readPump() {
 			break
 		}
 
-		// Process the message - in this example, we broadcast to all clients
-		c.hub.broadcast <- message
+		if room, ok := c.hub.GetRoom(c.roomID); ok {
+			room.Broadcast(message)
+		}
 	}
 }
 
