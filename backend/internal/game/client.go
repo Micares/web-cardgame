@@ -48,6 +48,33 @@ func newHub() *Hub {
 	}
 }
 
+// NewHub creates a new Hub. Call hub.Run() in a goroutine.
+func NewHub() *Hub {
+	return newHub()
+}
+
+// Run starts the hub's event loop — call this in a goroutine.
+func (h *Hub) Run() {
+	h.run()
+}
+
+// Connect registers a new WebSocket connection to the given room and starts its read/write pumps.
+func (h *Hub) Connect(conn *websocket.Conn, userID int64, roomID string) {
+	c := &Client{
+		hub:    h,
+		conn:   conn,
+		userID: userID,
+		roomID: roomID,
+		send:   make(chan []byte, 256),
+	}
+	h.register <- c
+	if room, ok := h.GetRoom(roomID); ok {
+		room.Join(c)
+	}
+	go c.writePump()
+	go c.readPump()
+}
+
 // CreateRoom creates a new Room, registers it in the Hub, and starts its run loop.
 // Returns the existing room if the ID is already taken.
 func (h *Hub) CreateRoom(id string) *Room {

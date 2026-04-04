@@ -7,6 +7,7 @@ import (
 	"os"
 
 	database "github.com/Micares/web-cardgame/database"
+	"github.com/Micares/web-cardgame/internal/game"
 	handlers "github.com/Micares/web-cardgame/internal/handlers"
 	"github.com/Micares/web-cardgame/internal/repository"
 	"github.com/Micares/web-cardgame/internal/services"
@@ -42,6 +43,10 @@ func main() {
 	gameHandler := handlers.NewGameHandler(repo)
 	deckHandler := handlers.NewDeckHandler(repo)
 
+	hub := game.NewHub()
+	go hub.Run()
+	wsHandler := handlers.NewWebSocketHandler(hub)
+
 	/// authentification routes
 	http.HandleFunc("POST /auth/register", handler.Register)
 	http.HandleFunc("POST /auth/login", handler.Login)
@@ -64,6 +69,8 @@ func main() {
 	http.HandleFunc("GET /decks/{id}/cards", deckHandler.ListCards)
 	http.HandleFunc("POST /decks/{id}/cards", deckHandler.SetCardQuantity)
 	http.HandleFunc("DELETE /decks/{id}/cards/{card_id}", deckHandler.RemoveCard)
+
+	http.HandleFunc("GET /ws/{id_room}", wsHandler.ServeWS)
 
 	if err := http.ListenAndServe(":"+port, nil); err != nil {
 		log.Fatal(err)
