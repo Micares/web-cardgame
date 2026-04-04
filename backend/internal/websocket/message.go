@@ -1,4 +1,4 @@
-package game
+package websocket
 
 import "encoding/json"
 

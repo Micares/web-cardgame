@@ -7,10 +7,10 @@ import (
 	"os"
 
 	database "github.com/Micares/web-cardgame/database"
-	"github.com/Micares/web-cardgame/internal/game"
 	handlers "github.com/Micares/web-cardgame/internal/handlers"
 	"github.com/Micares/web-cardgame/internal/repository"
 	"github.com/Micares/web-cardgame/internal/services"
+	game "github.com/Micares/web-cardgame/internal/websocket"
 	"github.com/joho/godotenv"
 )
 

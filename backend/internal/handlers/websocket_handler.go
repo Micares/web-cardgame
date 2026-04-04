@@ -6,8 +6,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Micares/web-cardgame/internal/game"
 	"github.com/Micares/web-cardgame/internal/middleware"
+	game "github.com/Micares/web-cardgame/internal/websocket"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/gorilla/websocket"
 )
