@@ -14,6 +14,7 @@ const (
 	MsgGameState     MessageType = "game_state"
 	MsgError         MessageType = "error"
 	MsgGameOver      MessageType = "game_over"
+	MsgChangePhase   MessageType = "change_phase"
 )
 
 type Message struct {
