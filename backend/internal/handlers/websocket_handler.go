@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/Micares/web-cardgame/internal/middleware"
-	game "github.com/Micares/web-cardgame/internal/websocket"
+	ws "github.com/Micares/web-cardgame/internal/websocket"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/gorilla/websocket"
 )
@@ -21,10 +21,10 @@ var upgrader = websocket.Upgrader{
 }
 
 type WebSocketHandler struct {
-	hub *game.Hub
+	hub *ws.Hub
 }
 
-func NewWebSocketHandler(hub *game.Hub) *WebSocketHandler {
+func NewWebSocketHandler(hub *ws.Hub) *WebSocketHandler {
 	return &WebSocketHandler{hub: hub}
 }
 

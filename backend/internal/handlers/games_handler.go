@@ -8,6 +8,7 @@ import (
 	"github.com/Micares/web-cardgame/internal/middleware"
 	"github.com/Micares/web-cardgame/internal/models"
 	"github.com/Micares/web-cardgame/internal/repository"
+	ws "github.com/Micares/web-cardgame/internal/websocket"
 )
 
 type GameHandler struct {
@@ -35,6 +36,7 @@ func (h *GameHandler) CreateGame(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
+	ws.NewRoom(strconv.FormatInt(game.ID, 10))
 	json.NewEncoder(w).Encode(game)
 }
 
