@@ -42,6 +42,11 @@ func (p *Player) drawCard() {
 func (p *Player) playCard(cardID int64) bool {
 	for i, card := range p.Hand {
 		if card.ID == cardID {
+			manaCost := card.ManaCost
+			if p.Mana < int(manaCost) {
+				return false // Not enough mana
+			}
+			p.Mana -= int(manaCost)
 			p.Hand = append(p.Hand[:i], p.Hand[i+1:]...)
 			p.Board = append(p.Board, card)
 			return true
@@ -50,20 +55,25 @@ func (p *Player) playCard(cardID int64) bool {
 	return false
 }
 
-func (p *Player) declareAttack(attackerID int64) bool {
-	for _, card := range p.Board {
-		if card.ID == attackerID {
-			return true
-		}
-	}
-	return false
+func (p *Player) takeDamage(amount int) {
+	p.Life -= amount
 }
 
-func (p *Player) declareBlock(blockerID int64) bool {
-	for _, card := range p.Board {
-		if card.ID == blockerID {
-			return true
+func (p *Player) isDefeated() bool {
+	return p.Life <= 0
+}
+
+func (p *Player) destroyCard(cardID int64) {
+	for i, card := range p.Board {
+		if card.ID == cardID {
+			p.Board = append(p.Board[:i], p.Board[i+1:]...)
+			p.Graveyard = append(p.Graveyard, card)
+			return
 		}
 	}
-	return false
+}
+
+func (p *Player) destroyAllCards() {
+	p.Graveyard = append(p.Graveyard, p.Board...)
+	p.Board = []models.Card{}
 }

@@ -6,6 +6,7 @@ const (
 	PhaseStart  Phase = "start"
 	PhaseMain   Phase = "main"
 	PhaseCombat Phase = "combat"
+	PhaseSecond Phase = "second"
 	PhaseEnd    Phase = "end"
 )
 
