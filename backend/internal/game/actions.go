@@ -37,3 +37,7 @@ func (s *State) EndTurn(playerID int64) {
 func (s *State) startCombat() {
 	s.Phase = PhaseCombat
 }
+
+func (s *State) skipCombat() {
+	s.Phase = PhaseSecond
+}
