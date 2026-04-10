@@ -9,7 +9,7 @@ func (s *State) PlayCard(playerID int64, cardID int64) bool {
 		return false // Not player's turn or wrong phase
 	}
 	player := s.Players[playerID]
-	//TODO: Add logic for sort, card effects and interactions
+	//TODO [WCG-13]: Add logic for sort, card effects and interactions
 	return player.playCard(cardID)
 }
 
@@ -22,7 +22,7 @@ func (s *State) Attack(playerAttackerID int64, playerDefenderID int64, attackers
 	for _, attacker := range attackers {
 		damage += int(attacker.Attack)
 	}
-	//TODO: Add logic for defender's cards and abilities that might reduce damage
+	//TODO [WCG-14]: Add logic for defender's cards and abilities that might reduce damage
 	defender.takeDamage(damage)
 	s.Phase = PhaseSecond
 }

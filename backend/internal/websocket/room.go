@@ -8,7 +8,7 @@ type Room struct {
 	register   chan *Client
 	unregister chan *Client
 	broadcast  chan []byte
-	// TODO: game state goes here (deck, hands, turn, phase, etc.)
+	// TODO [WCG-12]: game state goes here (deck, hands, turn, phase, etc.)
 }
 
 func NewRoom(id string) *Room {

@@ -17,7 +17,7 @@ func NewCardHandler(repo repository.Repository) *CardHandler {
 	return &CardHandler{repo: repo}
 }
 
-// TODO: make a version that list only cards owned by the user
+// TODO [WCG-2]: make a version that list only cards owned by the user
 func (h *CardHandler) ListCards(w http.ResponseWriter, r *http.Request) {
 	cards, err := h.repo.ListCards()
 	if err != nil {
@@ -48,7 +48,7 @@ func (h *CardHandler) GetCard(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(card)
 }
 
-// TODO: add authentication and authorization checks for admin users only
+// TODO [WCG-3]: add authentication and authorization checks for admin users only
 func (h *CardHandler) CreateCard(w http.ResponseWriter, r *http.Request) {
 	var req models.CreateCardRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {

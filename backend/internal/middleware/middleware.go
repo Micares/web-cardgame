@@ -12,7 +12,7 @@ import (
 type Middleware func(http.Handler) http.Handler
 type contextKey string
 
-//TODO: add CORS middleware, rate limiting for security of login.
+//TODO [WCG-5]: add CORS middleware, rate limiting for security of login.
 
 const UserIDKey contextKey = "userID"
 

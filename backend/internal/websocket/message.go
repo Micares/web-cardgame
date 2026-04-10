@@ -23,7 +23,7 @@ type Message struct {
 	Payload json.RawMessage `json:"payload"`
 }
 
-//TODO: Make specific payload structs for each message type if needed
+//TODO [WCG-11]: Make specific payload structs for each message type if needed
 type Response struct {
 	Type    MessageType `json:"type"`
 	Payload any         `json:"payload"`

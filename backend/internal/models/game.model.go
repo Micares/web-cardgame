@@ -12,12 +12,12 @@ type Game struct {
 	WinnerID        *int64     `json:"winner_id,omitempty"`
 }
 
-//TODO: add other parameters like game mode, etc.
+//TODO [WCG-9]: add other parameters like game mode, etc.
 type CreateGameRequest struct {
 	NumberOfPlayers int32 `json:"number_of_players"`
 }
 
-//TODO: make status an enum
+//TODO [WCG-10]: make status an enum
 type UpdateStatusRequest struct {
 	Status string `json:"status"`
 }

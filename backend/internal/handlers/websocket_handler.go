@@ -16,7 +16,7 @@ var upgrader = websocket.Upgrader{
 	ReadBufferSize:  1024,
 	WriteBufferSize: 1024,
 	CheckOrigin: func(r *http.Request) bool {
-		return true // TODO: restreindre les origines (des sites autre que le mien) en production
+		return true // TODO [WCG-4]: restreindre les origines (des sites autre que le mien) en production
 	},
 }
 
