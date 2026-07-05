@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"os"
 
 	database "github.com/Micares/web-cardgame/database"
+	"github.com/Micares/web-cardgame/internal/config"
 	handlers "github.com/Micares/web-cardgame/internal/handlers"
 	middleware "github.com/Micares/web-cardgame/internal/middleware"
 	"github.com/Micares/web-cardgame/internal/repository"
@@ -21,10 +21,8 @@ func main() {
 		log.Println("Pas de fichier .env trouvé")
 	}
 
-	port := os.Getenv("APP_PORT")
-	if port == "" {
-		port = "8080"
-	}
+	cfg := config.LoadConfig()
+	port := cfg.Port
 
 	db, err := database.Connect()
 	if err != nil {
@@ -40,73 +38,66 @@ func main() {
 	repo := repository.NewPostgresRepository(db)
 	authService := &services.AuthService{}
 	handler := handlers.NewAuthHandler(repo, authService)
-	cardHandler := handlers.NewCardHandler(repo)
-	gameHandler := handlers.NewGameHandler(repo)
+	cardHandler := handlers.NewCardHandler(repo, cfg.AdminUserIDs)
 	deckHandler := handlers.NewDeckHandler(repo)
 
-	hub := game.NewHub()
+	hub := game.NewHub(repo)
 	go hub.Run()
-	wsHandler := handlers.NewWebSocketHandler(hub)
+	gameHandler := handlers.NewGameHandler(repo, hub)
+	wsHandler := handlers.NewWebSocketHandler(hub, cfg.AllowedOrigins)
 
-//Routes publiques
-http.HandleFunc("POST /auth/register", handler.Register)
-http.HandleFunc("POST /auth/login", handler.Login)
+	cors := middleware.NewCORSMiddleware(cfg.AllowedOrigins)
 
-http.HandleFunc("GET /cards", cardHandler.ListCards)
-http.HandleFunc("GET /cards/{id}", cardHandler.GetCard)
+	// Routes publiques (toujours passées par CORS pour que le préflight du navigateur fonctionne)
+	http.Handle("POST /auth/register", middleware.Chain(http.HandlerFunc(handler.Register), cors))
+	http.Handle("POST /auth/login", middleware.Chain(http.HandlerFunc(handler.Login), cors))
 
-http.HandleFunc("GET /games/{id}", gameHandler.GetGame)
-http.HandleFunc("GET /games/{id}/players", gameHandler.GetPlayers)
+	http.Handle("GET /cards", middleware.Chain(http.HandlerFunc(cardHandler.ListCards), cors))
+	http.Handle("GET /cards/{id}", middleware.Chain(http.HandlerFunc(cardHandler.GetCard), cors))
 
-http.HandleFunc("GET /decks/{id}", deckHandler.GetDeck)
-http.HandleFunc("GET /decks/{id}/cards", deckHandler.ListCards)
+	http.Handle("GET /games/{id}", middleware.Chain(http.HandlerFunc(gameHandler.GetGame), cors))
+	http.Handle("GET /games/{id}/players", middleware.Chain(http.HandlerFunc(gameHandler.GetPlayers), cors))
 
-http.HandleFunc("GET /ws/{id_room}", wsHandler.ServeWS)
+	http.Handle("GET /decks/{id}/cards", middleware.Chain(http.HandlerFunc(deckHandler.ListCards), cors))
 
+	http.Handle("GET /ws/{id_room}", middleware.Chain(http.HandlerFunc(wsHandler.ServeWS), cors))
 
-// Routes protégées
-http.Handle("POST /cards/create",middleware.Chain(
-		http.HandlerFunc(cardHandler.CreateCard),middleware.AuthMiddleware,
-	),
-)
+	// Routes protégées (CORS puis JWT)
+	http.Handle("POST /cards/create", middleware.Chain(
+		http.HandlerFunc(cardHandler.CreateCard), cors, middleware.AuthMiddleware,
+	))
 
-http.Handle("POST /games/create",middleware.Chain(
-		http.HandlerFunc(gameHandler.CreateGame),middleware.AuthMiddleware,
-	),
-)
-http.Handle("POST /games/{id}/join",middleware.Chain(
-		http.HandlerFunc(gameHandler.JoinGame),middleware.AuthMiddleware,
-	),
-)
-http.Handle("POST /games/{id}/status",middleware.Chain(
-		http.HandlerFunc(gameHandler.UpdateStatus),middleware.AuthMiddleware,
-	),
-)
-http.Handle("POST /games/{id}/set_deck/{user_id}",middleware.Chain(
-		http.HandlerFunc(gameHandler.SetPlayerDeck),middleware.AuthMiddleware,
-	),
-)
+	http.Handle("POST /games/create", middleware.Chain(
+		http.HandlerFunc(gameHandler.CreateGame), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("POST /games/{id}/join", middleware.Chain(
+		http.HandlerFunc(gameHandler.JoinGame), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("POST /games/{id}/status", middleware.Chain(
+		http.HandlerFunc(gameHandler.UpdateStatus), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("POST /games/{id}/set_deck/{user_id}", middleware.Chain(
+		http.HandlerFunc(gameHandler.SetPlayerDeck), cors, middleware.AuthMiddleware,
+	))
 
-http.Handle("POST /decks/create",middleware.Chain(
-		http.HandlerFunc(deckHandler.CreateDeck),middleware.AuthMiddleware,
-	),
-)
-http.Handle("GET /decks",middleware.Chain(
-		http.HandlerFunc(deckHandler.ListDecks),middleware.AuthMiddleware,
-	),
-)
-http.Handle("DELETE /decks/{id}",middleware.Chain(
-		http.HandlerFunc(deckHandler.DeleteDeck),middleware.AuthMiddleware,
-	),
-)
-http.Handle("POST /decks/{id}/cards",middleware.Chain(
-		http.HandlerFunc(deckHandler.SetCardQuantity),middleware.AuthMiddleware,
-	),
-)
-http.Handle("DELETE /decks/{id}/cards/{card_id}",middleware.Chain(
-		http.HandlerFunc(deckHandler.RemoveCard),middleware.AuthMiddleware,
-	),
-)
+	http.Handle("POST /decks/create", middleware.Chain(
+		http.HandlerFunc(deckHandler.CreateDeck), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("GET /decks", middleware.Chain(
+		http.HandlerFunc(deckHandler.ListDecks), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("GET /decks/{id}", middleware.Chain(
+		http.HandlerFunc(deckHandler.GetDeck), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("DELETE /decks/{id}", middleware.Chain(
+		http.HandlerFunc(deckHandler.DeleteDeck), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("POST /decks/{id}/cards", middleware.Chain(
+		http.HandlerFunc(deckHandler.SetCardQuantity), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("DELETE /decks/{id}/cards/{card_id}", middleware.Chain(
+		http.HandlerFunc(deckHandler.RemoveCard), cors, middleware.AuthMiddleware,
+	))
 
 	if err := http.ListenAndServe(":"+port, nil); err != nil {
 		log.Fatal(err)

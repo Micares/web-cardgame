@@ -2,21 +2,43 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
+	"math/rand"
 	"net/http"
+	"sort"
 	"strconv"
 
+	db "github.com/Micares/web-cardgame/database/generated"
+	"github.com/Micares/web-cardgame/internal/game"
 	"github.com/Micares/web-cardgame/internal/middleware"
 	"github.com/Micares/web-cardgame/internal/models"
 	"github.com/Micares/web-cardgame/internal/repository"
 	ws "github.com/Micares/web-cardgame/internal/websocket"
 )
 
-type GameHandler struct {
-	repo repository.Repository
+// startingLife/minDeckSize are MVP constants for a match's initial state.
+const (
+	startingLife = 20
+	minDeckSize  = 20
+)
+
+// isParticipant reports whether userID is one of the game's players.
+func isParticipant(players []db.GetPlayersByGameRow, userID int64) bool {
+	for _, p := range players {
+		if p.UserID == userID {
+			return true
+		}
+	}
+	return false
 }
 
-func NewGameHandler(repo repository.Repository) *GameHandler {
-	return &GameHandler{repo: repo}
+type GameHandler struct {
+	repo repository.Repository
+	hub  *ws.Hub
+}
+
+func NewGameHandler(repo repository.Repository, hub *ws.Hub) *GameHandler {
+	return &GameHandler{repo: repo, hub: hub}
 }
 
 func (h *GameHandler) CreateGame(w http.ResponseWriter, r *http.Request) {
@@ -34,9 +56,9 @@ func (h *GameHandler) CreateGame(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not create game", http.StatusInternalServerError)
 		return
 	}
+	h.hub.CreateRoom(strconv.FormatInt(game.ID, 10))
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	ws.NewRoom(strconv.FormatInt(game.ID, 10))
 	json.NewEncoder(w).Encode(game)
 }
 
@@ -92,6 +114,11 @@ func (h *GameHandler) JoinGame(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *GameHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		http.Error(w, "invalid game id", http.StatusBadRequest)
@@ -106,16 +133,93 @@ func (h *GameHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "status is required", http.StatusBadRequest)
 		return
 	}
-	game, err := h.repo.UpdateGameStatus(id, req.Status)
+	players, err := h.repo.GetPlayersByGame(id)
+	if err != nil {
+		http.Error(w, "server error", http.StatusInternalServerError)
+		return
+	}
+	if !isParticipant(players, userID) {
+		http.Error(w, "forbidden: not a participant of this game", http.StatusForbidden)
+		return
+	}
+	if req.Status == "ongoing" {
+		if err := h.startGame(id, players); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+	}
+	updatedGame, err := h.repo.UpdateGameStatus(id, req.Status)
 	if err != nil {
 		http.Error(w, "could not update game status", http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(game)
+	json.NewEncoder(w).Encode(updatedGame)
+}
+
+// startGame builds the in-memory match state (shuffled hands, turn order, starting
+// life/mana) from each player's chosen deck and installs it on the game's room.
+func (h *GameHandler) startGame(gameID int64, players []db.GetPlayersByGameRow) error {
+	room, ok := h.hub.GetRoom(strconv.FormatInt(gameID, 10))
+	if !ok {
+		return fmt.Errorf("game room not found")
+	}
+
+	sort.Slice(players, func(i, j int) bool { return players[i].Position < players[j].Position })
+
+	statePlayers := make(map[int64]*game.Player, len(players))
+	turnOrder := make([]int64, 0, len(players))
+	for _, p := range players {
+		if !p.DeckID.Valid {
+			return fmt.Errorf("player %d has not selected a deck", p.UserID)
+		}
+		rows, err := h.repo.ListCardsByDeck(p.DeckID.Int64)
+		if err != nil {
+			return fmt.Errorf("could not load deck for player %d: %w", p.UserID, err)
+		}
+		deck := expandDeck(rows)
+		if len(deck) < minDeckSize {
+			return fmt.Errorf("player %d's deck has fewer than %d cards", p.UserID, minDeckSize)
+		}
+		rand.Shuffle(len(deck), func(i, j int) { deck[i], deck[j] = deck[j], deck[i] })
+		statePlayers[p.UserID] = game.NewPlayer(p.UserID, deck, startingLife, 0)
+		turnOrder = append(turnOrder, p.UserID)
+	}
+
+	room.SetState(game.NewState(gameID, statePlayers, turnOrder))
+	return nil
+}
+
+// expandDeck turns deck rows (one row per distinct card, with a quantity) into a
+// flat list of individual card copies to draw from.
+func expandDeck(rows []db.ListCardsByDeckRow) []models.Card {
+	var deck []models.Card
+	for _, row := range rows {
+		card := models.Card{
+			ID:       row.ID,
+			Name:     row.Name,
+			CardType: row.CardType,
+			Rarity:   row.Rarity,
+			Attack:   row.Attack,
+			Defense:  row.Defense,
+			ManaCost: row.ManaCost,
+		}
+		if row.Description.Valid {
+			card.Description = row.Description.String
+		}
+		for i := int32(0); i < row.Quantity; i++ {
+			deck = append(deck, card)
+		}
+	}
+	return deck
 }
 
 func (h *GameHandler) SetPlayerDeck(w http.ResponseWriter, r *http.Request) {
+	callerID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
 	gameID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		http.Error(w, "invalid game id", http.StatusBadRequest)
@@ -124,6 +228,19 @@ func (h *GameHandler) SetPlayerDeck(w http.ResponseWriter, r *http.Request) {
 	userID, err := strconv.ParseInt(r.PathValue("user_id"), 10, 64)
 	if err != nil {
 		http.Error(w, "invalid user id", http.StatusBadRequest)
+		return
+	}
+	if callerID != userID {
+		http.Error(w, "forbidden: can only set your own deck", http.StatusForbidden)
+		return
+	}
+	players, err := h.repo.GetPlayersByGame(gameID)
+	if err != nil {
+		http.Error(w, "server error", http.StatusInternalServerError)
+		return
+	}
+	if !isParticipant(players, userID) {
+		http.Error(w, "forbidden: not a participant of this game", http.StatusForbidden)
 		return
 	}
 

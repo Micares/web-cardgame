@@ -5,16 +5,18 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/Micares/web-cardgame/internal/middleware"
 	"github.com/Micares/web-cardgame/internal/models"
 	"github.com/Micares/web-cardgame/internal/repository"
 )
 
 type CardHandler struct {
-	repo repository.Repository
+	repo     repository.Repository
+	adminIDs map[int64]bool
 }
 
-func NewCardHandler(repo repository.Repository) *CardHandler {
-	return &CardHandler{repo: repo}
+func NewCardHandler(repo repository.Repository, adminIDs map[int64]bool) *CardHandler {
+	return &CardHandler{repo: repo, adminIDs: adminIDs}
 }
 
 // TODO [WCG-2]: make a version that list only cards owned by the user
@@ -48,8 +50,17 @@ func (h *CardHandler) GetCard(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(card)
 }
 
-// TODO [WCG-3]: add authentication and authorization checks for admin users only
 func (h *CardHandler) CreateCard(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if !h.adminIDs[userID] {
+		http.Error(w, "forbidden: admin only", http.StatusForbidden)
+		return
+	}
+
 	var req models.CreateCardRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "invalid request body", http.StatusBadRequest)

@@ -46,6 +46,11 @@ func (h *DeckHandler) CreateDeck(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *DeckHandler) GetDeck(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		http.Error(w, "invalid deck id", http.StatusBadRequest)
@@ -54,6 +59,10 @@ func (h *DeckHandler) GetDeck(w http.ResponseWriter, r *http.Request) {
 	deck, err := h.repo.GetDeck(id)
 	if err != nil {
 		http.Error(w, "deck not found", http.StatusNotFound)
+		return
+	}
+	if deck.UserID != userID {
+		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -76,9 +85,23 @@ func (h *DeckHandler) ListDecks(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *DeckHandler) DeleteDeck(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		http.Error(w, "invalid deck id", http.StatusBadRequest)
+		return
+	}
+	deck, err := h.repo.GetDeck(id)
+	if err != nil {
+		http.Error(w, "deck not found", http.StatusNotFound)
+		return
+	}
+	if deck.UserID != userID {
+		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
 	if err := h.repo.DeleteDeck(id); err != nil {
@@ -89,9 +112,23 @@ func (h *DeckHandler) DeleteDeck(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *DeckHandler) SetCardQuantity(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
 	deckID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		http.Error(w, "invalid deck id", http.StatusBadRequest)
+		return
+	}
+	deck, err := h.repo.GetDeck(deckID)
+	if err != nil {
+		http.Error(w, "deck not found", http.StatusNotFound)
+		return
+	}
+	if deck.UserID != userID {
+		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
 	var req models.DeckCardRequest
@@ -124,6 +161,11 @@ func (h *DeckHandler) SetCardQuantity(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *DeckHandler) RemoveCard(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
 	deckID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		http.Error(w, "invalid deck id", http.StatusBadRequest)
@@ -132,6 +174,15 @@ func (h *DeckHandler) RemoveCard(w http.ResponseWriter, r *http.Request) {
 	cardID, err := strconv.ParseInt(r.PathValue("card_id"), 10, 64)
 	if err != nil {
 		http.Error(w, "invalid card id", http.StatusBadRequest)
+		return
+	}
+	deck, err := h.repo.GetDeck(deckID)
+	if err != nil {
+		http.Error(w, "deck not found", http.StatusNotFound)
+		return
+	}
+	if deck.UserID != userID {
+		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
 	if err := h.repo.RemoveCardFromDeck(deckID, cardID); err != nil {
