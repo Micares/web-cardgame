@@ -1,6 +1,17 @@
 package websocket
 
-import "log"
+import (
+	"encoding/json"
+	"log"
+
+	"github.com/Micares/web-cardgame/internal/game"
+	"github.com/Micares/web-cardgame/internal/repository"
+)
+
+type actionMessage struct {
+	sender *Client
+	raw    []byte
+}
 
 type Room struct {
 	ID         string
@@ -8,26 +19,45 @@ type Room struct {
 	register   chan *Client
 	unregister chan *Client
 	broadcast  chan []byte
-	// TODO [WCG-12]: game state goes here (deck, hands, turn, phase, etc.)
+	actions    chan actionMessage
+	setState   chan *game.State
+	repo       repository.Repository
+	state      *game.State
 }
 
-func NewRoom(id string) *Room {
+func NewRoom(id string, repo repository.Repository) *Room {
 	return &Room{
 		ID:         id,
 		clients:    make(map[*Client]bool),
 		register:   make(chan *Client),
 		unregister: make(chan *Client),
 		broadcast:  make(chan []byte),
+		actions:    make(chan actionMessage),
+		setState:   make(chan *game.State),
+		repo:       repo,
 	}
 }
 
-// Run starts the room's event loop — call this in a goroutine.
+// Run starts the room's event loop — call this in a goroutine. All game-state
+// mutation happens inside this single goroutine, so it never needs a mutex.
 func (r *Room) Run() {
 	for {
 		select {
 		case client := <-r.register:
 			r.clients[client] = true
 			log.Printf("[room %s] client joined. total: %d", r.ID, len(r.clients))
+			// A client connecting after the match has started (or reconnecting)
+			// otherwise never hears about the game until the next action broadcast.
+			if r.state != nil {
+				if data, ok := r.marshalState(); ok {
+					select {
+					case client.send <- data:
+					default:
+						close(client.send)
+						delete(r.clients, client)
+					}
+				}
+			}
 
 		case client := <-r.unregister:
 			if _, ok := r.clients[client]; ok {
@@ -37,15 +67,13 @@ func (r *Room) Run() {
 			}
 
 		case msg := <-r.broadcast:
-			for client := range r.clients {
-				select {
-				case client.send <- msg:
-				default:
-					// Client's buffer is full — drop it and clean up.
-					close(client.send)
-					delete(r.clients, client)
-				}
-			}
+			r.broadcastRaw(msg)
+
+		case s := <-r.setState:
+			r.state = s
+
+		case am := <-r.actions:
+			r.handleRaw(am.sender, am.raw)
 		}
 	}
 }
@@ -78,4 +106,145 @@ func (r *Room) SendTo(userID int64, msg []byte) {
 			return
 		}
 	}
+}
+
+// SetState installs the live game.State for this room once a match starts (goroutine-safe).
+func (r *Room) SetState(s *game.State) {
+	r.setState <- s
+}
+
+// Dispatch enqueues a raw client message for parsing/handling inside Run() (goroutine-safe).
+func (r *Room) Dispatch(sender *Client, raw []byte) {
+	r.actions <- actionMessage{sender: sender, raw: raw}
+}
+
+// broadcastRaw sends msg directly to every client in the room. Only safe to call
+// from within Run()'s own goroutine (e.g. from handleRaw/checkGameOver), since it
+// touches r.clients directly instead of going through the broadcast channel —
+// sending on r.broadcast from inside Run() would deadlock (nothing else is
+// selecting on it while Run() is busy handling the current case).
+func (r *Room) broadcastRaw(msg []byte) {
+	for client := range r.clients {
+		select {
+		case client.send <- msg:
+		default:
+			close(client.send)
+			delete(r.clients, client)
+		}
+	}
+}
+
+func (r *Room) handleRaw(sender *Client, raw []byte) {
+	var msg Message
+	if err := json.Unmarshal(raw, &msg); err != nil {
+		r.sendError(sender, "invalid message format")
+		return
+	}
+	r.handleMessage(sender, msg)
+}
+
+func (r *Room) handleMessage(sender *Client, msg Message) {
+	if r.state == nil {
+		r.sendError(sender, "game has not started yet")
+		return
+	}
+	if r.state.Finished {
+		r.sendError(sender, "game is already over")
+		return
+	}
+
+	switch msg.Type {
+	case MsgJoinGame:
+		// No-op: REST JoinGame + hub.Connect/room.Join already handle joining the room.
+
+	case MsgPlayCard:
+		var payload PlayCardPayload
+		if err := json.Unmarshal(msg.Payload, &payload); err != nil {
+			r.sendError(sender, "invalid play_card payload")
+			return
+		}
+		if !r.state.PlayCard(sender.userID, payload.CardID) {
+			r.sendError(sender, "cannot play that card")
+			return
+		}
+		r.broadcastState()
+
+	case MsgChangePhase:
+		if r.state.CurrentPlayer != sender.userID {
+			r.sendError(sender, "not your turn")
+			return
+		}
+		r.state.NextPhase()
+		r.broadcastState()
+
+	case MsgDeclareAttack:
+		var payload DeclareAttackPayload
+		if err := json.Unmarshal(msg.Payload, &payload); err != nil {
+			r.sendError(sender, "invalid declare_attack payload")
+			return
+		}
+		if !r.state.Attack(sender.userID, payload.DefenderID, payload.AttackerCardIDs) {
+			r.sendError(sender, "illegal attack")
+			return
+		}
+		r.broadcastState()
+		r.checkGameOver()
+
+	case MsgEndTurn:
+		if !r.state.EndTurn(sender.userID) {
+			r.sendError(sender, "not your turn")
+			return
+		}
+		r.state.NextPhase() // PhaseEnd -> endTurn(): rotates to the next player, resets to PhaseStart
+		r.state.NextPhase() // PhaseStart -> handleStart(): draws a card, grants mana, moves to PhaseMain
+		r.broadcastState()
+
+	default:
+		r.sendError(sender, "unknown message type")
+	}
+}
+
+func (r *Room) checkGameOver() {
+	winnerID, over := r.state.Winner()
+	if !over {
+		return
+	}
+	r.state.Finished = true
+	if r.repo != nil {
+		if _, err := r.repo.SetGameWinner(r.state.GameID, winnerID); err != nil {
+			log.Printf("[room %s] failed to record winner: %v", r.ID, err)
+		}
+	}
+	resp := Response{Type: MsgGameOver, Payload: map[string]int64{"winner_id": winnerID}}
+	data, err := json.Marshal(resp)
+	if err != nil {
+		log.Printf("[room %s] failed to marshal game_over: %v", r.ID, err)
+		return
+	}
+	r.broadcastRaw(data)
+}
+
+func (r *Room) broadcastState() {
+	if data, ok := r.marshalState(); ok {
+		r.broadcastRaw(data)
+	}
+}
+
+func (r *Room) marshalState() ([]byte, bool) {
+	resp := Response{Type: MsgGameState, Payload: r.state}
+	data, err := json.Marshal(resp)
+	if err != nil {
+		log.Printf("[room %s] failed to marshal game_state: %v", r.ID, err)
+		return nil, false
+	}
+	return data, true
+}
+
+func (r *Room) sendError(c *Client, message string) {
+	resp := Response{Type: MsgError, Error: message}
+	data, err := json.Marshal(resp)
+	if err != nil {
+		return
+	}
+	r.SendTo(c.userID, data)
 }

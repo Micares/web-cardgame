@@ -1,4 +1,5 @@
 .env
+.vscode
 backend/tmp/
 node_modules/
 frontend/dist/

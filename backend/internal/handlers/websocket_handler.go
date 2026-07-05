@@ -3,29 +3,44 @@ package handlers
 import (
 	"log"
 	"net/http"
-	"os"
 	"strings"
 
 	"github.com/Micares/web-cardgame/internal/middleware"
 	ws "github.com/Micares/web-cardgame/internal/websocket"
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/gorilla/websocket"
 )
 
-var upgrader = websocket.Upgrader{
-	ReadBufferSize:  1024,
-	WriteBufferSize: 1024,
-	CheckOrigin: func(r *http.Request) bool {
-		return true // TODO [WCG-4]: restreindre les origines (des sites autre que le mien) en production
-	},
-}
-
 type WebSocketHandler struct {
-	hub *ws.Hub
+	hub      *ws.Hub
+	upgrader websocket.Upgrader
 }
 
-func NewWebSocketHandler(hub *ws.Hub) *WebSocketHandler {
-	return &WebSocketHandler{hub: hub}
+// NewWebSocketHandler builds the handler. allowedOrigins restricts the WS handshake's
+// Origin header the same way middleware.NewCORSMiddleware restricts REST calls; an
+// empty list falls back to allowing any origin (dev-friendly default).
+func NewWebSocketHandler(hub *ws.Hub, allowedOrigins []string) *WebSocketHandler {
+	allowed := make(map[string]bool, len(allowedOrigins))
+	for _, o := range allowedOrigins {
+		allowed[o] = true
+	}
+	permissive := len(allowed) == 0
+	if permissive {
+		log.Println("WebSocket: no FRONTEND_ORIGIN configured, allowing any origin (set FRONTEND_ORIGIN in production)")
+	}
+
+	return &WebSocketHandler{
+		hub: hub,
+		upgrader: websocket.Upgrader{
+			ReadBufferSize:  1024,
+			WriteBufferSize: 1024,
+			CheckOrigin: func(r *http.Request) bool {
+				if permissive {
+					return true
+				}
+				return allowed[r.Header.Get("Origin")]
+			},
+		},
+	}
 }
 
 func (h *WebSocketHandler) ServeWS(w http.ResponseWriter, r *http.Request) {
@@ -44,7 +59,7 @@ func (h *WebSocketHandler) ServeWS(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "room not found", http.StatusNotFound)
 		return
 	}
-	conn, err := upgrader.Upgrade(w, r, nil)
+	conn, err := h.upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		log.Printf("websocket upgrade error: %v", err)
 		return
@@ -53,6 +68,10 @@ func (h *WebSocketHandler) ServeWS(w http.ResponseWriter, r *http.Request) {
 	h.hub.Connect(conn, userID, roomID)
 }
 
+// userIDFromRequest resolves the caller's userID either from the request context
+// (set by middleware.AuthMiddleware, though the /ws route isn't wrapped by it) or,
+// since a browser WebSocket handshake can't carry a custom Authorization header,
+// from a ?token= query parameter — both paths share middleware.ParseJWT.
 func userIDFromRequest(r *http.Request) (int64, bool) {
 	if id, ok := r.Context().Value(middleware.UserIDKey).(int64); ok {
 		return id, true
@@ -70,22 +89,9 @@ func userIDFromRequest(r *http.Request) (int64, bool) {
 		return 0, false
 	}
 
-	token, err := jwt.Parse(rawToken, func(t *jwt.Token) (interface{}, error) {
-		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, jwt.ErrSignatureInvalid
-		}
-		return []byte(os.Getenv("JWT_SECRET")), nil
-	})
-	if err != nil || !token.Valid {
+	userID, err := middleware.ParseJWT(rawToken)
+	if err != nil {
 		return 0, false
 	}
-	claims, ok := token.Claims.(jwt.MapClaims)
-	if !ok {
-		return 0, false
-	}
-	userID, ok := claims["userID"].(float64)
-	if !ok {
-		return 0, false
-	}
-	return int64(userID), true
+	return userID, true
 }

@@ -23,9 +23,20 @@ type Message struct {
 	Payload json.RawMessage `json:"payload"`
 }
 
-//TODO [WCG-11]: Make specific payload structs for each message type if needed
 type Response struct {
 	Type    MessageType `json:"type"`
 	Payload any         `json:"payload"`
 	Error   string      `json:"error,omitempty"`
+}
+
+// PlayCardPayload is the Message.Payload shape for MsgPlayCard.
+type PlayCardPayload struct {
+	CardID int64 `json:"card_id"`
+}
+
+// DeclareAttackPayload is the Message.Payload shape for MsgDeclareAttack.
+// AttackerCardIDs are resolved server-side against the attacker's own board.
+type DeclareAttackPayload struct {
+	DefenderID      int64   `json:"defender_id"`
+	AttackerCardIDs []int64 `json:"attacker_card_ids"`
 }

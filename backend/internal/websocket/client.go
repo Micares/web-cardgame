@@ -4,6 +4,7 @@ import (
 	"log"
 	"time"
 
+	"github.com/Micares/web-cardgame/internal/repository"
 	"github.com/gorilla/websocket"
 )
 
@@ -36,21 +37,24 @@ type Hub struct {
 	broadcast  chan []byte
 	register   chan *Client
 	unregister chan *Client
+	repo       repository.Repository
 }
 
-func newHub() *Hub {
+func newHub(repo repository.Repository) *Hub {
 	return &Hub{
 		rooms:      make(map[string]*Room),
 		clients:    make(map[*Client]bool),
 		broadcast:  make(chan []byte),
 		register:   make(chan *Client),
 		unregister: make(chan *Client),
+		repo:       repo,
 	}
 }
 
-// NewHub creates a new Hub. Call hub.Run() in a goroutine.
-func NewHub() *Hub {
-	return newHub()
+// NewHub creates a new Hub. Call hub.Run() in a goroutine. repo is handed down to
+// every Room it creates, so a Room can record the winner (SetGameWinner) once a match ends.
+func NewHub(repo repository.Repository) *Hub {
+	return newHub(repo)
 }
 
 // Run starts the hub's event loop — call this in a goroutine.
@@ -81,7 +85,7 @@ func (h *Hub) CreateRoom(id string) *Room {
 	if room, exists := h.rooms[id]; exists {
 		return room
 	}
-	room := NewRoom(id)
+	room := NewRoom(id, h.repo)
 	h.rooms[id] = room
 	go room.Run()
 	return room
@@ -103,10 +107,11 @@ func (h *Hub) run() {
 			log.Printf("Client connected. Total clients: %d", len(h.clients))
 
 		case client := <-h.unregister:
-			// Remove client if it exists
+			// Remove client if it exists. Note: client.send is closed by Room.Leave,
+			// not here — the Room is what actually writes to it (Broadcast/SendTo),
+			// so closing it in both places would panic with "close of closed channel".
 			if _, ok := h.clients[client]; ok {
 				delete(h.clients, client)
-				close(client.send)
 				log.Printf("Client disconnected. Total clients: %d", len(h.clients))
 			}
 
@@ -127,8 +132,13 @@ func (h *Hub) run() {
 }
 
 func (c *Client) readPump() {
-	// Ensure cleanup happens when this goroutine exits
+	// Ensure cleanup happens when this goroutine exits.
+	// Order matters: leave the room first (Room.Leave closes client.send),
+	// then unregister from the hub (which no longer closes client.send itself).
 	defer func() {
+		if room, ok := c.hub.GetRoom(c.roomID); ok {
+			room.Leave(c)
+		}
 		c.hub.unregister <- c
 		c.conn.Close()
 	}()
@@ -155,7 +165,7 @@ func (c *Client) readPump() {
 		}
 
 		if room, ok := c.hub.GetRoom(c.roomID); ok {
-			room.Broadcast(message)
+			room.Dispatch(c, message)
 		}
 	}
 }
