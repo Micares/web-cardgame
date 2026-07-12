@@ -1,5 +1,5 @@
 .env
 .vscode
 backend/tmp/
+backend/bruno/
 node_modules/
-frontend/dist/
