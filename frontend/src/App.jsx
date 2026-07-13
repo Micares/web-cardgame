@@ -1,6 +1,7 @@
 import { useState } from "react";
 import AuthPage from "./pages/AuthPage";
 import HomePage from "./pages/HomePage";
+import DeckBuilderPage from "./pages/DeckBuilderPage";
 import "./App.css";
 
 function App() {
@@ -9,6 +10,7 @@ function App() {
     const raw = localStorage.getItem("user");
     return raw ? JSON.parse(raw) : null;
   });
+  const [page, setPage] = useState("home");
 
   function handleAuth(newToken, newUser) {
     localStorage.setItem("token", newToken);
@@ -22,13 +24,24 @@ function App() {
     localStorage.removeItem("user");
     setToken(null);
     setUser(null);
+    setPage("home");
   }
 
   if (!token || !user) {
     return <AuthPage onAuth={handleAuth} />;
   }
 
-  return <HomePage user={user} onLogout={handleLogout} />;
+  if (page === "deckbuilder") {
+    return <DeckBuilderPage token={token} onBack={() => setPage("home")} />;
+  }
+
+  return (
+    <HomePage
+      user={user}
+      onLogout={handleLogout}
+      onOpenDeckBuilder={() => setPage("deckbuilder")}
+    />
+  );
 }
 
 export default App;

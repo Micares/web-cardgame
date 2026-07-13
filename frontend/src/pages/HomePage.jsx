@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Drawer from "../components/Drawer";
 
-export default function HomePage({ user, onLogout }) {
+export default function HomePage({ user, onLogout, onOpenDeckBuilder }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   return (
@@ -22,7 +22,12 @@ export default function HomePage({ user, onLogout }) {
 
       <main className="home-content">
         <h2>Bienvenue, {user.username}</h2>
-        <p>Le lobby (decks et parties) arrive bientôt ici.</p>
+        <section className="home-actions">
+          <button type="button" className="primary-button" onClick={onOpenDeckBuilder}>
+            Deck Builder
+          </button>
+        </section>
+        <p className="home-hint">Les parties arrivent bientôt ici.</p>
       </main>
 
       <Drawer

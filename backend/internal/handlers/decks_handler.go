@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 
+	db "github.com/Micares/web-cardgame/database/generated"
 	"github.com/Micares/web-cardgame/internal/middleware"
 	"github.com/Micares/web-cardgame/internal/models"
 	"github.com/Micares/web-cardgame/internal/repository"
@@ -18,6 +19,42 @@ type DeckHandler struct {
 
 func NewDeckHandler(repo repository.Repository) *DeckHandler {
 	return &DeckHandler{repo: repo}
+}
+
+// toModelDeck converts a sqlc-generated row into JSON responses
+func toModelDeck(d db.Deck) models.Deck {
+	return models.Deck{
+		ID:        d.ID,
+		UserID:    d.UserID,
+		Name:      d.Name,
+		CreatedAt: d.CreatedAt,
+	}
+}
+
+func toModelCardInDeck(row db.ListCardsByDeckRow) models.CardInDeck {
+	card := models.Card{
+		ID:       row.ID,
+		Name:     row.Name,
+		CardType: row.CardType,
+		Rarity:   row.Rarity,
+		Attack:   row.Attack,
+		Defense:  row.Defense,
+		ManaCost: row.ManaCost,
+	}
+	if row.Description.Valid {
+		card.Description = row.Description.String
+	}
+	return models.CardInDeck{Card: card, Quantity: row.Quantity}
+}
+
+type deckCardResponse struct {
+	DeckID   int64 `json:"deck_id"`
+	CardID   int64 `json:"card_id"`
+	Quantity int32 `json:"quantity"`
+}
+
+func toDeckCardResponse(dc db.DeckCard) deckCardResponse {
+	return deckCardResponse{DeckID: dc.DeckID, CardID: dc.CardID, Quantity: dc.Quantity}
 }
 
 func (h *DeckHandler) CreateDeck(w http.ResponseWriter, r *http.Request) {
@@ -42,7 +79,7 @@ func (h *DeckHandler) CreateDeck(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(deck)
+	json.NewEncoder(w).Encode(toModelDeck(deck))
 }
 
 func (h *DeckHandler) GetDeck(w http.ResponseWriter, r *http.Request) {
@@ -65,8 +102,18 @@ func (h *DeckHandler) GetDeck(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
+	cardRows, err := h.repo.ListCardsByDeck(id)
+	if err != nil {
+		http.Error(w, "server error", http.StatusInternalServerError)
+		return
+	}
+	modelDeck := toModelDeck(deck)
+	modelDeck.Cards = make([]models.CardInDeck, len(cardRows))
+	for i, row := range cardRows {
+		modelDeck.Cards[i] = toModelCardInDeck(row)
+	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(deck)
+	json.NewEncoder(w).Encode(modelDeck)
 }
 
 func (h *DeckHandler) ListDecks(w http.ResponseWriter, r *http.Request) {
@@ -80,8 +127,12 @@ func (h *DeckHandler) ListDecks(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "server error", http.StatusInternalServerError)
 		return
 	}
+	modelDecks := make([]models.Deck, len(decks))
+	for i, d := range decks {
+		modelDecks[i] = toModelDeck(d)
+	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(decks)
+	json.NewEncoder(w).Encode(modelDecks)
 }
 
 func (h *DeckHandler) DeleteDeck(w http.ResponseWriter, r *http.Request) {
@@ -157,7 +208,7 @@ func (h *DeckHandler) SetCardQuantity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(deckCard)
+	json.NewEncoder(w).Encode(toDeckCardResponse(deckCard))
 }
 
 func (h *DeckHandler) RemoveCard(w http.ResponseWriter, r *http.Request) {
@@ -203,6 +254,10 @@ func (h *DeckHandler) ListCards(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "server error", http.StatusInternalServerError)
 		return
 	}
+	cardsInDeck := make([]models.CardInDeck, len(cards))
+	for i, row := range cards {
+		cardsInDeck[i] = toModelCardInDeck(row)
+	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(cards)
+	json.NewEncoder(w).Encode(cardsInDeck)
 }

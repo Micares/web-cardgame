@@ -5,10 +5,28 @@ import (
 	"net/http"
 	"strconv"
 
+	db "github.com/Micares/web-cardgame/database/generated"
 	"github.com/Micares/web-cardgame/internal/middleware"
 	"github.com/Micares/web-cardgame/internal/models"
 	"github.com/Micares/web-cardgame/internal/repository"
 )
+
+// toModelCard converts a sqlc-generated row into JSON responses
+func toModelCard(c db.Card) models.Card {
+	card := models.Card{
+		ID:       c.ID,
+		Name:     c.Name,
+		CardType: c.CardType,
+		Rarity:   c.Rarity,
+		Attack:   c.Attack,
+		Defense:  c.Defense,
+		ManaCost: c.ManaCost,
+	}
+	if c.Description.Valid {
+		card.Description = c.Description.String
+	}
+	return card
+}
 
 type CardHandler struct {
 	repo     repository.Repository
@@ -27,8 +45,13 @@ func (h *CardHandler) ListCards(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	modelCards := make([]models.Card, len(cards))
+	for i, c := range cards {
+		modelCards[i] = toModelCard(c)
+	}
+
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(cards)
+	json.NewEncoder(w).Encode(modelCards)
 }
 
 func (h *CardHandler) GetCard(w http.ResponseWriter, r *http.Request) {
@@ -47,7 +70,7 @@ func (h *CardHandler) GetCard(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(card)
+	json.NewEncoder(w).Encode(toModelCard(card))
 }
 
 func (h *CardHandler) CreateCard(w http.ResponseWriter, r *http.Request) {
@@ -80,5 +103,5 @@ func (h *CardHandler) CreateCard(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(card)
+	json.NewEncoder(w).Encode(toModelCard(card))
 }

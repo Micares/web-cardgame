@@ -1,6 +1,3 @@
-// Thin fetch wrapper for the Go REST API. Requests are same-origin in dev thanks
-// to the Vite proxy configured in vite.config.js, so no absolute base URL is needed.
-
 async function request(path, { method = "GET", token, body } = {}) {
   const headers = { "Content-Type": "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
