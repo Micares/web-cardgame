@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
+import Card from "../components/Card";
 
 const MAX_DECK_SIZE = 40;
+const PREVIEW_DELAY_MS = 400;
 
 export default function DeckBuilderPage({ token, onBack }) {
   const [cards, setCards] = useState([]);
@@ -12,6 +14,8 @@ export default function DeckBuilderPage({ token, onBack }) {
   const [error, setError] = useState("");
   const [showSaveForm, setShowSaveForm] = useState(false);
   const [deckName, setDeckName] = useState("");
+  const [previewCardId, setPreviewCardId] = useState(null);
+  const previewTimeoutRef = useRef(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -22,6 +26,8 @@ export default function DeckBuilderPage({ token, onBack }) {
     refreshDecks();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once on mount, token doesn't change
   }, []);
+
+  useEffect(() => () => clearTimeout(previewTimeoutRef.current), []);
 
   function refreshDecks() {
     api
@@ -94,6 +100,16 @@ export default function DeckBuilderPage({ token, onBack }) {
       ...prev,
       [cardId]: { ...prev[cardId], quantity: newQuantity },
     }));
+  }
+
+  function handlePreviewEnter(cardId) {
+    clearTimeout(previewTimeoutRef.current);
+    previewTimeoutRef.current = setTimeout(() => setPreviewCardId(cardId), PREVIEW_DELAY_MS);
+  }
+
+  function handlePreviewLeave() {
+    clearTimeout(previewTimeoutRef.current);
+    setPreviewCardId(null);
   }
 
   function handleDrop(e) {
@@ -181,17 +197,12 @@ export default function DeckBuilderPage({ token, onBack }) {
           <h3>Cartes disponibles</h3>
           <div className="catalog-list">
             {cards.map((card) => (
-              <div
+              <Card
                 key={card.id}
-                className="catalog-card"
+                card={card}
                 draggable
                 onDragStart={(e) => e.dataTransfer.setData("text/plain", String(card.id))}
-              >
-                <p className="catalog-card-name">{card.name}</p>
-                <p className="catalog-card-stats">
-                  ATK {card.attack} / DEF {card.defense} · mana {card.mana_cost}
-                </p>
-              </div>
+              />
             ))}
           </div>
         </section>
@@ -242,7 +253,19 @@ export default function DeckBuilderPage({ token, onBack }) {
             )}
             {Object.values(deckEntries).map(({ card, quantity }) => (
               <li key={card.id} className="deck-card-row">
-                <span className="deck-card-name">{card.name}</span>
+                <span
+                  className="deck-card-name"
+                  title={card.name}
+                  onMouseEnter={() => handlePreviewEnter(card.id)}
+                  onMouseLeave={handlePreviewLeave}
+                >
+                  <span className="deck-card-name-text">{card.name}</span>
+                  {previewCardId === card.id && (
+                    <div className="deck-card-preview">
+                      <Card card={card} />
+                    </div>
+                  )}
+                </span>
                 <div className="deck-card-controls">
                   <button type="button" onClick={() => changeQuantity(card.id, -1)}>
                     −
@@ -254,9 +277,10 @@ export default function DeckBuilderPage({ token, onBack }) {
                   <button
                     type="button"
                     className="deck-card-remove"
+                    aria-label="Supprimer"
                     onClick={() => removeCard(card.id)}
                   >
-                    Supprimer
+                    ✕
                   </button>
                 </div>
               </li>
