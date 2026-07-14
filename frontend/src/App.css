@@ -380,6 +380,46 @@ form label {
   margin: 0;
 }
 
+.deck-selector {
+  margin-bottom: 1.25rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid #2a2a2a;
+}
+
+.deck-selector h3 {
+  margin: 0 0 0.6rem;
+  font-size: 0.95rem;
+}
+
+.deck-select-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.deck-select-list button {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid #3a3a3a;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.85rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deck-select-list button.active {
+  background-color: #646cff;
+  border-color: #646cff;
+  color: #fff;
+}
+
 .deckbuilder-mydeck {
   flex: 1;
   min-width: 240px;

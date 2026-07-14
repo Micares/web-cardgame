@@ -5,7 +5,10 @@ const MAX_DECK_SIZE = 40;
 
 export default function DeckBuilderPage({ token, onBack }) {
   const [cards, setCards] = useState([]);
+  const [decks, setDecks] = useState([]);
+  const [selectedDeckId, setSelectedDeckId] = useState(null);
   const [deckEntries, setDeckEntries] = useState({});
+  const [initialEntries, setInitialEntries] = useState({});
   const [error, setError] = useState("");
   const [showSaveForm, setShowSaveForm] = useState(false);
   const [deckName, setDeckName] = useState("");
@@ -16,9 +19,43 @@ export default function DeckBuilderPage({ token, onBack }) {
       .listCards(token)
       .then((data) => setCards(data || []))
       .catch((err) => setError(err.message));
-  }, [token]);
+    refreshDecks();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once on mount, token doesn't change
+  }, []);
+
+  function refreshDecks() {
+    api
+      .listDecks(token)
+      .then((data) => setDecks(data || []))
+      .catch((err) => setError(err.message));
+  }
 
   const totalCount = Object.values(deckEntries).reduce((sum, e) => sum + e.quantity, 0);
+
+  function startNewDeck() {
+    setSelectedDeckId(null);
+    setDeckEntries({});
+    setInitialEntries({});
+    setDeckName("");
+    setError("");
+  }
+
+  async function loadDeck(deckId) {
+    setError("");
+    try {
+      const deck = await api.getDeck(token, deckId);
+      const entries = {};
+      (deck.cards || []).forEach(({ card, quantity }) => {
+        entries[card.id] = { card, quantity };
+      });
+      setDeckEntries(entries);
+      setInitialEntries(entries);
+      setSelectedDeckId(deck.id);
+      setDeckName(deck.name);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
 
   function addCard(card) {
     if (totalCount >= MAX_DECK_SIZE) {
@@ -66,14 +103,48 @@ export default function DeckBuilderPage({ token, onBack }) {
     if (card) addCard(card);
   }
 
-  function openSaveForm() {
+  // Sends only the card quantities that actually changed since the deck was
+  // loaded (or nothing, for a brand-new deck), including removals (quantity 0).
+  async function persistDeckCards(deckId) {
+    for (const cardIdStr of Object.keys(initialEntries)) {
+      if (!deckEntries[cardIdStr]) {
+        await api.setCardQuantity(token, deckId, Number(cardIdStr), 0);
+      }
+    }
+    for (const entry of Object.values(deckEntries)) {
+      const previousQuantity = initialEntries[entry.card.id]?.quantity;
+      if (previousQuantity !== entry.quantity) {
+        await api.setCardQuantity(token, deckId, entry.card.id, entry.quantity);
+      }
+    }
+  }
+
+  function handleSaveClick() {
     if (totalCount === 0) {
       setError("Ajoutez au moins une carte avant d'enregistrer le deck.");
       return;
     }
     setError("");
-    setDeckName("");
-    setShowSaveForm(true);
+    if (selectedDeckId) {
+      saveExistingDeck();
+    } else {
+      setDeckName("");
+      setShowSaveForm(true);
+    }
+  }
+
+  async function saveExistingDeck() {
+    setSaving(true);
+    setError("");
+    try {
+      await persistDeckCards(selectedDeckId);
+      setInitialEntries(deckEntries);
+      refreshDecks();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleConfirmSave(e) {
@@ -82,11 +153,11 @@ export default function DeckBuilderPage({ token, onBack }) {
     setError("");
     try {
       const deck = await api.createDeck(token, deckName.trim());
-      for (const entry of Object.values(deckEntries)) {
-        await api.setCardQuantity(token, deck.id, entry.card.id, entry.quantity);
-      }
+      await persistDeckCards(deck.id);
+      setSelectedDeckId(deck.id);
+      setInitialEntries(deckEntries);
       setShowSaveForm(false);
-      onBack();
+      refreshDecks();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -130,12 +201,38 @@ export default function DeckBuilderPage({ token, onBack }) {
           onDragOver={(e) => e.preventDefault()}
           onDrop={handleDrop}
         >
+          <div className="deck-selector">
+            <h3>Mes decks</h3>
+            <ul className="deck-select-list">
+              <li>
+                <button
+                  type="button"
+                  className={selectedDeckId === null ? "active" : ""}
+                  onClick={startNewDeck}
+                >
+                  + Nouveau deck
+                </button>
+              </li>
+              {decks.map((deck) => (
+                <li key={deck.id}>
+                  <button
+                    type="button"
+                    className={selectedDeckId === deck.id ? "active" : ""}
+                    onClick={() => loadDeck(deck.id)}
+                  >
+                    {deck.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+
           <div className="deckbuilder-mydeck-header">
             <h3>
               Mon deck ({totalCount}/{MAX_DECK_SIZE})
             </h3>
-            <button type="button" onClick={openSaveForm}>
-              Enregistrer le deck
+            <button type="button" onClick={handleSaveClick} disabled={saving}>
+              {selectedDeckId ? "Enregistrer les modifications" : "Enregistrer le deck"}
             </button>
           </div>
 
