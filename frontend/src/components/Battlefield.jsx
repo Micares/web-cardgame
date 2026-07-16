@@ -45,7 +45,7 @@ export default function Battlefield({
           : undefined
       }
     >
-      {cards.map((card) => (
+      {(cards ?? []).map((card) => (
         <Card
           key={card.id}
           card={card}

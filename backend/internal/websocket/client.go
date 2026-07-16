@@ -2,6 +2,7 @@ package websocket
 
 import (
 	"log"
+	"sync"
 	"time"
 
 	"github.com/Micares/web-cardgame/internal/repository"
@@ -32,6 +33,7 @@ type Client struct {
 
 // Hub maintains the set of active clients and all active rooms.
 type Hub struct {
+	roomsMu    sync.RWMutex
 	rooms      map[string]*Room // roomID -> Room
 	clients    map[*Client]bool
 	broadcast  chan []byte
@@ -82,6 +84,9 @@ func (h *Hub) Connect(conn *websocket.Conn, userID int64, roomID string) {
 // CreateRoom creates a new Room, registers it in the Hub, and starts its run loop.
 // Returns the existing room if the ID is already taken.
 func (h *Hub) CreateRoom(id string) *Room {
+	h.roomsMu.Lock()
+	defer h.roomsMu.Unlock()
+
 	if room, exists := h.rooms[id]; exists {
 		return room
 	}
@@ -93,6 +98,9 @@ func (h *Hub) CreateRoom(id string) *Room {
 
 // GetRoom returns the room for the given ID, or false if it doesn't exist.
 func (h *Hub) GetRoom(id string) (*Room, bool) {
+	h.roomsMu.RLock()
+	defer h.roomsMu.RUnlock()
+
 	room, ok := h.rooms[id]
 	return room, ok
 }

@@ -30,7 +30,11 @@ export function connectToGame(gameId, token) {
       socket.send(JSON.stringify({ type, payload: payload ?? {} }));
     },
     close() {
-      socket.close();
+      if (socket.readyState === WebSocket.CONNECTING) {
+        socket.addEventListener("open", () => socket.close(), { once: true });
+      } else {
+        socket.close();
+      }
     },
   };
 }

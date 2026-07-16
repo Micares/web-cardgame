@@ -20,7 +20,7 @@ export default function Board({
 }) {
   const battlefield = (
     <Battlefield
-      cards={player.Board}
+      cards={player.Board ?? []}
       isDropTarget={!isOpponent && canPlayCards}
       onDropCard={onPlayCard}
       selectable={!isOpponent && combatSelectable}

@@ -6,7 +6,7 @@ import Card from "./Card";
 export default function Hand({ cards = [], hidden = false, draggable = false, onDragStartCard }) {
   return (
     <div className="hand">
-      {cards.map((card) =>
+      {(cards ?? []).map((card) =>
         hidden ? (
           <Card key={card.id} card={card} size="small" faceDown />
         ) : (
