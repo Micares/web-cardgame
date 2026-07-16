@@ -2,6 +2,8 @@ import { useState } from "react";
 import AuthPage from "./pages/AuthPage";
 import HomePage from "./pages/HomePage";
 import DeckBuilderPage from "./pages/DeckBuilderPage";
+import RoomPage from "./pages/RoomPage";
+import GamePage from "./pages/GamePage";
 import "./App.css";
 
 function App() {
@@ -11,6 +13,8 @@ function App() {
     return raw ? JSON.parse(raw) : null;
   });
   const [page, setPage] = useState("home");
+  const [gameId, setGameId] = useState(null);
+  const [joinGameId, setJoinGameId] = useState(null);
 
   function handleAuth(newToken, newUser) {
     localStorage.setItem("token", newToken);
@@ -35,11 +39,51 @@ function App() {
     return <DeckBuilderPage token={token} onBack={() => setPage("home")} />;
   }
 
+  if (page === "room") {
+    return (
+      <RoomPage
+        token={token}
+        user={user}
+        joinGameId={joinGameId}
+        onStart={(id) => {
+          setGameId(id);
+          setPage("game");
+        }}
+        onExit={() => {
+          setJoinGameId(null);
+          setPage("home");
+        }}
+      />
+    );
+  }
+
+  if (page === "game") {
+    return (
+      <GamePage
+        token={token}
+        user={user}
+        gameId={gameId}
+        onExit={() => {
+          setGameId(null);
+          setPage("home");
+        }}
+      />
+    );
+  }
+
   return (
     <HomePage
       user={user}
       onLogout={handleLogout}
       onOpenDeckBuilder={() => setPage("deckbuilder")}
+      onCreateRoom={() => {
+        setJoinGameId(null);
+        setPage("room");
+      }}
+      onJoinRoom={(id) => {
+        setJoinGameId(id);
+        setPage("room");
+      }}
     />
   );
 }
