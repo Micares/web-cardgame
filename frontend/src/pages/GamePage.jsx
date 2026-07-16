@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { connectToGame } from "../api/socket";
+import { api } from "../api/client";
+import Board from "../components/Board";
 
 // MVP scope: a 2-player match. The opponent is simply "whichever other player
 // key shows up in state.Players" — free-for-all turn order isn't handled here.
@@ -8,6 +10,7 @@ export default function GamePage({ token, user, gameId, onExit }) {
   const [error, setError] = useState("");
   const [gameOver, setGameOver] = useState(null);
   const [selectedAttackers, setSelectedAttackers] = useState([]);
+  const [names, setNames] = useState({});
   const socketRef = useRef(null);
 
   useEffect(() => {
@@ -20,6 +23,19 @@ export default function GamePage({ token, user, gameId, onExit }) {
 
     return () => socket.close();
   }, [gameId, token]);
+
+  useEffect(() => {
+    api
+      .getPlayers(token, gameId)
+      .then((players) => {
+        const map = {};
+        (players || []).forEach((p) => {
+          map[p.user_id] = p.username;
+        });
+        setNames(map);
+      })
+      .catch(() => {});
+  }, [token, gameId]);
 
   if (!state) {
     return (
@@ -34,6 +50,8 @@ export default function GamePage({ token, user, gameId, onExit }) {
   const opponentId = Object.keys(state.Players).find((id) => Number(id) !== user.id);
   const opponent = opponentId ? state.Players[opponentId] : null;
   const isMyTurn = state.CurrentPlayer === user.id;
+  const canPlayCards = isMyTurn && state.Phase === "main";
+  const combatSelectable = isMyTurn && state.Phase === "combat";
 
   function send(type, payload) {
     setError("");
@@ -46,6 +64,10 @@ export default function GamePage({ token, user, gameId, onExit }) {
     );
   }
 
+  function playCard(cardId) {
+    send("play_card", { card_id: cardId });
+  }
+
   function declareAttack() {
     send("declare_attack", {
       defender_id: Number(opponentId),
@@ -56,81 +78,59 @@ export default function GamePage({ token, user, gameId, onExit }) {
 
   return (
     <div className="game-page">
-      <button type="button" onClick={onExit}>
-        ← Back to lobby
-      </button>
+      <header className="game-page-header">
+        <button type="button" onClick={onExit}>
+          ← Retour
+        </button>
+        <p className="game-page-status">
+          Tour {state.TurnNumber} — {state.Phase} — {isMyTurn ? "À vous de jouer" : "Tour de l'adversaire"}
+        </p>
+      </header>
+
       {error && <p className="error">{error}</p>}
 
       {gameOver && (
         <div className="game-over-overlay">
-          <h2>{gameOver.winner_id === user.id ? "You win!" : "You lose."}</h2>
+          <h2>{gameOver.winner_id === user.id ? "Victoire !" : "Défaite."}</h2>
         </div>
       )}
 
-      <p>
-        Turn {state.TurnNumber} — Phase: {state.Phase} — {isMyTurn ? "Your turn" : "Opponent's turn"}
-      </p>
+      <div className="game-table">
+        {opponent && (
+          <Board
+            player={opponent}
+            name={names[opponentId] ?? "Adversaire"}
+            isOpponent
+            isTurnPlayer={!isMyTurn}
+          />
+        )}
 
-      {opponent && (
-        <section>
-          <h3>Opponent (life: {opponent.Life}, mana: {opponent.Mana})</h3>
-          <div className="board">
-            {opponent.Board?.map((card) => (
-              <div key={card.id} className="card">
-                {card.name} ({card.attack}/{card.defense})
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+        <Board
+          player={me}
+          name={names[user.id] ?? user.username}
+          isTurnPlayer={isMyTurn}
+          canPlayCards={canPlayCards}
+          combatSelectable={combatSelectable}
+          selectedAttackers={selectedAttackers}
+          onToggleAttacker={toggleAttacker}
+          onPlayCard={playCard}
+        />
+      </div>
 
-      <section>
-        <h3>You (life: {me.Life}, mana: {me.Mana})</h3>
-        <h4>Board {isMyTurn && state.Phase === "combat" && "(select attackers)"}</h4>
-        <div className="board">
-          {me.Board?.map((card) => (
-            <label key={card.id} className="card">
-              {isMyTurn && state.Phase === "combat" && (
-                <input
-                  type="checkbox"
-                  checked={selectedAttackers.includes(card.id)}
-                  onChange={() => toggleAttacker(card.id)}
-                />
-              )}
-              {card.name} ({card.attack}/{card.defense})
-            </label>
-          ))}
-        </div>
-
-        <h4>Hand</h4>
-        <div className="hand">
-          {me.Hand?.map((card) => (
-            <button
-              key={card.id}
-              type="button"
-              disabled={!isMyTurn || state.Phase !== "main"}
-              onClick={() => send("play_card", { card_id: card.id })}
-            >
-              {card.name} (mana {card.mana_cost}, {card.attack}/{card.defense})
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="actions">
+      <section className="game-actions">
         {isMyTurn && state.Phase === "combat" && (
           <button type="button" onClick={declareAttack} disabled={selectedAttackers.length === 0}>
-            Declare attack
+            Déclarer l'attaque
           </button>
         )}
         {isMyTurn && state.Phase !== "end" && (
           <button type="button" onClick={() => send("change_phase")}>
-            Advance phase ({state.Phase} →)
+            Phase suivante ({state.Phase} →)
           </button>
         )}
         {isMyTurn && (
           <button type="button" onClick={() => send("end_turn")}>
-            End turn
+            Fin du tour
           </button>
         )}
       </section>
