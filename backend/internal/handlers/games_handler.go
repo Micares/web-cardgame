@@ -32,6 +32,58 @@ func isParticipant(players []db.GetPlayersByGameRow, userID int64) bool {
 	return false
 }
 
+// toModelGame converts a sqlc-generated row into models.Game so JSON responses
+// use the API's snake_case/lowercase contract instead of sqlc's raw Go field names.
+func toModelGame(g db.Game) models.Game {
+	game := models.Game{
+		ID:              g.ID,
+		NumberOfPlayers: g.NumberOfPlayers,
+		Status:          g.Status,
+		CurrentTurn:     g.CurrentTurn,
+		StartedAt:       g.StartedAt,
+	}
+	if g.EndedAt.Valid {
+		game.EndedAt = &g.EndedAt.Time
+	}
+	if g.WinnerID.Valid {
+		game.WinnerID = &g.WinnerID.Int64
+	}
+	return game
+}
+
+func toModelGamePlayer(p db.GamePlayer) models.GamePlayer {
+	player := models.GamePlayer{
+		GameID:   p.GameID,
+		UserID:   p.UserID,
+		Position: p.Position,
+	}
+	if p.DeckID.Valid {
+		player.DeckID = &p.DeckID.Int64
+	}
+	return player
+}
+
+type playerWithUsername struct {
+	GameID   int64  `json:"game_id"`
+	UserID   int64  `json:"user_id"`
+	Username string `json:"username"`
+	Position int32  `json:"position"`
+	DeckID   *int64 `json:"deck_id,omitempty"`
+}
+
+func toPlayerWithUsername(p db.GetPlayersByGameRow) playerWithUsername {
+	player := playerWithUsername{
+		GameID:   p.GameID,
+		UserID:   p.UserID,
+		Username: p.Username,
+		Position: p.Position,
+	}
+	if p.DeckID.Valid {
+		player.DeckID = &p.DeckID.Int64
+	}
+	return player
+}
+
 type GameHandler struct {
 	repo repository.Repository
 	hub  *ws.Hub
@@ -59,7 +111,7 @@ func (h *GameHandler) CreateGame(w http.ResponseWriter, r *http.Request) {
 	h.hub.CreateRoom(strconv.FormatInt(game.ID, 10))
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(game)
+	json.NewEncoder(w).Encode(toModelGame(game))
 }
 
 func (h *GameHandler) GetGame(w http.ResponseWriter, r *http.Request) {
@@ -74,7 +126,7 @@ func (h *GameHandler) GetGame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(game)
+	json.NewEncoder(w).Encode(toModelGame(game))
 }
 
 func (h *GameHandler) JoinGame(w http.ResponseWriter, r *http.Request) {
@@ -110,7 +162,7 @@ func (h *GameHandler) JoinGame(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(player)
+	json.NewEncoder(w).Encode(toModelGamePlayer(player))
 }
 
 func (h *GameHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
@@ -154,7 +206,7 @@ func (h *GameHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(updatedGame)
+	json.NewEncoder(w).Encode(toModelGame(updatedGame))
 }
 
 // startGame builds the in-memory match state (shuffled hands, turn order, starting
@@ -259,7 +311,7 @@ func (h *GameHandler) SetPlayerDeck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(player)
+	json.NewEncoder(w).Encode(toModelGamePlayer(player))
 }
 
 func (h *GameHandler) GetPlayers(w http.ResponseWriter, r *http.Request) {
@@ -273,6 +325,10 @@ func (h *GameHandler) GetPlayers(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "server error", http.StatusInternalServerError)
 		return
 	}
+	response := make([]playerWithUsername, len(players))
+	for i, p := range players {
+		response[i] = toPlayerWithUsername(p)
+	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(players)
+	json.NewEncoder(w).Encode(response)
 }
