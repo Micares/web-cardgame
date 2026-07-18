@@ -183,8 +183,24 @@ func (r *Room) handleMessage(sender *Client, msg Message) {
 			r.sendError(sender, "invalid declare_attack payload")
 			return
 		}
-		if !r.state.Attack(sender.userID, payload.DefenderID, payload.AttackerCardIDs) {
+		if !r.state.DeclareAttack(sender.userID, payload.DefenderID, payload.AttackerCardIDs) {
 			r.sendError(sender, "illegal attack")
+			return
+		}
+		r.broadcastState()
+
+	case MsgDeclareBlock:
+		var payload DeclareBlockPayload
+		if err := json.Unmarshal(msg.Payload, &payload); err != nil {
+			r.sendError(sender, "invalid declare_block payload")
+			return
+		}
+		blocks := make(map[int64]int64, len(payload.Blocks))
+		for _, b := range payload.Blocks {
+			blocks[b.AttackerCardID] = b.BlockerCardID
+		}
+		if !r.state.DeclareBlock(sender.userID, blocks) {
+			r.sendError(sender, "illegal block")
 			return
 		}
 		r.broadcastState()
@@ -195,8 +211,6 @@ func (r *Room) handleMessage(sender *Client, msg Message) {
 			r.sendError(sender, "not your turn")
 			return
 		}
-		r.state.NextPhase() // PhaseEnd -> endTurn(): rotates to the next player, resets to PhaseStart
-		r.state.NextPhase() // PhaseStart -> handleStart(): draws a card, grants mana, moves to PhaseMain
 		r.broadcastState()
 
 	default:

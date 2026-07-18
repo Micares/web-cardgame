@@ -3,52 +3,54 @@ package game
 type Phase string
 
 const (
-	PhaseStart  Phase = "start"
 	PhaseMain   Phase = "main"
 	PhaseCombat Phase = "combat"
-	PhaseSecond Phase = "second"
 	PhaseEnd    Phase = "end"
 )
 
 type State struct {
-	GameID        int64
-	Players       map[int64]*Player
-	numberPlayers int64
-	TurnOrder     []int64
-	currentIdx    int
-	CurrentPlayer int64
-	Phase         Phase
-	TurnNumber    int
-	Finished      bool
+	GameID                 int64
+	Players                map[int64]*Player
+	numberPlayers          int64
+	TurnOrder              []int64
+	currentIdx             int
+	CurrentPlayer          int64
+	Phase                  Phase
+	TurnNumber             int
+	Finished               bool
+	PendingAttack          bool
+	PendingAttackerID      int64
+	PendingDefenderID      int64
+	PendingAttackerCardIDs []int64
+
+	instanceCounter int64
 }
 
 // NewState builds the live state for a match once every player has a deck.
-// turnOrder is the player ID sequence (by lobby position) that CurrentPlayer rotates through.
 func NewState(gameID int64, players map[int64]*Player, turnOrder []int64) *State {
-	return &State{
+	s := &State{
 		GameID:        gameID,
 		Players:       players,
 		numberPlayers: int64(len(turnOrder)),
 		TurnOrder:     turnOrder,
 		CurrentPlayer: turnOrder[0],
-		Phase:         PhaseStart,
 	}
+	s.beginTurn()
+	return s
 }
 
+// NextPhase advances the phases a player manually validates: main -> combat
+// -> end. The end phase automatically triggers the next player's turn, which is
+// always main phase.
 func (s *State) NextPhase() {
 	switch s.Phase {
-
-	case PhaseStart:
-		s.handleStart()
-		s.Phase = PhaseMain
-
 	case PhaseMain:
 		s.Phase = PhaseCombat
 
 	case PhaseCombat:
-		s.Phase = PhaseEnd
-
-	case PhaseSecond:
+		if s.PendingAttack == true {
+			return // the defender still owes blocks on the pending attack
+		}
 		s.Phase = PhaseEnd
 
 	case PhaseEnd:
@@ -56,16 +58,23 @@ func (s *State) NextPhase() {
 	}
 }
 
-func (s *State) handleStart() {
-	Player := s.Players[s.CurrentPlayer]
-	Player.startTurn(3 + s.TurnNumber/int(s.numberPlayers)) // Example: Increase mana each turn
+// beginTurn grants mana and draws a card for the current player, then opens the main phase.
+func (s *State) beginTurn() {
+	player := s.Players[s.CurrentPlayer]
+	player.startTurn(3 + s.TurnNumber/int(s.numberPlayers))
+	s.Phase = PhaseMain
 }
 
 func (s *State) endTurn() {
 	s.currentIdx = (s.currentIdx + 1) % len(s.TurnOrder)
 	s.CurrentPlayer = s.TurnOrder[s.currentIdx]
-	s.Phase = PhaseStart
 	s.TurnNumber++
+	s.beginTurn()
+}
+
+func (s *State) nextCardInstanceID() int64 {
+	s.instanceCounter++
+	return s.instanceCounter
 }
 
 // Winner reports the surviving player once exactly one other player has been

@@ -9,16 +9,12 @@ func (s *State) PlayCard(playerID int64, cardID int64) bool {
 		return false
 	}
 	//TODO [WCG-13]: Add logic for sort, card effects and interactions
-	return player.playCard(cardID)
+	return player.playCard(cardID, s.nextCardInstanceID())
 }
 
-// Attack resolves combat from playerAttackerID onto playerDefenderID.
-// attackerCardIDs are resolved against the attacker's own Board — cards not
-// actually present there are ignored, so a client cannot inflate damage by
-// claiming ownership of cards it doesn't control.
-func (s *State) Attack(playerAttackerID int64, playerDefenderID int64, attackerCardIDs []int64) bool {
-	if s.CurrentPlayer != playerAttackerID || s.Phase != PhaseCombat {
-		return false // Not player's turn or wrong phase
+func (s *State) DeclareAttack(playerAttackerID int64, playerDefenderID int64, attackerCardIDs []int64) bool {
+	if s.CurrentPlayer != playerAttackerID || s.Phase != PhaseCombat || s.PendingAttack {
+		return false
 	}
 	attacker := s.Players[playerAttackerID]
 	defender := s.Players[playerDefenderID]
@@ -26,33 +22,75 @@ func (s *State) Attack(playerAttackerID int64, playerDefenderID int64, attackerC
 		return false
 	}
 
-	damage := 0
-	for _, cardID := range attackerCardIDs {
-		for _, card := range attacker.Board {
-			if card.ID == cardID {
-				damage += int(card.Attack)
-				break
-			}
+	confirmed := make([]int64, 0, len(attackerCardIDs))
+	for _, id := range attackerCardIDs {
+		if attacker.hasBoardCard(id) {
+			confirmed = append(confirmed, id)
 		}
 	}
-	//TODO [WCG-14]: Add logic for defender's cards and abilities that might reduce damage
+	if len(confirmed) == 0 {
+		return false
+	}
+
+	s.PendingAttack = true
+	s.PendingAttackerID = playerAttackerID
+	s.PendingDefenderID = playerDefenderID
+	s.PendingAttackerCardIDs = confirmed
+	return true
+}
+
+func (s *State) DeclareBlock(playerDefenderID int64, blocks map[int64]int64) bool {
+	if !s.PendingAttack || s.PendingDefenderID != playerDefenderID || s.Phase != PhaseCombat {
+		return false
+	}
+	attacker := s.Players[s.PendingAttackerID]
+	defender := s.Players[playerDefenderID]
+	if attacker == nil || defender == nil {
+		return false
+	}
+
+	usedBlockers := make(map[int64]bool, len(blocks))
+	damage := 0
+	for _, attackerCardID := range s.PendingAttackerCardIDs {
+		attackerCard, ok := attacker.findBoardCard(attackerCardID)
+		if !ok {
+			continue // attacker card not found, treat as destroyed
+		}
+
+		blockerCardID, blocked := blocks[attackerCardID]
+		if !blocked || usedBlockers[blockerCardID] {
+			damage += int(attackerCard.Attack)
+			continue
+		}
+
+		blockerCard, ok := defender.findBoardCard(blockerCardID)
+		if !ok {
+			damage += int(attackerCard.Attack) // blocker not found, treat as unblocked
+			continue
+		}
+		usedBlockers[blockerCardID] = true // a creature can only block once
+
+		if int(attackerCard.Attack) >= int(blockerCard.Defense) {
+			defender.destroyCard(blockerCard.InstanceID)
+		}
+		if int(blockerCard.Attack) >= int(attackerCard.Defense) {
+			attacker.destroyCard(attackerCard.InstanceID)
+		}
+	}
+
 	defender.takeDamage(damage)
-	s.Phase = PhaseSecond
+	s.PendingAttack = false
+	s.PendingAttackerID = 0
+	s.PendingDefenderID = 0
+	s.PendingAttackerCardIDs = nil
 	return true
 }
 
 func (s *State) EndTurn(playerID int64) bool {
-	if s.CurrentPlayer != playerID {
-		return false // Not player's turn
+	if s.CurrentPlayer != playerID || s.PendingAttack {
+		return false // Not player's turn, or combat still needs blocks declared
 	}
 	s.Phase = PhaseEnd
+	s.endTurn()
 	return true
-}
-
-func (s *State) startCombat() {
-	s.Phase = PhaseCombat
-}
-
-func (s *State) skipCombat() {
-	s.Phase = PhaseSecond
 }

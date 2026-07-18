@@ -35,8 +35,16 @@ type PlayCardPayload struct {
 }
 
 // DeclareAttackPayload is the Message.Payload shape for MsgDeclareAttack.
-// AttackerCardIDs are resolved server-side against the attacker's own board.
 type DeclareAttackPayload struct {
 	DefenderID      int64   `json:"defender_id"`
 	AttackerCardIDs []int64 `json:"attacker_card_ids"`
+}
+
+type DeclareBlockPayload struct {
+	Blocks []BlockPair `json:"blocks"`
+}
+
+type BlockPair struct {
+	AttackerCardID int64 `json:"attacker_card_id"`
+	BlockerCardID  int64 `json:"blocker_card_id"`
 }

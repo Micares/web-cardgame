@@ -11,6 +11,9 @@ type Card struct {
 	Defense     int32    `json:"defense"`
 	ManaCost    int32    `json:"mana_cost"`
 	Effects     []Effect `json:"effects,omitempty"`
+
+	// InstanceID identifies which card is in play, so a specific creature can be targeted even when the board has duplicate copies of the same card.
+	InstanceID int64 `json:"instance_id,omitempty"`
 }
 
 type CreateCardRequest struct {
