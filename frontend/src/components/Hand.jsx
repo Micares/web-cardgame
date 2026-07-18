@@ -6,12 +6,14 @@ import Card from "./Card";
 export default function Hand({ cards = [], hidden = false, draggable = false, onDragStartCard }) {
   return (
     <div className="hand">
-      {(cards ?? []).map((card) =>
+      {(cards ?? []).map((card, index) =>
+        // Hand cards share catalog IDs across duplicate copies (no instance_id
+        // is assigned until a card is played), so the index disambiguates keys.
         hidden ? (
-          <Card key={card.id} card={card} size="small" faceDown />
+          <Card key={`${card.id}-${index}`} card={card} size="small" faceDown />
         ) : (
           <Card
-            key={card.id}
+            key={`${card.id}-${index}`}
             card={card}
             draggable={draggable}
             className={draggable ? "" : "game-card--locked"}

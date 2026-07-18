@@ -717,6 +717,11 @@ section {
   margin-bottom: 0;
 }
 
+.game-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* Board (plateau): battlefield + hand/pioche/cimetière row + player bar */
 .board {
   display: flex;
@@ -773,6 +778,35 @@ section {
 .battlefield--drag-active {
   background-color: rgba(100, 108, 255, 0.12);
   border-color: #646cff;
+}
+
+.battlefield-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.card-badge {
+  max-width: 140px;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background-color: #2a2a3a;
+  border: 1px solid #4a4a6a;
+  font-size: 0.68rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.combat-status {
+  margin: 0 0 1rem;
+  padding: 0.6rem;
+  border-radius: 8px;
+  background-color: rgba(100, 108, 255, 0.12);
+  border: 1px solid rgba(100, 108, 255, 0.3);
+  text-align: center;
+  font-size: 0.9rem;
 }
 
 /* Card piles: pioche + cimetière */

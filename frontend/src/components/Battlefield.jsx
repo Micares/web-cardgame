@@ -2,8 +2,10 @@ import { useState } from "react";
 import Card from "./Card";
 
 // The "terrain" row where played cards live. For the local player it's also
-// the drop target for cards dragged out of the hand, and — during the combat
-// phase — a click-to-select surface for declaring attackers.
+// the drop target for cards dragged out of the hand, and — during combat —
+// a click-to-select surface for declaring attackers or assigning blockers.
+// Selection/targeting is always keyed by instance_id (not id), since two
+// creatures on the board can be copies of the same catalog card.
 export default function Battlefield({
   cards = [],
   isDropTarget = false,
@@ -11,6 +13,7 @@ export default function Battlefield({
   selectable = false,
   selectedIds = [],
   onToggleCard,
+  badges,
 }) {
   const [dragActive, setDragActive] = useState(false);
 
@@ -46,13 +49,15 @@ export default function Battlefield({
       }
     >
       {(cards ?? []).map((card) => (
-        <Card
-          key={card.id}
-          card={card}
-          selected={selectable && selectedIds.includes(card.id)}
-          onClick={selectable ? () => onToggleCard?.(card.id) : undefined}
-          className={selectable ? "game-card--selectable" : ""}
-        />
+        <div key={card.instance_id} className="battlefield-slot">
+          <Card
+            card={card}
+            selected={selectedIds.includes(card.instance_id)}
+            onClick={selectable ? () => onToggleCard?.(card.instance_id) : undefined}
+            className={selectable ? "game-card--selectable" : ""}
+          />
+          {badges?.[card.instance_id] && <span className="card-badge">{badges[card.instance_id]}</span>}
+        </div>
       ))}
     </div>
   );
