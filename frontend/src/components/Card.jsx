@@ -1,6 +1,8 @@
-// Reusable visual card: name on top, illustration area in the middle (empty
-// for now), attack (red, bottom-left corner) and defense (blue, bottom-right
-// corner). Used anywhere cards are shown: deck builder, shop, in-game board/hand.
+import cardFrontImg from "../assets/CardFront.webp";
+import cardBackImg from "../assets/CardBack.webp";
+// TODO [KAN-14]: swap for real per-card art (e.g. card.image_url) once each card has its own illustration
+import placeholderIllustration from "../assets/GoblinTest.webp";
+
 export default function Card({
   card,
   draggable = false,
@@ -24,7 +26,7 @@ export default function Card({
     .join(" ");
 
   if (faceDown) {
-    return <div className={classes} />;
+    return <div className={classes} style={{ backgroundImage: `url(${cardBackImg})` }} />;
   }
 
   return (
@@ -35,10 +37,14 @@ export default function Card({
       onDragEnd={onDragEnd}
       onClick={onClick}
     >
+      <div
+        className="game-card-illustration"
+        style={{ backgroundImage: `url(${placeholderIllustration})` }}
+      />
+      <div className="game-card-frame" style={{ backgroundImage: `url(${cardFrontImg})` }} />
       <p className="game-card-name">{card.name}</p>
-      <div className="game-card-art" />
-      <div className="game-card-corner-attack">{card.attack}</div>
-      <div className="game-card-corner-defense">{card.defense}</div>
+      <span className="game-card-attack">{card.attack}</span>
+      <span className="game-card-defense">{card.defense}</span>
       {quantity != null && <span className="game-card-quantity">×{quantity}</span>}
     </div>
   );

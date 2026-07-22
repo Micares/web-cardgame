@@ -399,19 +399,14 @@ form label {
 .game-card {
   --card-width: 160px;
   --card-height: 220px;
-  --corner-size: 38px;
-  --name-font-size: 0.85rem;
-  --value-font-size: 0.8rem;
+  --name-font-size: 0.8rem;
+  --value-font-size: 1rem;
 
   position: relative;
   width: var(--card-width);
   height: var(--card-height);
-  border: 1px solid #3a3a3a;
-  border-radius: 10px;
-  background-color: #1a1a1a;
+  border-radius: 8px;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
   flex-shrink: 0;
   user-select: none;
 }
@@ -419,8 +414,7 @@ form label {
 .game-card--small {
   --card-width: 96px;
   --card-height: 132px;
-  --corner-size: 22px;
-  --name-font-size: 0.65rem;
+  --name-font-size: 0.55rem;
   --value-font-size: 0.65rem;
 }
 
@@ -432,47 +426,64 @@ form label {
   cursor: grabbing;
 }
 
+.game-card-illustration {
+  position: absolute;
+  left: 10.5%;
+  top: 5.5%;
+  width: 79%;
+  height: 70%;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.game-card-frame {
+  position: absolute;
+  inset: 0;
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
 .game-card-name {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 4%;
   margin: 0;
-  padding: 0.35rem 0.4rem;
   text-align: center;
-  font-weight: 600;
+  font-weight: 700;
   font-size: var(--name-font-size);
   line-height: 1.2;
-  border-bottom: 1px solid #2a2a2a;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.6);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  pointer-events: none;
 }
 
-.game-card-art {
-  flex: 1;
-  background-color: #242424;
-}
-
-.game-card-corner-attack,
-.game-card-corner-defense {
+/* Positioned to sit exactly on the red/blue tabs already drawn into
+   CardFront's art (measured off the same 480x660 canvas). */
+.game-card-attack,
+.game-card-defense {
   position: absolute;
-  bottom: 0;
-  width: var(--corner-size);
-  height: var(--corner-size);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  top: 88%;
+  transform: translate(-50%, -50%);
   font-size: var(--value-font-size);
-  font-weight: 700;
-  color: #fff;
+  font-weight: 800;
+  color: #1a1208;
   line-height: 1;
+  pointer-events: none;
 }
 
-.game-card-corner-attack {
-  left: 0;
-  background-color: #e5484d;
+.game-card-attack {
+  left: 14.7%;
 }
 
-.game-card-corner-defense {
-  right: 0;
-  background-color: #4a90d9;
+.game-card-defense {
+  left: 85.6%;
 }
 
 .game-card-quantity {
@@ -846,16 +857,10 @@ section {
   opacity: 0.6;
 }
 
-/* Face-down card back */
 .game-card--back {
-  background: repeating-linear-gradient(
-    135deg,
-    #2a2a3a,
-    #2a2a3a 8px,
-    #242432 8px,
-    #242432 16px
-  );
-  border-color: #4a4a6a;
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 
 .game-card--selectable {
