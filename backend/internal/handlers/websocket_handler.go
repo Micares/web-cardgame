@@ -15,6 +15,8 @@ type WebSocketHandler struct {
 	upgrader websocket.Upgrader
 }
 
+//TODO [KAN-12]: add handler for reconnecting to a room after a disconnect, so the player can resume the game without losing progress.
+
 // NewWebSocketHandler builds the handler. allowedOrigins restricts the WS handshake's
 // Origin header the same way middleware.NewCORSMiddleware restricts REST calls; an
 // empty list falls back to allowing any origin (dev-friendly default).

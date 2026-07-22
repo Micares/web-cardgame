@@ -16,7 +16,7 @@ type CardInDeck struct {
 	Quantity int32 `json:"quantity"`
 }
 
-//TODO [WCG-7]: add other parameters like deck type, etc.
+//TODO [KAN-7] : add other parameters like deck type, etc.
 type CreateDeckRequest struct {
 	Name string `json:"name"`
 }

@@ -8,7 +8,7 @@ func (s *State) PlayCard(playerID int64, cardID int64) bool {
 	if player == nil {
 		return false
 	}
-	//TODO [WCG-13]: Add logic for sort, card effects and interactions
+	//TODO [KAN-11]: Add logic for sort, card effects and interactions
 	return player.playCard(cardID, s.nextCardInstanceID())
 }
 

@@ -16,6 +16,7 @@ import (
 	ws "github.com/Micares/web-cardgame/internal/websocket"
 )
 
+// TODO [KAN-13]: make constants for starting life and min deck size configurable
 // startingLife/minDeckSize are MVP constants for a match's initial state.
 const (
 	startingLife = 20

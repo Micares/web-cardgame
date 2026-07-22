@@ -37,7 +37,7 @@ func NewCardHandler(repo repository.Repository, adminIDs map[int64]bool) *CardHa
 	return &CardHandler{repo: repo, adminIDs: adminIDs}
 }
 
-// TODO [WCG-2]: make a version that list only cards owned by the user
+// TODO [KAN-5]: make a version that list only cards owned by the user
 func (h *CardHandler) ListCards(w http.ResponseWriter, r *http.Request) {
 	cards, err := h.repo.ListCards()
 	if err != nil {
