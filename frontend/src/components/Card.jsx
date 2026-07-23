@@ -45,6 +45,7 @@ export default function Card({
       <p className="game-card-name">{card.name}</p>
       <span className="game-card-attack">{card.attack}</span>
       <span className="game-card-defense">{card.defense}</span>
+      <span className="game-card-mana">{card.mana_cost}</span>
       {quantity != null && <span className="game-card-quantity">×{quantity}</span>}
     </div>
   );

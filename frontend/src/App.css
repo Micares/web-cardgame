@@ -486,6 +486,27 @@ form label {
   left: 85.6%;
 }
 
+.game-card-mana {
+  position: absolute;
+  top: 8%;
+  right: -6%;
+  transform: translate(0, -50%);
+  width: 22%;
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #5fa8ff, #1450c4 70%);
+  border: 2px solid #0a2a66;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-size: var(--value-font-size);
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+}
+
 .game-card-quantity {
   position: absolute;
   top: -6px;
