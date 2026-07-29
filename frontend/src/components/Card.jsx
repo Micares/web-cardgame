@@ -3,6 +3,7 @@ import cardBackImg from "../assets/CardBack.webp";
 // TODO [KAN-14]: swap for real per-card art (e.g. card.image_url) once each card has its own illustration
 import placeholderIllustration from "../assets/GoblinTest.webp";
 
+// Single card component. Can be face-down (back), small (hand) or large (board), and optionally draggable/selectable.
 export default function Card({
   card,
   draggable = false,

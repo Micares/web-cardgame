@@ -1,4 +1,5 @@
 import { useState } from "react";
+// Side drawer for user profile, settings and logout. Can be toggled open/closed.
 
 export default function Drawer({ open, onClose, user, onLogout }) {
   const [darkMode, setDarkMode] = useState(false);

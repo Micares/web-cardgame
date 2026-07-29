@@ -1,11 +1,6 @@
 import { useState } from "react";
 import Card from "./Card";
 
-// The "terrain" row where played cards live. For the local player it's also
-// the drop target for cards dragged out of the hand, and — during combat —
-// a click-to-select surface for declaring attackers or assigning blockers.
-// Selection/targeting is always keyed by instance_id (not id), since two
-// creatures on the board can be copies of the same catalog card.
 export default function Battlefield({
   cards = [],
   isDropTarget = false,

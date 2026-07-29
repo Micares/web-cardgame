@@ -3,14 +3,6 @@ import Hand from "./Hand";
 import CardPile from "./CardPile";
 import PlayerBar from "./PlayerBar";
 
-// One player's "plateau": a battlefield, a hand, a draw pile ("pioche") and a
-// graveyard ("cimetière"), plus a bar with the player's profile/life/mana.
-// The opponent gets the exact same shape, except their hand is rendered face
-// down and only their own player can drop cards onto their battlefield.
-// battlefieldSelectable/selectedIds/onToggleCard/badges are caller-driven
-// (not tied to isOpponent) because during combat the local player needs to
-// click cards on the *opponent's* board too — to assign a blocker to one of
-// their attackers.
 export default function Board({
   player,
   name,

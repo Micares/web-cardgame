@@ -1,6 +1,4 @@
-// Thin WebSocket wrapper for a single game room. Auth goes through a ?token=
-// query param since the browser WebSocket constructor can't set custom headers
-// on the handshake request — this matches the backend's userIDFromRequest fallback.
+// Thin wrapper around WebSocket for the game server. Handles JSON encoding/decoding,
 
 export function connectToGame(gameId, token) {
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";

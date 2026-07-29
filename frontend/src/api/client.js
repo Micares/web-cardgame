@@ -1,3 +1,6 @@
+// Thin wrapper around fetch() for the backend Rest API. Handles JSON encoding/decoding,
+//  auth headers, and error handling.
+
 async function request(path, { method = "GET", token, body } = {}) {
   const headers = { "Content-Type": "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;

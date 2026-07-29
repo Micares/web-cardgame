@@ -1,7 +1,5 @@
-// Face-down stack used for both the draw pile ("pioche") and the graveyard
-// ("cimetière"). Purely a count indicator — nobody can see individual cards
-// in either pile.
 export default function CardPile({ label, count }) {
+  // Small stack of cards with a count and label. Used for the deck, graveyard piles and soon the exile pile. The actual cards are not rendered, just a back-of-card placeholder.
   return (
     <div className="card-pile">
       <div className="card-pile-stack">

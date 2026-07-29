@@ -1,5 +1,5 @@
-// Bottom-of-board strip: profile (avatar + name), life total and current mana.
 export default function PlayerBar({ name, life, mana, isTurnPlayer }) {
+  // Player info bar at the top of the board. Shows name, life and mana, and highlights if it's the player's turn.
   return (
     <div className={`player-bar ${isTurnPlayer ? "player-bar--active" : ""}`}>
       <div className="player-bar-profile">
