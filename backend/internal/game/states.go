@@ -3,9 +3,10 @@ package game
 type Phase string
 
 const (
-	PhaseMain   Phase = "main"
-	PhaseCombat Phase = "combat"
-	PhaseEnd    Phase = "end"
+	PhaseMain      Phase = "main"
+	PhaseCombat    Phase = "combat"
+	PhaseAfterMain Phase = "main2"
+	PhaseEnd       Phase = "end"
 )
 
 type State struct {
@@ -39,9 +40,6 @@ func NewState(gameID int64, players map[int64]*Player, turnOrder []int64) *State
 	return s
 }
 
-// NextPhase advances the phases a player manually validates: main -> combat
-// -> end. The end phase automatically triggers the next player's turn, which is
-// always main phase.
 func (s *State) NextPhase() {
 	switch s.Phase {
 	case PhaseMain:
@@ -51,6 +49,9 @@ func (s *State) NextPhase() {
 		if s.PendingAttack == true {
 			return // the defender still owes blocks on the pending attack
 		}
+		s.Phase = PhaseAfterMain
+
+	case PhaseAfterMain:
 		s.Phase = PhaseEnd
 
 	case PhaseEnd:

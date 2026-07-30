@@ -81,7 +81,7 @@ export default function GamePage({ token, user, gameId, onExit }) {
   const opponentId = Object.keys(state.Players).find((id) => Number(id) !== user.id);
   const opponent = opponentId ? state.Players[opponentId] : null;
   const isMyTurn = state.CurrentPlayer === user.id;
-  const canPlayCards = isMyTurn && state.Phase === "main";
+  const canPlayCards = isMyTurn && (state.Phase === "main" || state.Phase === "main2");
   const iAmAttackerPending = pending?.AttackerID === user.id;
   const iAmDefenderPending = pending?.DefenderID === user.id;
   const canDeclareAttack = isMyTurn && state.Phase === "combat" && !pending;
@@ -192,7 +192,7 @@ export default function GamePage({ token, user, gameId, onExit }) {
       {pending && (
         <p className="combat-status">
           {iAmDefenderPending
-            ? "L'adversaire attaque — choisissez vos défenseurs, puis validez."
+            ? "L'adversaire attaque, choisissez vos défenseurs, puis validez."
             : "En attente de la défense adverse…"}
         </p>
       )}
@@ -244,17 +244,17 @@ export default function GamePage({ token, user, gameId, onExit }) {
         )}
         {mustDeclareBlocks && (
           <button type="button" onClick={confirmBlocks}>
-            Valider les défenses
+            Confirmer les défenses
           </button>
         )}
         {isMyTurn && state.Phase !== "end" && (
           <button type="button" onClick={() => send("change_phase")} disabled={!!pending}>
-            Phase suivante ({state.Phase} →)
+            Phase suivante ({state.Phase})
           </button>
         )}
         {isMyTurn && (
           <button type="button" onClick={() => send("end_turn")} disabled={!!pending}>
-            Fin du tour
+            Finir le tour
           </button>
         )}
       </section>

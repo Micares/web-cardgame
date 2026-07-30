@@ -1,7 +1,7 @@
 package game
 
 func (s *State) PlayCard(playerID int64, cardID int64) bool {
-	if s.CurrentPlayer != playerID || s.Phase != PhaseMain {
+	if s.CurrentPlayer != playerID || (s.Phase != PhaseMain && s.Phase != PhaseAfterMain) {
 		return false // Not player's turn or wrong phase
 	}
 	player := s.Players[playerID]
