@@ -1,9 +1,10 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   server: {
     // Proxies REST + WebSocket calls to the Go backend so the frontend's dev
     // origin matches what the backend's CORS/WS allow-list (FRONTEND_ORIGIN) expects.
