@@ -11,42 +11,52 @@ function FieldError({ children }) {
   return <p className="mt-1 text-xs text-red-400">{children}</p>;
 }
 
+// Icons render as direct children of a <button> elsewhere in this file. A
+// Chromium quirk in this environment silently drops an explicit CSS width on
+// an <svg> that's a direct button child (height still applies fine) — so the
+// size lives on a wrapping <span> instead, and the svg just fills it.
 function EyeIcon({ open }) {
-  return open ? (
-    <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5">
-      <path
-        d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.3 5.4A9.9 9.9 0 0112 5c5 0 9 4 10 7-.4 1.1-1.2 2.4-2.3 3.6M6.2 6.9C4 8.3 2.4 10.4 2 12c.8 2.3 3 4.9 6 6.3"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  ) : (
-    <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5">
-      <path
-        d="M2 12c1-3 5-7 10-7s9 4 10 7c-1 3-5 7-10 7s-9-4-10-7z"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-      <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.6" />
-    </svg>
+  return (
+    <span className="flex h-5 w-5">
+      {open ? (
+        <svg viewBox="0 0 24 24" fill="none" className="h-full w-full">
+          <path
+            d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.3 5.4A9.9 9.9 0 0112 5c5 0 9 4 10 7-.4 1.1-1.2 2.4-2.3 3.6M6.2 6.9C4 8.3 2.4 10.4 2 12c.8 2.3 3 4.9 6 6.3"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 24 24" fill="none" className="h-full w-full">
+          <path
+            d="M2 12c1-3 5-7 10-7s9 4 10 7c-1 3-5 7-10 7s-9-4-10-7z"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+          <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.6" />
+        </svg>
+      )}
+    </span>
   );
 }
 
 function Spinner() {
   return (
-    <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
-      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-      <path
-        className="opacity-90"
-        d="M22 12a10 10 0 00-10-10"
-        stroke="currentColor"
-        strokeWidth="4"
-        strokeLinecap="round"
-      />
-    </svg>
+    <span className="flex h-4 w-4">
+      <svg className="h-full w-full animate-spin" viewBox="0 0 24 24" fill="none">
+        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+        <path
+          className="opacity-90"
+          d="M22 12a10 10 0 00-10-10"
+          stroke="currentColor"
+          strokeWidth="4"
+          strokeLinecap="round"
+        />
+      </svg>
+    </span>
   );
 }
 
@@ -218,7 +228,7 @@ export default function AuthPage({ onAuth }) {
                   type="button"
                   onClick={() => setShowPassword((s) => !s)}
                   aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
-                  className="absolute inset-y-0 right-0 flex w-9 appearance-none items-center justify-center text-white/40 hover:text-white/80"
+                  className="absolute inset-y-0 right-0 flex appearance-none items-center justify-center px-2.5 text-white/40 hover:text-white/80"
                 >
                   <EyeIcon open={showPassword} />
                 </button>
