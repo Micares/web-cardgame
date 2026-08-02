@@ -1,4 +1,4 @@
-{$PORT}
+:{$PORT}
 
 route {
 	# Forward API and WebSocket traffic to the backend service so the SPA's
