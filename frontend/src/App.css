@@ -1,8 +1,14 @@
 #root {
+  text-align: left;
+}
+
+/* Bounded content shell for the table-based pages (deck builder, room, game).
+   Auth/home pages are full-bleed and size themselves, so this isn't on #root. */
+.page-shell {
   max-width: 1024px;
   margin: 0 auto;
   padding: 2rem;
-  text-align: left;
+  box-sizing: border-box;
 }
 
 form {
@@ -24,171 +30,6 @@ form label {
   color: #e5484d;
   font-weight: bold;
   font-size: 0.85rem;
-}
-
-/* Drawer */
-.drawer-overlay {
-  position: fixed;
-  inset: 0;
-  background-color: rgba(0, 0, 0, 0.5);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease;
-  z-index: 10;
-}
-
-.drawer-overlay.open {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.drawer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  height: 100%;
-  width: 280px;
-  max-width: 85vw;
-  background-color: #1a1a1a;
-  border-left: 1px solid #3a3a3a;
-  padding: 1.5rem;
-  transform: translateX(100%);
-  transition: transform 0.2s ease;
-  z-index: 11;
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  box-sizing: border-box;
-}
-
-.drawer.open {
-  transform: translateX(0);
-}
-
-.drawer-user {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.drawer-avatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  background-color: #646cff;
-  color: #fff;
-  font-weight: 600;
-  flex-shrink: 0;
-}
-
-.drawer-username {
-  margin: 0;
-  font-weight: 600;
-}
-
-.drawer-email {
-  margin: 0;
-  font-size: 0.8rem;
-  opacity: 0.7;
-}
-
-.drawer-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  border-top: 1px solid #3a3a3a;
-  padding-top: 1.5rem;
-}
-
-.drawer-button {
-  text-align: left;
-  background: transparent;
-  border: 1px solid transparent;
-  padding: 0.6rem 0.5rem;
-  border-radius: 6px;
-}
-
-.drawer-button:hover {
-  background-color: #2a2a2a;
-  border-color: transparent;
-}
-
-.drawer-logout {
-  color: #e5484d;
-}
-
-.profile-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding: 0 0.5rem;
-}
-
-.profile-panel label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  font-size: 0.8rem;
-}
-
-.profile-panel input {
-  padding: 0.4rem 0.55rem;
-  border-radius: 6px;
-  border: 1px solid #3a3a3a;
-  background-color: #242424;
-  color: inherit;
-}
-
-.drawer-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 0.5rem;
-}
-
-.switch {
-  position: relative;
-  display: inline-block;
-  width: 40px;
-  height: 22px;
-}
-
-.switch input {
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-
-.switch-slider {
-  position: absolute;
-  inset: 0;
-  background-color: #3a3a3a;
-  border-radius: 999px;
-  transition: background-color 0.15s ease;
-  cursor: pointer;
-}
-
-.switch-slider::before {
-  content: "";
-  position: absolute;
-  height: 16px;
-  width: 16px;
-  left: 3px;
-  top: 3px;
-  background-color: #fff;
-  border-radius: 50%;
-  transition: transform 0.15s ease;
-}
-
-.switch input:checked + .switch-slider {
-  background-color: #646cff;
-}
-
-.switch input:checked + .switch-slider::before {
-  transform: translateX(18px);
 }
 
 /* Deck builder */
