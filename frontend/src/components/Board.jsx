@@ -24,11 +24,12 @@ export default function Board({
       selectedIds={selectedIds}
       onToggleCard={onToggleCard}
       badges={badges}
+      compact={isOpponent}
     />
   );
 
   const piles = (
-    <div className="board-piles-row">
+    <div className="flex items-center justify-center gap-5">
       <CardPile label="Cimetière" count={player.Graveyard?.length ?? 0} />
       <Hand cards={player.Hand ?? []} hidden={isOpponent} draggable={canPlayCards} />
       <CardPile label="Pioche" count={player.Deck?.length ?? 0} />
@@ -40,7 +41,11 @@ export default function Board({
   );
 
   return (
-    <div className={`board ${isOpponent ? "board--opponent" : "board--me"}`}>
+    <div
+      className={`flex flex-col gap-2.5 rounded-2xl border border-white/10 p-3 backdrop-blur-sm ${
+        isOpponent ? "bg-rose-950/10" : "bg-white/5"
+      }`}
+    >
       {isOpponent ? (
         <>
           {bar}

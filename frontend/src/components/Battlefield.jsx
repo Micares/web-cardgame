@@ -9,20 +9,21 @@ export default function Battlefield({
   selectedIds = [],
   onToggleCard,
   badges,
+  compact = false,
 }) {
   const [dragActive, setDragActive] = useState(false);
 
-  const classes = [
-    "battlefield",
-    isDropTarget ? "battlefield--drop-target" : "",
-    dragActive ? "battlefield--drag-active" : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const borderClass = dragActive
+    ? "border-indigo-400 bg-indigo-500/10"
+    : isDropTarget
+      ? "border-indigo-400/25"
+      : "border-transparent";
 
   return (
     <div
-      className={classes}
+      className={`flex flex-wrap items-center justify-center gap-3 rounded-xl border border-dashed p-2 transition-colors duration-150 ${
+        compact ? "min-h-[108px]" : "min-h-[148px]"
+      } ${borderClass}`}
       onDragOver={
         isDropTarget
           ? (e) => {
@@ -44,14 +45,18 @@ export default function Battlefield({
       }
     >
       {(cards ?? []).map((card) => (
-        <div key={card.instance_id} className="battlefield-slot">
+        <div key={card.instance_id} className="flex flex-col items-center gap-1">
           <Card
             card={card}
             selected={selectedIds.includes(card.instance_id)}
             onClick={selectable ? () => onToggleCard?.(card.instance_id) : undefined}
-            className={selectable ? "game-card--selectable" : ""}
+            className={selectable ? "cursor-pointer" : ""}
           />
-          {badges?.[card.instance_id] && <span className="card-badge">{badges[card.instance_id]}</span>}
+          {badges?.[card.instance_id] && (
+            <span className="max-w-[140px] truncate rounded-full border border-indigo-400/40 bg-indigo-500/15 px-2 py-0.5 text-[0.68rem] text-indigo-100">
+              {badges[card.instance_id]}
+            </span>
+          )}
         </div>
       ))}
     </div>
