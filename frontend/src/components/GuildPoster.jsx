@@ -1,4 +1,4 @@
-import { ImageIcon } from "./icons";
+import { Image } from "lucide-react";
 
 // Literal strings so Tailwind's scanner picks them up (computed/concatenated
 // class names wouldn't be detected as used).
@@ -41,7 +41,7 @@ export default function GuildPoster({ title, description, icon: Icon, accent = "
         >
           <Icon className={`h-8 w-8 ${colors.icon}`} />
           <span className="flex items-center gap-1">
-            <ImageIcon className="h-3.5 w-3.5" />
+            <Image className="h-3.5 w-3.5" />
             Illustration à venir
           </span>
         </div>

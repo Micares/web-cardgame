@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDownIcon, CloseIcon, LogoutIcon, MoonIcon, SettingsIcon } from "./icons";
+import { ChevronDown, LogOut, Moon, Settings, X } from "lucide-react";
 
 // Side drawer for user profile, settings and logout. Can be toggled open/closed.
 export default function Drawer({ open, onClose, user, onLogout }) {
@@ -38,7 +38,7 @@ export default function Drawer({ open, onClose, user, onLogout }) {
             aria-label="Fermer le menu"
             className="flex h-8 w-8 flex-shrink-0 appearance-none items-center justify-center rounded-lg text-white/50 transition hover:bg-white/10 hover:text-white"
           >
-            <CloseIcon className="h-4 w-4" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
@@ -48,9 +48,9 @@ export default function Drawer({ open, onClose, user, onLogout }) {
             onClick={() => setShowProfile((v) => !v)}
             className="flex w-full appearance-none items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-white/80 transition hover:bg-white/5 hover:text-white"
           >
-            <SettingsIcon className="h-4 w-4 flex-shrink-0 text-white/50" />
+            <Settings className="h-4 w-4 flex-shrink-0 text-white/50" />
             <span className="flex-1">Paramètres du profil</span>
-            <ChevronDownIcon
+            <ChevronDown
               className={`h-4 w-4 flex-shrink-0 text-white/40 transition-transform duration-200 ${
                 showProfile ? "rotate-180" : ""
               }`}
@@ -80,7 +80,7 @@ export default function Drawer({ open, onClose, user, onLogout }) {
 
           <div className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium text-white/80">
             <span className="flex items-center gap-3">
-              <MoonIcon className="h-4 w-4 flex-shrink-0 text-white/50" />
+              <Moon className="h-4 w-4 flex-shrink-0 text-white/50" />
               Mode sombre
             </span>
             <button
@@ -107,7 +107,7 @@ export default function Drawer({ open, onClose, user, onLogout }) {
             onClick={onLogout}
             className="flex w-full appearance-none items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-red-400 transition hover:bg-red-500/10"
           >
-            <LogoutIcon className="h-4 w-4 flex-shrink-0" />
+            <LogOut className="h-4 w-4 flex-shrink-0" />
             Se déconnecter
           </button>
         </div>
