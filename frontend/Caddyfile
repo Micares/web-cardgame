@@ -1,0 +1,16 @@
+{$PORT}
+
+route {
+	# Forward API and WebSocket traffic to the backend service so the SPA's
+	# fetch/WebSocket calls aren't mistaken for static file requests.
+	reverse_proxy /auth/* {$BACKEND_URL}
+	reverse_proxy /cards/* {$BACKEND_URL}
+	reverse_proxy /decks/* {$BACKEND_URL}
+	reverse_proxy /games/* {$BACKEND_URL}
+	reverse_proxy /ws/* {$BACKEND_URL}
+
+	root * /app/dist
+	encode gzip
+	try_files {path} /index.html
+	file_server
+}
