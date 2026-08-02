@@ -70,7 +70,7 @@ export default function GamePage({ token, user, gameId, onExit }) {
 
   if (!state) {
     return (
-      <div className="game-page">
+      <div className="page-shell game-page">
         <p>Connecting to game {gameId}…</p>
         {error && <p className="error">{error}</p>}
       </div>
@@ -171,7 +171,7 @@ export default function GamePage({ token, user, gameId, onExit }) {
   }
 
   return (
-    <div className="game-page">
+    <div className="page-shell game-page">
       <header className="game-page-header">
         <button type="button" onClick={onExit}>
           ← Retour

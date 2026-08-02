@@ -182,7 +182,7 @@ export default function DeckBuilderPage({ token, onBack }) {
   }
 
   return (
-    <div className="deckbuilder-page">
+    <div className="page-shell deckbuilder-page">
       <header className="deckbuilder-header">
         <button type="button" onClick={onBack}>
           ← Retour

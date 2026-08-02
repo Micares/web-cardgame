@@ -97,7 +97,7 @@ export default function RoomPage({ token, user, joinGameId, onStart, onExit }) {
 
   if (!gameId || !game) {
     return (
-      <div className="room-page">
+      <div className="page-shell room-page">
         <button type="button" onClick={onExit}>
           ← Retour
         </button>
@@ -114,7 +114,7 @@ export default function RoomPage({ token, user, joinGameId, onStart, onExit }) {
   const everyoneReady = roomFull && players.every((p) => p.deck_id != null);
 
   return (
-    <div className="room-page">
+    <div className="page-shell room-page">
       <header className="room-header">
         <button type="button" onClick={onExit}>
           ← Retour

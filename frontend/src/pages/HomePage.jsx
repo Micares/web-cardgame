@@ -2,7 +2,7 @@ import { useState } from "react";
 import Drawer from "../components/Drawer";
 import HomeGuildBackground from "../components/HomeGuildBackground";
 import GuildPoster from "../components/GuildPoster";
-import { SwordsIcon, CardsStackIcon, MegaphoneIcon } from "../components/icons";
+import { Layers, Megaphone, Swords } from "lucide-react";
 
 export default function HomePage({ user, onLogout, onOpenDeckBuilder, onCreateRoom, onJoinRoom }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -46,7 +46,7 @@ export default function HomePage({ user, onLogout, onOpenDeckBuilder, onCreateRo
         </h2>
 
         <section className="mb-10 flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-amber-500/25 bg-amber-950/10 px-6 py-10 text-center">
-          <MegaphoneIcon className="h-8 w-8 text-amber-300/60" />
+          <Megaphone className="h-8 w-8 text-amber-300/60" />
           <p className="font-semibold text-amber-100/80">Aucune annonce pour le moment</p>
           <p className="max-w-sm text-sm text-white/50">
             Les annonces de la guilde (événements, changements, actualités) apparaîtront ici.
@@ -60,7 +60,7 @@ export default function HomePage({ user, onLogout, onOpenDeckBuilder, onCreateRo
           <GuildPoster
             title="Jouer une partie"
             description="Crée ta propre table ou rejoins une partie déjà ouverte avec son identifiant."
-            icon={SwordsIcon}
+            icon={Swords}
             accent="indigo"
             rotate="left"
           >
@@ -95,7 +95,7 @@ export default function HomePage({ user, onLogout, onOpenDeckBuilder, onCreateRo
           <GuildPoster
             title="Gérer mon deck"
             description="Compose ton deck en piochant dans le catalogue de cartes disponibles."
-            icon={CardsStackIcon}
+            icon={Layers}
             accent="amber"
             rotate="right"
           >

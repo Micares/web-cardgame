@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { AlertCircle, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { api } from "../api/client";
 import AuthCardsBackground from "../components/AuthCardsBackground";
 
@@ -9,55 +10,6 @@ const MIN_USERNAME_LEN = 3;
 function FieldError({ children }) {
   if (!children) return null;
   return <p className="mt-1 text-xs text-red-400">{children}</p>;
-}
-
-// Icons render as direct children of a <button> elsewhere in this file. A
-// Chromium quirk in this environment silently drops an explicit CSS width on
-// an <svg> that's a direct button child (height still applies fine) — so the
-// size lives on a wrapping <span> instead, and the svg just fills it.
-function EyeIcon({ open }) {
-  return (
-    <span className="flex h-5 w-5">
-      {open ? (
-        <svg viewBox="0 0 24 24" fill="none" className="h-full w-full">
-          <path
-            d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.3 5.4A9.9 9.9 0 0112 5c5 0 9 4 10 7-.4 1.1-1.2 2.4-2.3 3.6M6.2 6.9C4 8.3 2.4 10.4 2 12c.8 2.3 3 4.9 6 6.3"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      ) : (
-        <svg viewBox="0 0 24 24" fill="none" className="h-full w-full">
-          <path
-            d="M2 12c1-3 5-7 10-7s9 4 10 7c-1 3-5 7-10 7s-9-4-10-7z"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinejoin="round"
-          />
-          <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.6" />
-        </svg>
-      )}
-    </span>
-  );
-}
-
-function Spinner() {
-  return (
-    <span className="flex h-4 w-4">
-      <svg className="h-full w-full animate-spin" viewBox="0 0 24 24" fill="none">
-        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-        <path
-          className="opacity-90"
-          d="M22 12a10 10 0 00-10-10"
-          stroke="currentColor"
-          strokeWidth="4"
-          strokeLinecap="round"
-        />
-      </svg>
-    </span>
-  );
 }
 
 export default function AuthPage({ onAuth }) {
@@ -230,7 +182,7 @@ export default function AuthPage({ onAuth }) {
                   aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
                   className="absolute inset-y-0 right-0 flex appearance-none items-center justify-center px-2.5 text-white/40 hover:text-white/80"
                 >
-                  <EyeIcon open={showPassword} />
+                  {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                 </button>
               </div>
               <FieldError>{touched.password && errors.password}</FieldError>
@@ -238,10 +190,7 @@ export default function AuthPage({ onAuth }) {
 
             {serverError && (
               <div className="flex items-center gap-2 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
-                <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4 flex-shrink-0">
-                  <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.6" />
-                  <path d="M12 8v5M12 16h.01" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                </svg>
+                <AlertCircle size={16} className="flex-shrink-0" />
                 <span>{serverError}</span>
               </div>
             )}
@@ -251,7 +200,7 @@ export default function AuthPage({ onAuth }) {
               disabled={busy}
               className="flex w-full appearance-none items-center justify-center gap-2 rounded-lg bg-indigo-500 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {busy && <Spinner />}
+              {busy && <LoaderCircle size={16} className="animate-spin" />}
               {busy
                 ? isRegister
                   ? "Création du compte..."
