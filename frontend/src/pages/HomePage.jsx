@@ -1,6 +1,6 @@
 import { useState } from "react";
 import Drawer from "../components/Drawer";
-import HomeGuildBackground from "../components/HomeGuildBackground";
+import AmbientCardBackground from "../components/AmbientCardBackground";
 import GuildPoster from "../components/GuildPoster";
 import { Layers, Megaphone, Swords } from "lucide-react";
 
@@ -16,7 +16,7 @@ export default function HomePage({ user, onLogout, onOpenDeckBuilder, onCreateRo
 
   return (
     <div className="relative min-h-screen w-full overflow-hidden bg-neutral-950 text-white">
-      <HomeGuildBackground />
+      <AmbientCardBackground count={4} opacity={0.35} tint="#d9a066" parallaxStrength={0.4} />
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,transparent_0%,rgba(12,9,7,0.55)_60%,rgba(8,6,5,0.92)_100%)]" />
 
       <header className="sticky top-0 z-20 border-b border-white/10 bg-neutral-950/70 backdrop-blur-md">
