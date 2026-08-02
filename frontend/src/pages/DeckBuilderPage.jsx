@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, Minus, Plus, X } from "lucide-react";
 import { api } from "../api/client";
 import Card from "../components/Card";
+import AmbientCardBackground from "../components/AmbientCardBackground";
 
 const MAX_DECK_SIZE = 40;
 const PREVIEW_DELAY_MS = 400;
@@ -112,13 +114,6 @@ export default function DeckBuilderPage({ token, onBack }) {
     setPreviewCardId(null);
   }
 
-  function handleDrop(e) {
-    e.preventDefault();
-    const cardId = Number(e.dataTransfer.getData("text/plain"));
-    const card = cards.find((c) => c.id === cardId);
-    if (card) addCard(card);
-  }
-
   // Sends only the card quantities that actually changed since the deck was
   // loaded (or nothing, for a brand-new deck), including removals (quantity 0).
   async function persistDeckCards(deckId) {
@@ -182,135 +177,192 @@ export default function DeckBuilderPage({ token, onBack }) {
   }
 
   return (
-    <div className="page-shell deckbuilder-page">
-      <header className="deckbuilder-header">
-        <button type="button" onClick={onBack}>
-          ← Retour
-        </button>
-        <h1>Deck Builder</h1>
+    <div className="relative min-h-screen w-full overflow-hidden bg-neutral-950 text-white">
+      <AmbientCardBackground count={3} opacity={0.3} tint="#7c8fff" parallaxStrength={0.3} />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,transparent_0%,rgba(10,10,14,0.55)_60%,rgba(8,6,5,0.92)_100%)]" />
+
+      <header className="sticky top-0 z-20 border-b border-white/10 bg-neutral-950/70 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="flex appearance-none items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-medium text-white/80 transition hover:border-indigo-400 hover:text-white"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Retour
+          </button>
+          <h1 className="bg-gradient-to-r from-indigo-300 via-white to-indigo-300 bg-clip-text text-lg font-bold tracking-tight text-transparent">
+            Deck Builder
+          </h1>
+        </div>
       </header>
 
-      {error && <p className="error">{error}</p>}
+      <main className="relative z-10 mx-auto max-w-6xl px-4 py-8">
+        {error && (
+          <p className="mb-4 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+            {error}
+          </p>
+        )}
 
-      <div className="deckbuilder-body">
-        <section className="deckbuilder-catalog">
-          <h3>Cartes disponibles</h3>
-          <div className="catalog-list">
-            {cards.map((card) => (
-              <Card
-                key={card.id}
-                card={card}
-                draggable
-                onDragStart={(e) => e.dataTransfer.setData("text/plain", String(card.id))}
-              />
-            ))}
+        <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-sm">
+            <h3 className="mb-3 text-sm font-semibold uppercase tracking-widest text-white/50">
+              Cartes disponibles
+            </h3>
+            <div className="grid grid-cols-2 justify-items-center gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {cards.map((card) => (
+                <Card
+                  key={card.id}
+                  card={card}
+                  onClick={() => addCard(card)}
+                  className="cursor-pointer transition hover:-translate-y-1"
+                />
+              ))}
+            </div>
           </div>
-        </section>
 
-        <section
-          className="deckbuilder-mydeck"
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={handleDrop}
-        >
-          <div className="deck-selector">
-            <h3>Mes decks</h3>
-            <ul className="deck-select-list">
-              <li>
-                <button
-                  type="button"
-                  className={selectedDeckId === null ? "active" : ""}
-                  onClick={startNewDeck}
-                >
-                  + Nouveau deck
-                </button>
-              </li>
-              {decks.map((deck) => (
-                <li key={deck.id}>
+          <div className="flex flex-col rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-sm">
+            <div className="mb-4 border-b border-white/10 pb-4">
+              <h3 className="mb-2 text-sm font-semibold uppercase tracking-widest text-white/50">
+                Mes decks
+              </h3>
+              <ul className="flex max-h-40 flex-col gap-1 overflow-y-auto">
+                <li>
                   <button
                     type="button"
-                    className={selectedDeckId === deck.id ? "active" : ""}
-                    onClick={() => loadDeck(deck.id)}
+                    onClick={startNewDeck}
+                    className={`w-full appearance-none truncate rounded-lg px-2.5 py-1.5 text-left text-sm transition ${
+                      selectedDeckId === null
+                        ? "bg-indigo-500 font-medium text-white"
+                        : "text-white/70 hover:bg-white/5 hover:text-white"
+                    }`}
                   >
-                    {deck.name}
+                    + Nouveau deck
                   </button>
+                </li>
+                {decks.map((deck) => (
+                  <li key={deck.id}>
+                    <button
+                      type="button"
+                      onClick={() => loadDeck(deck.id)}
+                      className={`w-full appearance-none truncate rounded-lg px-2.5 py-1.5 text-left text-sm transition ${
+                        selectedDeckId === deck.id
+                          ? "bg-indigo-500 font-medium text-white"
+                          : "text-white/70 hover:bg-white/5 hover:text-white"
+                      }`}
+                    >
+                      {deck.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="mb-3 flex flex-col gap-2.5">
+              <h3 className="text-sm font-semibold text-white">
+                Mon deck ({totalCount}/{MAX_DECK_SIZE})
+              </h3>
+              <button
+                type="button"
+                onClick={handleSaveClick}
+                disabled={saving}
+                className="w-full appearance-none rounded-lg bg-indigo-500 py-2 text-sm font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {selectedDeckId ? "Enregistrer les modifications" : "Enregistrer le deck"}
+              </button>
+            </div>
+
+            <ul className="flex flex-1 flex-col gap-1.5 overflow-y-auto">
+              {Object.values(deckEntries).length === 0 && (
+                <li className="py-6 text-center text-sm text-white/40">
+                  Cliquez sur une carte pour l'ajouter
+                </li>
+              )}
+              {Object.values(deckEntries).map(({ card, quantity }) => (
+                <li
+                  key={card.id}
+                  className="flex items-center justify-between gap-2 border-b border-white/5 pb-1.5"
+                >
+                  <span
+                    className="relative min-w-0 flex-1 truncate text-sm font-medium text-white/90"
+                    title={card.name}
+                    onMouseEnter={() => handlePreviewEnter(card.id)}
+                    onMouseLeave={handlePreviewLeave}
+                  >
+                    {card.name}
+                    {previewCardId === card.id && (
+                      <div className="pointer-events-none absolute right-full top-1/2 z-30 -translate-y-1/2 pr-2.5">
+                        <Card card={card} />
+                      </div>
+                    )}
+                  </span>
+                  <div className="flex flex-shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => changeQuantity(card.id, -1)}
+                      className="flex h-6 w-6 appearance-none items-center justify-center rounded-md border border-white/10 bg-white/5 text-white/70 transition hover:border-indigo-400 hover:text-white"
+                    >
+                      <Minus className="h-3 w-3" />
+                    </button>
+                    <span className="w-4 text-center text-sm text-white/80">{quantity}</span>
+                    <button
+                      type="button"
+                      onClick={() => changeQuantity(card.id, 1)}
+                      className="flex h-6 w-6 appearance-none items-center justify-center rounded-md border border-white/10 bg-white/5 text-white/70 transition hover:border-indigo-400 hover:text-white"
+                    >
+                      <Plus className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Supprimer"
+                      onClick={() => removeCard(card.id)}
+                      className="flex h-6 w-6 appearance-none items-center justify-center rounded-md text-red-400/70 transition hover:bg-red-500/10 hover:text-red-400"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
           </div>
-
-          <div className="deckbuilder-mydeck-header">
-            <h3>
-              Mon deck ({totalCount}/{MAX_DECK_SIZE})
-            </h3>
-            <button type="button" onClick={handleSaveClick} disabled={saving}>
-              {selectedDeckId ? "Enregistrer les modifications" : "Enregistrer le deck"}
-            </button>
-          </div>
-
-          <ul className="deck-card-list">
-            {Object.values(deckEntries).length === 0 && (
-              <li className="deck-card-empty">Glissez des cartes ici</li>
-            )}
-            {Object.values(deckEntries).map(({ card, quantity }) => (
-              <li key={card.id} className="deck-card-row">
-                <span
-                  className="deck-card-name"
-                  title={card.name}
-                  onMouseEnter={() => handlePreviewEnter(card.id)}
-                  onMouseLeave={handlePreviewLeave}
-                >
-                  <span className="deck-card-name-text">{card.name}</span>
-                  {previewCardId === card.id && (
-                    <div className="deck-card-preview">
-                      <Card card={card} />
-                    </div>
-                  )}
-                </span>
-                <div className="deck-card-controls">
-                  <button type="button" onClick={() => changeQuantity(card.id, -1)}>
-                    −
-                  </button>
-                  <span>{quantity}</span>
-                  <button type="button" onClick={() => changeQuantity(card.id, 1)}>
-                    +
-                  </button>
-                  <button
-                    type="button"
-                    className="deck-card-remove"
-                    aria-label="Supprimer"
-                    onClick={() => removeCard(card.id)}
-                  >
-                    ✕
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
+        </div>
+      </main>
 
       {showSaveForm && (
-        <div className="modal-overlay" onClick={() => !saving && setShowSaveForm(false)}>
+        <div
+          className="fixed inset-0 z-30 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+          onClick={() => !saving && setShowSaveForm(false)}
+        >
           <form
-            className="modal-card"
             onClick={(e) => e.stopPropagation()}
             onSubmit={handleConfirmSave}
+            className="flex w-full max-w-sm flex-col gap-4 rounded-2xl border border-white/10 bg-neutral-900 p-6 shadow-2xl shadow-black/60"
           >
-            <h3>Enregistrer le deck</h3>
-            <label>
+            <h3 className="text-base font-semibold text-white">Enregistrer le deck</h3>
+            <label className="flex flex-col gap-1.5 text-xs font-medium text-white/70">
               Nom du deck
               <input
                 value={deckName}
                 onChange={(e) => setDeckName(e.target.value)}
                 required
                 autoFocus
+                className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
               />
             </label>
-            <div className="modal-actions">
-              <button type="button" onClick={() => setShowSaveForm(false)} disabled={saving}>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowSaveForm(false)}
+                disabled={saving}
+                className="appearance-none rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-white/80 transition hover:border-white/30 disabled:cursor-not-allowed disabled:opacity-50"
+              >
                 Annuler
               </button>
-              <button type="submit" className="submit-button" disabled={saving}>
+              <button
+                type="submit"
+                disabled={saving}
+                className="appearance-none rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+              >
                 Confirmer
               </button>
             </div>
