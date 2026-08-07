@@ -83,6 +83,7 @@ func (s *State) DeclareBlock(playerDefenderID int64, blocks map[int64]int64) boo
 	s.PendingAttackerID = 0
 	s.PendingDefenderID = 0
 	s.PendingAttackerCardIDs = nil
+	s.NextPhase()
 	return true
 }
 
