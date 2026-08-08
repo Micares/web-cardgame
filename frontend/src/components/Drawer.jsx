@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { ChevronDown, LogOut, Moon, Settings, X } from "lucide-react";
+import { ChevronDown, LogOut, Settings, X } from "lucide-react";
 
 // Side drawer for user profile, settings and logout. Can be toggled open/closed.
 export default function Drawer({ open, onClose, user, onLogout }) {
-  const [darkMode, setDarkMode] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
 
   return (
@@ -77,28 +76,6 @@ export default function Drawer({ open, onClose, user, onLogout }) {
               </label>
             </div>
           )}
-
-          <div className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium text-white/80">
-            <span className="flex items-center gap-3">
-              <Moon className="h-4 w-4 flex-shrink-0 text-white/50" />
-              Mode sombre
-            </span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={darkMode}
-              onClick={() => setDarkMode((v) => !v)}
-              className={`relative h-6 w-11 flex-shrink-0 appearance-none rounded-full transition-colors duration-200 ${
-                darkMode ? "bg-indigo-500" : "bg-white/15"
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${
-                  darkMode ? "translate-x-[22px]" : "translate-x-0.5"
-                }`}
-              />
-            </button>
-          </div>
         </nav>
 
         <div className="border-t border-white/10 px-3 py-4">

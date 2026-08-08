@@ -2,6 +2,7 @@ import { useState } from "react";
 import Drawer from "../components/Drawer";
 import AmbientCardBackground from "../components/AmbientCardBackground";
 import GuildPoster from "../components/GuildPoster";
+import GameLogo3D from "../components/GameLogo3D";
 import { Layers, Megaphone, Swords } from "lucide-react";
 
 export default function HomePage({ user, onLogout, onOpenDeckBuilder, onCreateRoom, onJoinRoom }) {
@@ -21,11 +22,14 @@ export default function HomePage({ user, onLogout, onOpenDeckBuilder, onCreateRo
 
       <header className="sticky top-0 z-20 border-b border-white/10 bg-neutral-950/70 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <div>
-            <h1 className="bg-gradient-to-r from-indigo-300 via-white to-indigo-300 bg-clip-text text-lg font-bold tracking-tight text-transparent">
-              Web Cardgame
-            </h1>
-            <p className="text-xs text-white/50">Bienvenue, {user.username}</p>
+          <div className="flex items-center gap-3">
+            <GameLogo3D size={36} />
+            <div>
+              <h1 className="bg-gradient-to-r from-indigo-300 via-white to-indigo-300 bg-clip-text text-lg font-bold tracking-tight text-transparent">
+                Work: The Assembly
+              </h1>
+              <p className="text-xs text-white/50">Bienvenue, {user.username}</p>
+            </div>
           </div>
           <button
             type="button"

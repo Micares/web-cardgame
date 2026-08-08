@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { AlertCircle, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { api } from "../api/client";
 import AmbientCardBackground from "../components/AmbientCardBackground";
+import GameLogo3D from "../components/GameLogo3D";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LEN = 6;
@@ -83,9 +84,10 @@ export default function AuthPage({ onAuth }) {
 
       <div className="relative z-10 flex min-h-screen w-full items-center justify-center p-4">
         <div className="w-full max-w-md rounded-2xl border border-white/10 bg-white/[0.06] p-8 shadow-2xl shadow-black/60 backdrop-blur-xl sm:p-10">
-          <div className="mb-6 text-center">
+          <div className="mb-6 flex flex-col items-center text-center">
+            <GameLogo3D size={56} className="mb-2" />
             <h1 className="bg-gradient-to-r from-indigo-300 via-white to-indigo-300 bg-clip-text text-2xl font-bold tracking-tight text-transparent">
-              Web Cardgame
+              Work: The Assembly
             </h1>
             <p className="mt-1 text-sm text-white/50">
               {isRegister ? "Crée ton compte pour rejoindre la partie" : "Connecte-toi pour rejoindre la partie"}
