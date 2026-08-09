@@ -21,7 +21,7 @@ export default function GamePage({ token, user, gameId, onExit }) {
   const [gameOver, setGameOver] = useState(null);
   const [selectedAttackers, setSelectedAttackers] = useState([]);
   const [stagedBlocker, setStagedBlocker] = useState(null);
-  const [blockAssignments, setBlockAssignments] = useState({}); // attackerInstanceId -> blockerInstanceId
+  const [blockAssignments, setBlockAssignments] = useState({});
   const [names, setNames] = useState({});
   const socketRef = useRef(null);
 

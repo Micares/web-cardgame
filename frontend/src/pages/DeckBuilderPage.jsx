@@ -302,7 +302,7 @@ export default function DeckBuilderPage({ token, onBack }) {
                       onClick={() => changeQuantity(card.id, -1)}
                       className="flex h-6 w-6 appearance-none items-center justify-center rounded-md border border-white/10 bg-white/5 text-white/70 transition hover:border-indigo-400 hover:text-white"
                     >
-                      <Minus className="h-3 w-3" />
+                      -
                     </button>
                     <span className="w-4 text-center text-sm text-white/80">{quantity}</span>
                     <button
@@ -310,7 +310,7 @@ export default function DeckBuilderPage({ token, onBack }) {
                       onClick={() => changeQuantity(card.id, 1)}
                       className="flex h-6 w-6 appearance-none items-center justify-center rounded-md border border-white/10 bg-white/5 text-white/70 transition hover:border-indigo-400 hover:text-white"
                     >
-                      <Plus className="h-3 w-3" />
+                      +
                     </button>
                     <button
                       type="button"
