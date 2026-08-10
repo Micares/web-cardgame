@@ -148,12 +148,8 @@ section {
   margin-bottom: 1.5rem;
 }
 
-/* Card visuals shared by Card.jsx and CardPile.jsx (2D, kept as-is). */
-.game-card--pile {
-  box-shadow: 3px 3px 0 -1px #1a1a1a, 3px 3px 0 0 #3a3a3a, 6px 6px 0 -1px #1a1a1a,
-    6px 6px 0 0 #2a2a2a;
-}
-
+/* 2D card visuals still used outside the match (deck builder). The in-game
+   board is now the Three.js scene in components/game3d/. */
 .game-card--back {
   background-size: 100% 100%;
   background-position: center;

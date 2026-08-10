@@ -67,6 +67,7 @@ function App() {
           setGameId(null);
           setPage("home");
         }}
+        onLogout={handleLogout}
       />
     );
   }

@@ -1,21 +1,91 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Swords, Trophy } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronRight,
+  Gem,
+  Heart,
+  Shield,
+  SkipForward,
+  Skull,
+  Swords,
+  Trophy,
+} from "lucide-react";
 import { connectToGame } from "../api/socket";
 import { api } from "../api/client";
-import Board from "../components/Board";
+import GameScene from "../components/game3d/GameScene";
 import AmbientCardBackground from "../components/AmbientCardBackground";
+import Drawer from "../components/Drawer";
+import { buildSeats } from "../components/game3d/layout";
 
-// MVP scope: a 2-player match. The opponent is simply "whichever other player
-// key shows up in state.Players" — free-for-all turn order isn't handled here.
+const PHASE_LABELS = {
+  main: "Phase principale",
+  combat: "Combat",
+  main2: "2e phase principale",
+  end: "Fin de tour",
+};
+
+// Name / life / mana chip pinned to the edge of a player's zone.
+function HudChip({ name, life, mana, isTurnPlayer, eliminated, targetable, onTarget, style }) {
+  return (
+    <div className="pointer-events-none absolute z-20 flex flex-col items-start gap-1.5" style={style}>
+      <div
+        className={`flex items-center gap-2.5 whitespace-nowrap rounded-xl border px-3 py-1.5 backdrop-blur-md transition ${
+          eliminated
+            ? "border-white/10 bg-neutral-900/70 opacity-60"
+            : isTurnPlayer
+              ? "border-indigo-400/60 bg-indigo-500/15 shadow-[0_0_0_1px_rgba(99,102,241,0.4)]"
+              : "border-white/10 bg-neutral-950/60"
+        }`}
+      >
+        <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400 to-indigo-600 text-[0.65rem] font-bold text-white">
+          {name?.[0]?.toUpperCase() ?? "?"}
+        </div>
+        <span className="max-w-[120px] truncate text-xs font-semibold text-white">
+          {name ?? "Joueur"}
+        </span>
+        {eliminated ? (
+          <span className="flex items-center gap-1 text-xs font-bold text-white/50">
+            <Skull className="h-3.5 w-3.5" />
+            Éliminé
+          </span>
+        ) : (
+          <div className="flex flex-shrink-0 items-center gap-2.5 text-xs font-bold">
+            <span className="flex items-center gap-1 text-red-400">
+              <Heart className="h-3.5 w-3.5 fill-current" />
+              {life}
+            </span>
+            <span className="flex items-center gap-1 text-sky-400">
+              <Gem className="h-3.5 w-3.5" />
+              {mana}
+            </span>
+          </div>
+        )}
+      </div>
+      {targetable && (
+        <button
+          type="button"
+          onClick={onTarget}
+          className="pointer-events-auto flex appearance-none items-center gap-1.5 rounded-lg border border-red-400/60 bg-red-500/20 px-3 py-1.5 text-xs font-semibold text-red-200 backdrop-blur-md transition hover:bg-red-500/40 hover:text-white"
+        >
+          <Swords className="h-3.5 w-3.5" />
+          Attaquer
+        </button>
+      )}
+    </div>
+  );
+}
+
+// The match screen, TCG-Arena style: the screen is tiled into one zone per
+// player (2 to 4), rendered as a flat Three.js scene, with DOM overlays for
+// the header, HUD chips on the zone edges, alerts and action buttons.
 //
 // Combat is a two-step handshake: the attacker declares attackers
 // (declare_attack), which parks the attack in state.PendingAttack instead of
 // resolving damage immediately; the defender then assigns blockers per
 // attacker (declare_block) before the server resolves everything at once.
-// The "start" phase no longer exists client-side — the server auto-drafts
-// mana/draw and lands directly in "main" — so only main/combat/end are ever
-// shown, and only main/combat/end are ever manually validated.
-export default function GamePage({ token, user, gameId, onExit }) {
+// With a single living opponent the attack button targets them directly; with
+// several, the attacker picks the defender by clicking their zone or chip.
+export default function GamePage({ token, user, gameId, onExit, onLogout }) {
   const [state, setState] = useState(null);
   const [error, setError] = useState("");
   const [gameOver, setGameOver] = useState(null);
@@ -23,6 +93,7 @@ export default function GamePage({ token, user, gameId, onExit }) {
   const [stagedBlocker, setStagedBlocker] = useState(null);
   const [blockAssignments, setBlockAssignments] = useState({});
   const [names, setNames] = useState({});
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const socketRef = useRef(null);
 
   useEffect(() => {
@@ -51,7 +122,7 @@ export default function GamePage({ token, user, gameId, onExit }) {
 
   // The server only broadcasts a bool (state.PendingAttack) plus flat
   // Pending*/attacker/defender/card-id fields — reshape into the nested
-  // object the rest of this component reads, so it doesn't matter here.
+  // object the rest of this component reads.
   const pending = state?.PendingAttack
     ? {
         AttackerID: state.PendingAttackerID,
@@ -87,11 +158,21 @@ export default function GamePage({ token, user, gameId, onExit }) {
   }
 
   const me = state.Players[user.id];
-  const opponentId = Object.keys(state.Players).find((id) => Number(id) !== user.id);
-  const opponent = opponentId ? state.Players[opponentId] : null;
+  if (!me) {
+    return (
+      <div className="flex min-h-screen w-full items-center justify-center bg-neutral-950 text-white">
+        <p className="text-sm text-white/60">Vous ne participez pas à cette partie.</p>
+      </div>
+    );
+  }
+
+  const turnOrder = (state.TurnOrder ?? Object.keys(state.Players)).map(Number);
+  const seats = buildSeats(turnOrder, user.id);
+  const aliveOpponentIds = turnOrder.filter(
+    (id) => id !== user.id && (state.Players[id]?.Life ?? 0) > 0
+  );
   const isMyTurn = state.CurrentPlayer === user.id;
   const canPlayCards = isMyTurn && (state.Phase === "main" || state.Phase === "main2");
-  const iAmAttackerPending = pending?.AttackerID === user.id;
   const iAmDefenderPending = pending?.DefenderID === user.id;
   const canDeclareAttack = isMyTurn && state.Phase === "combat" && !pending;
   const mustDeclareBlocks = state.Phase === "combat" && iAmDefenderPending;
@@ -111,9 +192,9 @@ export default function GamePage({ token, user, gameId, onExit }) {
     send("play_card", { card_id: cardId });
   }
 
-  function declareAttack() {
+  function declareAttack(defenderId) {
     send("declare_attack", {
-      defender_id: Number(opponentId),
+      defender_id: Number(defenderId),
       attacker_card_ids: selectedAttackers,
     });
     setSelectedAttackers([]);
@@ -137,7 +218,7 @@ export default function GamePage({ token, user, gameId, onExit }) {
     setStagedBlocker((prev) => (prev === instanceId ? null : instanceId));
   }
 
-  // Clicking one of the opponent's attacking creatures pairs it with the
+  // Clicking one of the pending attacker's creatures pairs it with the
   // currently staged blocker; clicking an already-assigned attacker with
   // nothing staged clears that assignment instead.
   function assignBlockerToAttacker(attackerInstanceId) {
@@ -167,148 +248,220 @@ export default function GamePage({ token, user, gameId, onExit }) {
     return player?.Board?.find((c) => c.instance_id === instanceId)?.name ?? "?";
   }
 
-  // Badges surface the in-progress pairing on both boards while defending:
-  // the attacker shows which of my creatures would block it, mine shows
-  // which attacker it's assigned to.
-  const opponentBadges = {};
-  const myBadges = {};
-  if (mustDeclareBlocks) {
-    for (const [attackerId, blockerId] of Object.entries(blockAssignments)) {
-      opponentBadges[attackerId] = `⚔ ${cardName(me, blockerId)}`;
-      myBadges[blockerId] = `→ ${cardName(opponent, Number(attackerId))}`;
+  function onToggleBoardCard(playerId, instanceId) {
+    if (playerId === user.id) {
+      if (canDeclareAttack) toggleAttacker(instanceId);
+      else if (mustDeclareBlocks) toggleMyBlockerCandidate(instanceId);
+    } else if (mustDeclareBlocks && playerId === pending.AttackerID) {
+      assignBlockerToAttacker(instanceId);
     }
   }
 
-  return (
-    <div className="relative min-h-screen w-full overflow-hidden bg-neutral-950 text-white">
-      <AmbientCardBackground count={4} opacity={0.22} tint="#c96a6a" parallaxStrength={0.25} />
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,transparent_0%,rgba(10,10,14,0.55)_60%,rgba(8,6,5,0.92)_100%)]" />
+  // Per-player interaction maps consumed by the 3D scene.
+  const boardSelectable = {};
+  const boardSelectedIds = {};
+  const boardBadges = {};
+  if (canDeclareAttack) {
+    boardSelectable[user.id] = true;
+    boardSelectedIds[user.id] = selectedAttackers;
+  }
+  if (pending) {
+    boardSelectedIds[pending.AttackerID] = pending.AttackerCardIDs;
+  }
+  if (mustDeclareBlocks) {
+    boardSelectable[user.id] = true;
+    boardSelectable[pending.AttackerID] = true;
+    boardSelectedIds[user.id] = stagedBlocker != null ? [stagedBlocker] : [];
+    // Badges surface the in-progress pairing on both boards while defending:
+    // the attacker shows which of my creatures would block it, mine shows
+    // which attacker it's assigned to.
+    const attacker = state.Players[pending.AttackerID];
+    boardBadges[pending.AttackerID] = {};
+    boardBadges[user.id] = {};
+    for (const [attackerId, blockerId] of Object.entries(blockAssignments)) {
+      boardBadges[pending.AttackerID][attackerId] = `⚔ ${cardName(me, blockerId)}`;
+      boardBadges[user.id][blockerId] = `→ ${cardName(attacker, Number(attackerId))}`;
+    }
+  }
 
-      <header className="sticky top-0 z-20 border-b border-white/10 bg-neutral-950/70 backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3">
+  // With several living opponents the attacker picks the defender by clicking
+  // them; with exactly one, the button below auto-targets.
+  const targetablePlayerIds =
+    canDeclareAttack && selectedAttackers.length > 0 && aliveOpponentIds.length > 1
+      ? aliveOpponentIds
+      : [];
+
+  const sceneNames = { [user.id]: user.username, ...names };
+
+  return (
+    <div className="relative h-screen w-full overflow-hidden bg-neutral-950 text-white">
+      <div className="absolute inset-0">
+        <GameScene
+          state={state}
+          meId={user.id}
+          canPlayCards={canPlayCards}
+          onPlayCard={playCard}
+          boardSelectable={boardSelectable}
+          boardSelectedIds={boardSelectedIds}
+          boardBadges={boardBadges}
+          onToggleBoardCard={onToggleBoardCard}
+          targetablePlayerIds={targetablePlayerIds}
+          onTargetPlayer={declareAttack}
+        />
+      </div>
+
+      <header className="absolute inset-x-0 top-0 z-20 border-b border-white/10 bg-neutral-950/60 backdrop-blur-md">
+        <div className="flex items-center gap-4 px-4 py-2.5">
           <button
             type="button"
             onClick={onExit}
-            className="flex appearance-none items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-medium text-white/80 transition hover:border-indigo-400 hover:text-white"
+            className="flex appearance-none items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-sm font-medium text-white/80 transition hover:border-indigo-400 hover:text-white"
           >
             <ArrowLeft className="h-4 w-4" />
             Retour
           </button>
-          <p className="truncate text-sm text-white/60">
-            Tour {state.TurnNumber} — {state.Phase} —{" "}
+          <p className="flex-1 truncate text-sm text-white/60">
+            Tour {state.TurnNumber} — {PHASE_LABELS[state.Phase] ?? state.Phase} —{" "}
             <span className={isMyTurn ? "font-semibold text-indigo-300" : ""}>
-              {isMyTurn ? "À vous de jouer" : "Tour de l'adversaire"}
+              {isMyTurn
+                ? "À vous de jouer"
+                : `Tour de ${sceneNames[state.CurrentPlayer] ?? "l'adversaire"}`}
             </span>
           </p>
+          <button
+            type="button"
+            aria-label="Ouvrir le menu"
+            onClick={() => setDrawerOpen(true)}
+            className="flex h-9 w-9 appearance-none flex-col items-center justify-center gap-[4px] rounded-lg border border-white/10 bg-white/5 transition hover:border-indigo-400"
+          >
+            <span className="block h-0.5 w-4 bg-white/70" />
+            <span className="block h-0.5 w-4 bg-white/70" />
+            <span className="block h-0.5 w-4 bg-white/70" />
+          </button>
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto flex max-w-5xl flex-col gap-3 px-4 py-6">
+      {/* HUD chips on the zone edges: opponents along the top of their zones,
+          the local player in the bottom-left corner. */}
+      {seats.map((seat) => {
+        const player = state.Players[seat.id];
+        if (!player) return null;
+        return (
+          <HudChip
+            key={seat.id}
+            name={sceneNames[seat.id]}
+            life={player.Life}
+            mana={player.Mana}
+            isTurnPlayer={state.CurrentPlayer === seat.id}
+            eliminated={(player.Life ?? 0) <= 0}
+            targetable={targetablePlayerIds.includes(seat.id)}
+            onTarget={() => declareAttack(seat.id)}
+            style={
+              seat.isMe
+                ? { left: 12, bottom: 12 }
+                : { left: `calc(${seat.zone.x * 100}% + 12px)`, top: 60 }
+            }
+          />
+        );
+      })}
+
+      <div className="pointer-events-none absolute inset-x-0 top-14 z-20 flex flex-col items-center gap-2 px-4">
         {error && (
-          <p className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+          <p className="pointer-events-auto rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300 backdrop-blur-md">
             {error}
           </p>
         )}
-
-        {gameOver && (
-          <div className="flex flex-col items-center gap-2 rounded-2xl border-2 border-amber-400/40 bg-amber-950/20 px-6 py-8 text-center">
-            <Trophy className="h-8 w-8 text-amber-300" />
-            <h2 className="text-xl font-bold text-white">
-              {gameOver.winner_id === user.id ? "Victoire !" : "Défaite."}
-            </h2>
-          </div>
-        )}
-
         {pending && (
-          <p className="flex items-center justify-center gap-2 rounded-lg border border-indigo-400/30 bg-indigo-500/10 px-3 py-2 text-center text-sm text-indigo-200">
+          <p className="flex items-center gap-2 rounded-lg border border-indigo-400/30 bg-indigo-500/10 px-3 py-2 text-center text-sm text-indigo-200 backdrop-blur-md">
             <Swords className="h-4 w-4 flex-shrink-0" />
             {iAmDefenderPending
-              ? "L'adversaire attaque, choisissez vos défenseurs, puis validez."
-              : "En attente de la défense adverse…"}
+              ? "On vous attaque : choisissez vos défenseurs, puis validez."
+              : pending.AttackerID === user.id
+                ? "En attente de la défense adverse…"
+                : `${sceneNames[pending.AttackerID] ?? "Un joueur"} attaque ${
+                    sceneNames[pending.DefenderID] ?? "un joueur"
+                  }…`}
           </p>
         )}
+        {canPlayCards && (
+          <p className="rounded-lg bg-neutral-950/40 px-3 py-1.5 text-xs text-white/50 backdrop-blur-sm">
+            Glissez une carte de votre main où vous voulez sur votre tapis.
+          </p>
+        )}
+        {targetablePlayerIds.length > 0 && (
+          <p className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-1.5 text-xs text-red-200 backdrop-blur-sm">
+            Cliquez sur l'adversaire à attaquer.
+          </p>
+        )}
+      </div>
 
-        <div className="flex flex-1 flex-col justify-between gap-3">
-          {opponent && (
-            <Board
-              player={opponent}
-              name={names[opponentId] ?? "Adversaire"}
-              isOpponent
-              isTurnPlayer={!isMyTurn}
-              battlefieldSelectable={mustDeclareBlocks}
-              selectedIds={pending ? pending.AttackerCardIDs : []}
-              onToggleCard={assignBlockerToAttacker}
-              badges={opponentBadges}
-            />
-          )}
+      <div className="absolute bottom-6 right-6 z-20 flex flex-col items-end gap-2">
+        {canDeclareAttack && aliveOpponentIds.length === 1 && (
+          <button
+            type="button"
+            onClick={() => declareAttack(aliveOpponentIds[0])}
+            disabled={selectedAttackers.length === 0}
+            className="flex appearance-none items-center gap-1.5 rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Swords className="h-4 w-4" />
+            Déclarer l'attaque
+          </button>
+        )}
+        {mustDeclareBlocks && (
+          <button
+            type="button"
+            onClick={confirmBlocks}
+            className="flex appearance-none items-center gap-1.5 rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-400"
+          >
+            <Shield className="h-4 w-4" />
+            Confirmer les défenses
+          </button>
+        )}
+        {isMyTurn && state.Phase !== "end" && (
+          <button
+            type="button"
+            onClick={() => send("change_phase")}
+            disabled={!!pending}
+            className="flex appearance-none items-center gap-1.5 rounded-lg border border-white/10 bg-neutral-950/60 px-4 py-2 text-sm font-medium text-white/80 backdrop-blur-md transition hover:border-indigo-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <ChevronRight className="h-4 w-4" />
+            Phase suivante
+          </button>
+        )}
+        {isMyTurn && (
+          <button
+            type="button"
+            onClick={() => send("end_turn")}
+            disabled={!!pending}
+            className="flex appearance-none items-center gap-1.5 rounded-lg border border-white/10 bg-neutral-950/60 px-4 py-2 text-sm font-medium text-white/80 backdrop-blur-md transition hover:border-indigo-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <SkipForward className="h-4 w-4" />
+            Finir le tour
+          </button>
+        )}
+      </div>
 
-          <Board
-            player={me}
-            name={names[user.id] ?? user.username}
-            isTurnPlayer={isMyTurn}
-            canPlayCards={canPlayCards}
-            onPlayCard={playCard}
-            battlefieldSelectable={canDeclareAttack || mustDeclareBlocks}
-            selectedIds={
-              canDeclareAttack
-                ? selectedAttackers
-                : mustDeclareBlocks
-                  ? stagedBlocker != null
-                    ? [stagedBlocker]
-                    : []
-                  : iAmAttackerPending
-                    ? pending.AttackerCardIDs
-                    : []
-            }
-            onToggleCard={
-              canDeclareAttack ? toggleAttacker : mustDeclareBlocks ? toggleMyBlockerCandidate : undefined
-            }
-            badges={myBadges}
-          />
+      {gameOver && (
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-neutral-950/70 backdrop-blur-sm">
+          <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-amber-400/40 bg-amber-950/30 px-10 py-8 text-center">
+            <Trophy className="h-10 w-10 text-amber-300" />
+            <h2 className="text-2xl font-bold text-white">
+              {gameOver.winner_id === user.id
+                ? "Victoire !"
+                : `Défaite. ${sceneNames[gameOver.winner_id] ?? "Un adversaire"} l'emporte.`}
+            </h2>
+            <button
+              type="button"
+              onClick={onExit}
+              className="mt-2 appearance-none rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-400"
+            >
+              Retour à l'accueil
+            </button>
+          </div>
         </div>
+      )}
 
-        <div className="flex flex-wrap justify-center gap-3 py-2">
-          {canDeclareAttack && (
-            <button
-              type="button"
-              onClick={declareAttack}
-              disabled={selectedAttackers.length === 0}
-              className="appearance-none rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Déclarer l'attaque
-            </button>
-          )}
-          {mustDeclareBlocks && (
-            <button
-              type="button"
-              onClick={confirmBlocks}
-              className="appearance-none rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-400"
-            >
-              Confirmer les défenses
-            </button>
-          )}
-          {isMyTurn && state.Phase !== "end" && (
-            <button
-              type="button"
-              onClick={() => send("change_phase")}
-              disabled={!!pending}
-              className="appearance-none rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-white/80 transition hover:border-indigo-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Phase suivante ({state.Phase})
-            </button>
-          )}
-          {isMyTurn && (
-            <button
-              type="button"
-              onClick={() => send("end_turn")}
-              disabled={!!pending}
-              className="appearance-none rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-white/80 transition hover:border-indigo-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Finir le tour
-            </button>
-          )}
-        </div>
-      </main>
+      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} user={user} onLogout={onLogout} />
     </div>
   );
 }
