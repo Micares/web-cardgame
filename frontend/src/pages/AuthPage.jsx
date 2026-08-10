@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { AlertCircle, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { api } from "../api/client";
-import AmbientCardBackground from "../components/AmbientCardBackground";
+import ParallaxBackground from "../components/ParallaxBackground";
 import GameLogo3D from "../components/GameLogo3D";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -79,7 +79,7 @@ export default function AuthPage({ onAuth }) {
 
   return (
     <div className="relative min-h-screen w-full overflow-hidden bg-neutral-950 text-white">
-      <AmbientCardBackground count={8} opacity={0.85} tint="#7c8fff" parallaxStrength={1} />
+      <ParallaxBackground opacity={0.9} tint="#7c8fff" parallaxStrength={1} />
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_0%,rgba(10,10,14,0.55)_55%,rgba(10,10,14,0.92)_100%)]" />
 
       <div className="relative z-10 flex min-h-screen w-full items-center justify-center p-4">

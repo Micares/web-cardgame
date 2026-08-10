@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Minus, Plus, X } from "lucide-react";
 import { api } from "../api/client";
 import Card from "../components/Card";
-import AmbientCardBackground from "../components/AmbientCardBackground";
+import ParallaxBackground from "../components/ParallaxBackground";
 
 const MAX_DECK_SIZE = 40;
 const PREVIEW_DELAY_MS = 400;
@@ -178,7 +178,7 @@ export default function DeckBuilderPage({ token, onBack }) {
 
   return (
     <div className="relative min-h-screen w-full overflow-hidden bg-neutral-950 text-white">
-      <AmbientCardBackground count={3} opacity={0.3} tint="#7c8fff" parallaxStrength={0.3} />
+      <ParallaxBackground opacity={0.45} tint="#7c8fff" parallaxStrength={0.3} />
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,transparent_0%,rgba(10,10,14,0.55)_60%,rgba(8,6,5,0.92)_100%)]" />
 
       <header className="sticky top-0 z-20 border-b border-white/10 bg-neutral-950/70 backdrop-blur-md">

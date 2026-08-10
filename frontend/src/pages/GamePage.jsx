@@ -13,7 +13,7 @@ import {
 import { connectToGame } from "../api/socket";
 import { api } from "../api/client";
 import GameScene from "../components/game3d/GameScene";
-import AmbientCardBackground from "../components/AmbientCardBackground";
+import ParallaxBackground from "../components/ParallaxBackground";
 import Drawer from "../components/Drawer";
 import { buildSeats } from "../components/game3d/layout";
 
@@ -144,7 +144,7 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
   if (!state) {
     return (
       <div className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-neutral-950 p-4 text-white">
-        <AmbientCardBackground count={4} opacity={0.22} tint="#c96a6a" parallaxStrength={0.25} />
+        <ParallaxBackground opacity={0.5} tint="#c96a6a" parallaxStrength={0.25} />
         <div className="relative z-10 flex flex-col items-center gap-3 text-center">
           <p className="text-sm text-white/60">Connexion à la partie {gameId}…</p>
           {error && (
