@@ -7,21 +7,98 @@ package db
 
 import (
 	"context"
+	"encoding/json"
 )
 
-const addEffectToCard = `-- name: AddEffectToCard :exec
-INSERT INTO card_effects (card_id, effect_id)
-VALUES ($1, $2)
+const addEffectToCard = `-- name: AddEffectToCard :one
+INSERT INTO card_effects (card_id, effect_id, trigger, target_selector, params, order_index)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, card_id, effect_id, trigger, target_selector, params, order_index
 `
 
 type AddEffectToCardParams struct {
-	CardID   int64
-	EffectID int64
+	CardID         int64
+	EffectID       int64
+	Trigger        TriggerType
+	TargetSelector string
+	Params         json.RawMessage
+	OrderIndex     int32
 }
 
-func (q *Queries) AddEffectToCard(ctx context.Context, arg AddEffectToCardParams) error {
-	_, err := q.db.ExecContext(ctx, addEffectToCard, arg.CardID, arg.EffectID)
-	return err
+func (q *Queries) AddEffectToCard(ctx context.Context, arg AddEffectToCardParams) (CardEffect, error) {
+	row := q.db.QueryRowContext(ctx, addEffectToCard,
+		arg.CardID,
+		arg.EffectID,
+		arg.Trigger,
+		arg.TargetSelector,
+		arg.Params,
+		arg.OrderIndex,
+	)
+	var i CardEffect
+	err := row.Scan(
+		&i.ID,
+		&i.CardID,
+		&i.EffectID,
+		&i.Trigger,
+		&i.TargetSelector,
+		&i.Params,
+		&i.OrderIndex,
+	)
+	return i, err
+}
+
+const listCardEffectsByCard = `-- name: ListCardEffectsByCard :many
+SELECT ce.id, ce.card_id, ce.effect_id, ce.trigger, ce.target_selector, ce.params, ce.order_index,
+       e.name AS effect_name, e.description AS effect_description
+FROM card_effects ce
+JOIN effects e ON e.id = ce.effect_id
+WHERE ce.card_id = $1
+ORDER BY ce.order_index, e.name
+`
+
+type ListCardEffectsByCardRow struct {
+	ID                int64
+	CardID            int64
+	EffectID          int64
+	Trigger           TriggerType
+	TargetSelector    string
+	Params            json.RawMessage
+	OrderIndex        int32
+	EffectName        string
+	EffectDescription string
+}
+
+func (q *Queries) ListCardEffectsByCard(ctx context.Context, cardID int64) ([]ListCardEffectsByCardRow, error) {
+	rows, err := q.db.QueryContext(ctx, listCardEffectsByCard, cardID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCardEffectsByCardRow
+	for rows.Next() {
+		var i ListCardEffectsByCardRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CardID,
+			&i.EffectID,
+			&i.Trigger,
+			&i.TargetSelector,
+			&i.Params,
+			&i.OrderIndex,
+			&i.EffectName,
+			&i.EffectDescription,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listCardsByEffect = `-- name: ListCardsByEffect :many
