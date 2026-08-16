@@ -1,0 +1,20 @@
+DELETE FROM cards WHERE name IN (
+    'Goblin Riveter',
+    'Soot Rat',
+    'Conscripted Militia',
+    'Junkyard Watchdog',
+    'Pipeline Spearhand',
+    'Steam Crossbow Gnome',
+    'Iron Foreman',
+    'Boiler Hound',
+    'Assembly Golem',
+    'Veteran Machinist',
+    'Zeppelin Griffon',
+    'Coolant Elemental',
+    'Arc-Forge Mage',
+    'Excavator Ogre',
+    'Smog Assassin',
+    'Ancient Combine-Dragon',
+    'Phoenix Ironworks',
+    'Titan of the Foundry'
+);
