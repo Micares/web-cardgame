@@ -53,4 +53,16 @@ type Repository interface {
 	RemoveEffectFromCard(cardID, effectID int64) error
 	ListEffectsByCard(cardID int64) ([]db.Effect, error)
 	ListCardsByEffect(effectID int64) ([]db.Card, error)
+
+	// Keyword operations
+	CreateKeyword(name, description string) (db.Keyword, error)
+	GetKeyword(id int64) (db.Keyword, error)
+	ListKeywords() ([]db.Keyword, error)
+	DeleteKeyword(id int64) error
+
+	// CardKeyword operations
+	AddKeywordToCard(cardID, keywordID int64) error
+	RemoveKeywordFromCard(cardID, keywordID int64) error
+	ListKeywordsByCard(cardID int64) ([]db.Keyword, error)
+	ListCardsByKeyword(keywordID int64) ([]db.Card, error)
 }

@@ -205,3 +205,46 @@ func (r *PostgresRepository) ListEffectsByCard(cardID int64) ([]db.Effect, error
 func (r *PostgresRepository) ListCardsByEffect(effectID int64) ([]db.Card, error) {
 	return r.queries.ListCardsByEffect(context.Background(), effectID)
 }
+
+// Keywords
+
+func (r *PostgresRepository) CreateKeyword(name, description string) (db.Keyword, error) {
+	return r.queries.CreateKeyword(context.Background(), db.CreateKeywordParams{
+		Name:        name,
+		Description: description,
+	})
+}
+
+func (r *PostgresRepository) GetKeyword(id int64) (db.Keyword, error) {
+	return r.queries.GetKeywordByID(context.Background(), id)
+}
+
+func (r *PostgresRepository) ListKeywords() ([]db.Keyword, error) {
+	return r.queries.ListKeywords(context.Background())
+}
+
+func (r *PostgresRepository) DeleteKeyword(id int64) error {
+	return r.queries.DeleteKeyword(context.Background(), id)
+}
+
+func (r *PostgresRepository) AddKeywordToCard(cardID, keywordID int64) error {
+	return r.queries.AddKeywordToCard(context.Background(), db.AddKeywordToCardParams{
+		CardID:    cardID,
+		KeywordID: keywordID,
+	})
+}
+
+func (r *PostgresRepository) RemoveKeywordFromCard(cardID, keywordID int64) error {
+	return r.queries.RemoveKeywordFromCard(context.Background(), db.RemoveKeywordFromCardParams{
+		CardID:    cardID,
+		KeywordID: keywordID,
+	})
+}
+
+func (r *PostgresRepository) ListKeywordsByCard(cardID int64) ([]db.Keyword, error) {
+	return r.queries.ListKeywordsByCard(context.Background(), cardID)
+}
+
+func (r *PostgresRepository) ListCardsByKeyword(keywordID int64) ([]db.Card, error) {
+	return r.queries.ListCardsByKeyword(context.Background(), keywordID)
+}
