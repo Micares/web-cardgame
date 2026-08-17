@@ -111,6 +111,10 @@ func (h *DeckHandler) GetDeck(w http.ResponseWriter, r *http.Request) {
 	modelDeck.Cards = make([]models.CardInDeck, len(cardRows))
 	for i, row := range cardRows {
 		modelDeck.Cards[i] = toModelCardInDeck(row)
+		if err := loadCardAbilities(h.repo, &modelDeck.Cards[i].Card); err != nil {
+			http.Error(w, "server error", http.StatusInternalServerError)
+			return
+		}
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(modelDeck)
@@ -257,6 +261,10 @@ func (h *DeckHandler) ListCards(w http.ResponseWriter, r *http.Request) {
 	cardsInDeck := make([]models.CardInDeck, len(cards))
 	for i, row := range cards {
 		cardsInDeck[i] = toModelCardInDeck(row)
+		if err := loadCardAbilities(h.repo, &cardsInDeck[i].Card); err != nil {
+			http.Error(w, "server error", http.StatusInternalServerError)
+			return
+		}
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(cardsInDeck)

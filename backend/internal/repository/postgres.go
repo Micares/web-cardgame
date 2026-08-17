@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 
 	db "github.com/Micares/web-cardgame/database/generated"
 )
@@ -184,10 +185,14 @@ func (r *PostgresRepository) DeleteEffect(id int64) error {
 	return r.queries.DeleteEffect(context.Background(), id)
 }
 
-func (r *PostgresRepository) AddEffectToCard(cardID, effectID int64) error {
+func (r *PostgresRepository) AddEffectToCard(cardID, effectID int64, trigger db.TriggerType, targetSelector string, params json.RawMessage, orderIndex int32) (db.CardEffect, error) {
 	return r.queries.AddEffectToCard(context.Background(), db.AddEffectToCardParams{
-		CardID:   cardID,
-		EffectID: effectID,
+		CardID:         cardID,
+		EffectID:       effectID,
+		Trigger:        trigger,
+		TargetSelector: targetSelector,
+		Params:         params,
+		OrderIndex:     orderIndex,
 	})
 }
 
@@ -200,6 +205,10 @@ func (r *PostgresRepository) RemoveEffectFromCard(cardID, effectID int64) error 
 
 func (r *PostgresRepository) ListEffectsByCard(cardID int64) ([]db.Effect, error) {
 	return r.queries.ListEffectsByCard(context.Background(), cardID)
+}
+
+func (r *PostgresRepository) ListCardEffectsByCard(cardID int64) ([]db.ListCardEffectsByCardRow, error) {
+	return r.queries.ListCardEffectsByCard(context.Background(), cardID)
 }
 
 func (r *PostgresRepository) ListCardsByEffect(effectID int64) ([]db.Card, error) {

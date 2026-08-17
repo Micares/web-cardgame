@@ -163,7 +163,7 @@ func (r *Room) handleMessage(sender *Client, msg Message) {
 			r.sendError(sender, "invalid play_card payload")
 			return
 		}
-		if !r.state.PlayCard(sender.userID, payload.CardID) {
+		if !r.state.PlayCard(sender.userID, payload.CardID, payload.TargetInstanceID) {
 			r.sendError(sender, "cannot play that card")
 			return
 		}

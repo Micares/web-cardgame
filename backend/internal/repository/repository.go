@@ -1,6 +1,8 @@
 package repository
 
 import (
+	"encoding/json"
+
 	db "github.com/Micares/web-cardgame/database/generated"
 )
 
@@ -49,9 +51,10 @@ type Repository interface {
 	DeleteEffect(id int64) error
 
 	// CardEffect operations
-	AddEffectToCard(cardID, effectID int64) error
+	AddEffectToCard(cardID, effectID int64, trigger db.TriggerType, targetSelector string, params json.RawMessage, orderIndex int32) (db.CardEffect, error)
 	RemoveEffectFromCard(cardID, effectID int64) error
 	ListEffectsByCard(cardID int64) ([]db.Effect, error)
+	ListCardEffectsByCard(cardID int64) ([]db.ListCardEffectsByCardRow, error)
 	ListCardsByEffect(effectID int64) ([]db.Card, error)
 
 	// Keyword operations

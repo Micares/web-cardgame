@@ -29,12 +29,11 @@ type Response struct {
 	Error   string      `json:"error,omitempty"`
 }
 
-// PlayCardPayload is the Message.Payload shape for MsgPlayCard.
 type PlayCardPayload struct {
-	CardID int64 `json:"card_id"`
+	CardID           int64 `json:"card_id"`
+	TargetInstanceID int64 `json:"target_instance_id,omitempty"`
 }
 
-// DeclareAttackPayload is the Message.Payload shape for MsgDeclareAttack.
 type DeclareAttackPayload struct {
 	DefenderID      int64   `json:"defender_id"`
 	AttackerCardIDs []int64 `json:"attacker_card_ids"`

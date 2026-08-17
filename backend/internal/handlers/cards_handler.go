@@ -28,6 +28,58 @@ func toModelCard(c db.Card) models.Card {
 	return card
 }
 
+func toModelCardEffect(row db.ListCardEffectsByCardRow) models.CardEffect {
+	return models.CardEffect{
+		Effect: models.Effect{
+			ID:          row.EffectID,
+			Name:        row.EffectName,
+			Description: row.EffectDescription,
+		},
+		Trigger:        models.EffectTrigger(row.Trigger),
+		TargetSelector: models.TargetSelector(row.TargetSelector),
+		Params:         row.Params,
+		OrderIndex:     row.OrderIndex,
+	}
+}
+
+func toModelCardEffects(rows []db.ListCardEffectsByCardRow) []models.CardEffect {
+	effects := make([]models.CardEffect, len(rows))
+	for i, row := range rows {
+		effects[i] = toModelCardEffect(row)
+	}
+	return effects
+}
+
+func toModelKeyword(k db.Keyword) models.Keyword {
+	return models.Keyword{ID: k.ID, Name: k.Name, Description: k.Description}
+}
+
+func toModelKeywords(rows []db.Keyword) []models.Keyword {
+	keywords := make([]models.Keyword, len(rows))
+	for i, k := range rows {
+		keywords[i] = toModelKeyword(k)
+	}
+	return keywords
+}
+
+// loadCardAbilities fills in a card's effects and keywords by ID - split out
+// of toModelCard since most callers (deck/collection listings) don't need
+// them and the extra queries would be wasted work there.
+func loadCardAbilities(repo repository.Repository, card *models.Card) error {
+	effects, err := repo.ListCardEffectsByCard(card.ID)
+	if err != nil {
+		return err
+	}
+	card.Effects = toModelCardEffects(effects)
+
+	keywords, err := repo.ListKeywordsByCard(card.ID)
+	if err != nil {
+		return err
+	}
+	card.Keywords = toModelKeywords(keywords)
+	return nil
+}
+
 type CardHandler struct {
 	repo     repository.Repository
 	adminIDs map[int64]bool
@@ -48,6 +100,10 @@ func (h *CardHandler) ListCards(w http.ResponseWriter, r *http.Request) {
 	modelCards := make([]models.Card, len(cards))
 	for i, c := range cards {
 		modelCards[i] = toModelCard(c)
+		if err := loadCardAbilities(h.repo, &modelCards[i]); err != nil {
+			http.Error(w, "server error", http.StatusInternalServerError)
+			return
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -63,14 +119,19 @@ func (h *CardHandler) GetCard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	card, err := h.repo.GetCard(id)
+	dbCard, err := h.repo.GetCard(id)
 	if err != nil {
 		http.Error(w, "card not found", http.StatusNotFound)
 		return
 	}
+	card := toModelCard(dbCard)
+	if err := loadCardAbilities(h.repo, &card); err != nil {
+		http.Error(w, "server error", http.StatusInternalServerError)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(toModelCard(card))
+	json.NewEncoder(w).Encode(card)
 }
 
 func (h *CardHandler) CreateCard(w http.ResponseWriter, r *http.Request) {

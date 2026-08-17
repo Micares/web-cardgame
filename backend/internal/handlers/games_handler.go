@@ -94,6 +94,23 @@ func NewGameHandler(repo repository.Repository, hub *ws.Hub) *GameHandler {
 	return &GameHandler{repo: repo, hub: hub}
 }
 
+// cardCatalog adapts the repository to a game.CatalogCardProvider so effects
+// like summon/transform can materialize catalog cards mid-match. The game
+// package itself stays decoupled from the database.
+func (h *GameHandler) cardCatalog() game.CatalogCardProvider {
+	return func(id int64) (models.Card, bool) {
+		dbCard, err := h.repo.GetCard(id)
+		if err != nil {
+			return models.Card{}, false
+		}
+		card := toModelCard(dbCard)
+		if err := loadCardAbilities(h.repo, &card); err != nil {
+			return models.Card{}, false
+		}
+		return card, true
+	}
+}
+
 func (h *GameHandler) CreateGame(w http.ResponseWriter, r *http.Request) {
 	var req models.CreateGameRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -230,7 +247,10 @@ func (h *GameHandler) startGame(gameID int64, players []db.GetPlayersByGameRow) 
 		if err != nil {
 			return fmt.Errorf("could not load deck for player %d: %w", p.UserID, err)
 		}
-		deck := expandDeck(rows)
+		deck, err := h.expandDeck(rows)
+		if err != nil {
+			return fmt.Errorf("could not load card abilities for player %d: %w", p.UserID, err)
+		}
 		if len(deck) < minDeckSize {
 			return fmt.Errorf("player %d's deck has fewer than %d cards", p.UserID, minDeckSize)
 		}
@@ -239,13 +259,14 @@ func (h *GameHandler) startGame(gameID int64, players []db.GetPlayersByGameRow) 
 		turnOrder = append(turnOrder, p.UserID)
 	}
 
-	room.SetState(game.NewState(gameID, statePlayers, turnOrder))
+	room.SetState(game.NewState(gameID, statePlayers, turnOrder, h.cardCatalog()))
 	return nil
 }
 
 // expandDeck turns deck rows (one row per distinct card, with a quantity) into a
-// flat list of individual card copies to draw from.
-func expandDeck(rows []db.ListCardsByDeckRow) []models.Card {
+// flat list of individual card copies to draw from, with each distinct
+// card's effects/keywords loaded once and stamped onto every copy.
+func (h *GameHandler) expandDeck(rows []db.ListCardsByDeckRow) ([]models.Card, error) {
 	var deck []models.Card
 	for _, row := range rows {
 		card := models.Card{
@@ -260,11 +281,14 @@ func expandDeck(rows []db.ListCardsByDeckRow) []models.Card {
 		if row.Description.Valid {
 			card.Description = row.Description.String
 		}
+		if err := loadCardAbilities(h.repo, &card); err != nil {
+			return nil, err
+		}
 		for i := int32(0); i < row.Quantity; i++ {
 			deck = append(deck, card)
 		}
 	}
-	return deck
+	return deck, nil
 }
 
 func (h *GameHandler) SetPlayerDeck(w http.ResponseWriter, r *http.Request) {
