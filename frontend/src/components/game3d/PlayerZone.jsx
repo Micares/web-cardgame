@@ -14,7 +14,7 @@ import {
   zoneToWorld,
   zoneFractionToWorld,
 } from "./layout";
-import { getGlowTexture } from "./cardTextures";
+import { getGlowTexture } from "../blueprint/cardTextures";
 
 // One player's screen zone (their playmat): a full-bleed tinted rectangle
 // with their board cards, deck/graveyard piles and — for opponents — their

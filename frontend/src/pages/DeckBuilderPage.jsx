@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Minus, Plus, X } from "lucide-react";
 import { api } from "../api/client";
-import Card from "../components/Card";
+import Card from "../components/Card2D";
 import ParallaxBackground from "../components/ParallaxBackground";
 
 const MAX_DECK_SIZE = 40;

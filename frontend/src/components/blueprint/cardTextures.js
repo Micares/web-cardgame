@@ -1,9 +1,4 @@
 import * as THREE from "three";
-
-// The 3D cards bake illustration + frame + name/stats into a single canvas
-// texture per catalog card (mirroring the CSS layout of the 2D .game-card),
-// so a card is one crisp textured plane instead of a pile of meshes/labels.
-
 const TEX_W = 480;
 const TEX_H = 660;
 const CORNER_RADIUS = 24;
@@ -84,55 +79,44 @@ function drawBadge(ctx, image, cx, cy, r, value) {
   ctx.shadowBlur = 0;
 }
 
-// Card description
+// Card description - bigger than the keyword/effect text since it's the
+// main flavor/rules text read on the card. Change the font-size (20px) and
+// line-height (25) together to resize it.
 function drawDescription(ctx, card, x, y, maxWidth, maxY) {
   if (!card.description) return y;
-  ctx.font = "italic 16px system-ui, sans-serif";
+  ctx.font = "italic 20px system-ui, sans-serif";
   ctx.fillStyle = "#2a2018";
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
-  return wrapText(ctx, card.description, x, y, maxWidth, 20, maxY);
+  return wrapText(ctx, card.description, x, y, maxWidth, 25, maxY);
 }
 
-// Plain-text placeholder for a card's keywords (pills) and effects
-function drawAbilities(ctx, card, boxX, y, boxW, maxY) {
+// Keyword pills only - effects are explained in the description text
+// instead of being listed separately here.
+function drawAbilities(ctx, card, boxX, y, boxW) {
   const keywords = card.keywords || [];
-  const effects = card.effects || [];
-  if (keywords.length === 0 && effects.length === 0) return;
+  if (keywords.length === 0) return;
 
   const maxX = boxX + boxW;
 
-  if (keywords.length > 0) {
-    ctx.font = "700 16px system-ui, sans-serif";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    let x = boxX;
-    for (const keyword of keywords) {
-      const label = keyword.name.toUpperCase();
-      const w = ctx.measureText(label).width + 16;
-      if (x !== boxX && x + w > maxX) {
-        x = boxX;
-        y += 24;
-      }
-      ctx.beginPath();
-      roundedPath(ctx, x, y - 11, w, 22, 11);
-      ctx.fillStyle = "#4ade80";
-      ctx.fill();
-      ctx.fillStyle = "#0a2a0a";
-      ctx.fillText(label, x + 8, y + 1);
-      x += w + 6;
-    }
-    y += 26;
-  }
-
-  ctx.font = "500 15px system-ui, sans-serif";
-  ctx.fillStyle = "#1a1208";
+  ctx.font = "700 16px system-ui, sans-serif";
   ctx.textAlign = "left";
-  ctx.textBaseline = "alphabetic";
-  for (const effect of effects) {
-    if (y > maxY) break;
-    const text = `[${effect.trigger}] ${effect.description || effect.name}`;
-    y = wrapText(ctx, text, boxX, y, boxW, 19, maxY) + 4;
+  ctx.textBaseline = "middle";
+  let x = boxX;
+  for (const keyword of keywords) {
+    const label = keyword.name.toUpperCase();
+    const w = ctx.measureText(label).width + 16;
+    if (x !== boxX && x + w > maxX) {
+      x = boxX;
+      y += 24;
+    }
+    ctx.beginPath();
+    roundedPath(ctx, x, y - 11, w, 22, 11);
+    ctx.fillStyle = "#4ade80";
+    ctx.fill();
+    ctx.fillStyle = "#0a2a0a";
+    ctx.fillText(label, x + 8, y + 1);
+    x += w + 6;
   }
 }
 
@@ -174,7 +158,7 @@ export function getCardFrontTexture(card, images) {
   ctx.shadowColor = "rgba(0, 0, 0, 0.9)";
   ctx.shadowBlur = 8;
   ctx.shadowOffsetY = 2;
-  ctx.fillText(drawNameWithEllipsis(ctx, card.name, TEX_W * 0.8), TEX_W / 2, TEX_H * 0.065);
+  ctx.fillText(drawNameWithEllipsis(ctx, card.name, TEX_W * 0.8), TEX_W / 2, TEX_H * 0.035);
   ctx.shadowColor = "transparent";
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;
@@ -183,14 +167,14 @@ export function getCardFrontTexture(card, images) {
   const bodyX = TEX_W * 0.08;
   const bodyW = TEX_W * 0.84;
   const bodyMaxY = isCreature ? TEX_H * 0.79 : TEX_H * 0.93;
-  let y = illustrationBottom + 22;
-  y = drawDescription(ctx, card, bodyX, y, bodyW, bodyMaxY);
-  drawAbilities(ctx, card, bodyX, y + 4, bodyW, bodyMaxY);
+  let y = illustrationBottom + 60;
+  drawAbilities(ctx, card, bodyX, y, bodyW);
+  drawDescription(ctx, card, bodyX, y+ 40, bodyW, bodyMaxY);
 
   if (isCreature) {
     const statR = TEX_W * 0.115;
-    drawBadge(ctx, images.attackBadge, TEX_W * 0.16, TEX_H * 0.93, statR, card.attack);
-    drawBadge(ctx, images.defenseBadge, TEX_W * 0.84, TEX_H * 0.93, statR, card.defense);
+    drawBadge(ctx, images.attackBadge, TEX_W * 0.12, TEX_H * 0.92, statR, card.attack);
+    drawBadge(ctx, images.defenseBadge, TEX_W * 0.88, TEX_H * 0.92, statR, card.defense);
   }
 
   // Mana badge, top-right (partially clipped by the card edge, like the CSS).

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Html } from "@react-three/drei";
 import { CARD_W, CARD_H } from "./layout";
-import { getCardFrontTexture, getCardBackTexture } from "./cardTextures";
+import { getCardFrontTexture, getCardBackTexture } from "../blueprint/cardTextures";
 
 // A pile of cards (pioche / défausse) drawn flat, screen-aligned: a couple of
 // offset dark planes fake the stack depth, the top face shows a card back for
