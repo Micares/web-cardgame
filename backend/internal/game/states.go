@@ -1,5 +1,7 @@
 package game
 
+import "github.com/Micares/web-cardgame/internal/models"
+
 type Phase string
 
 const (
@@ -25,16 +27,17 @@ type State struct {
 	PendingAttackerCardIDs []int64
 
 	instanceCounter int64
+	catalog         CatalogCardProvider
 }
 
-// NewState builds the live state for a match once every player has a deck.
-func NewState(gameID int64, players map[int64]*Player, turnOrder []int64) *State {
+func NewState(gameID int64, players map[int64]*Player, turnOrder []int64, catalog CatalogCardProvider) *State {
 	s := &State{
 		GameID:        gameID,
 		Players:       players,
 		numberPlayers: int64(len(turnOrder)),
 		TurnOrder:     turnOrder,
 		CurrentPlayer: turnOrder[0],
+		catalog:       catalog,
 	}
 	s.beginTurn()
 	return s
@@ -59,14 +62,29 @@ func (s *State) NextPhase() {
 	}
 }
 
-// beginTurn grants mana and draws a card for the current player, then opens the main phase.
+// beginTurn grants mana and draws a card for the current player, clears
+// last turn's combat state off their board (summoning sickness wears off,
+// attacks refresh), opens the main phase, then fires on_turn_start.
 func (s *State) beginTurn() {
 	player := s.Players[s.CurrentPlayer]
 	player.startTurn(3 + s.TurnNumber/int(s.numberPlayers))
+	for i := range player.Board {
+		card := &player.Board[i]
+		card.SummoningSick = false
+		card.HasAttacked = false
+		card.AttacksUsed = 0
+	}
 	s.Phase = PhaseMain
+	s.fireTrigger(models.TriggerOnTurnStart, boardTriggerSources(player, s.CurrentPlayer))
 }
 
+// endTurn fires on_turn_end for the player whose turn just finished, lets
+// their temporary modifiers tick down one turn, then advances to the next player.
 func (s *State) endTurn() {
+	player := s.Players[s.CurrentPlayer]
+	s.fireTrigger(models.TriggerOnTurnEnd, boardTriggerSources(player, s.CurrentPlayer))
+	s.tickModifiers(player)
+
 	s.currentIdx = (s.currentIdx + 1) % len(s.TurnOrder)
 	s.CurrentPlayer = s.TurnOrder[s.currentIdx]
 	s.TurnNumber++

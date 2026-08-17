@@ -35,7 +35,26 @@ const (
 	TargetAllies   TargetSelector = "allies"
 	TargetEnemies  TargetSelector = "enemies"
 	TargetAll      TargetSelector = "all"
+
+	// The three selectors below apply to exactly one creature, chosen by the
+	// player when the card is played, instead of a whole group. TargetChosenAny
+	// allows any creature; TargetChosenAlly/TargetChosenEnemy restrict the
+	// choice to the caster's own board or an opponent's.
+	TargetChosenAny   TargetSelector = "target_any"
+	TargetChosenAlly  TargetSelector = "target_ally"
+	TargetChosenEnemy TargetSelector = "target_enemy"
 )
+
+// IsChosenTarget reports whether selector requires the player to pick a
+// single creature when the card is played, rather than the effect applying
+// to a whole group.
+func (t TargetSelector) IsChosenTarget() bool {
+	switch t {
+	case TargetChosenAny, TargetChosenAlly, TargetChosenEnemy:
+		return true
+	}
+	return false
+}
 
 // CardEffect is one effect instance attached to a specific card: the catalog
 // Effect it runs, plus the trigger/target/params that control how and when

@@ -1,6 +1,14 @@
 package game
 
-func (s *State) PlayCard(playerID int64, cardID int64) bool {
+import "github.com/Micares/web-cardgame/internal/models"
+
+// PlayCard pays a card's mana cost and moves it out of hand. Spells resolve
+// their on_cast effects immediately and go straight to the graveyard;
+// everything else (creatures, equipment, buildings) enters the board and
+// fires its on_enter_play/static effects. targetInstanceID is the creature
+// the player chose to target, required (and validated) only if the card has
+// a chosen-target effect (target_any/target_ally/target_enemy); pass 0 otherwise.
+func (s *State) PlayCard(playerID int64, cardID int64, targetInstanceID int64) bool {
 	if s.CurrentPlayer != playerID || (s.Phase != PhaseMain && s.Phase != PhaseAfterMain) {
 		return false // Not player's turn or wrong phase
 	}
@@ -8,8 +16,35 @@ func (s *State) PlayCard(playerID int64, cardID int64) bool {
 	if player == nil {
 		return false
 	}
-	//TODO [KAN-11]: Add logic for sort, card effects and interactions
-	return player.playCard(cardID, s.nextCardInstanceID())
+
+	handCard, ok := player.peekHandCard(cardID)
+	if !ok {
+		return false
+	}
+	if selector, needed := chosenTargetSelector(handCard); needed {
+		if !s.validChosenTarget(playerID, selector, targetInstanceID) {
+			return false
+		}
+	}
+
+	card, ok := player.payAndRemoveFromHand(cardID)
+	if !ok {
+		return false
+	}
+	card.InstanceID = s.nextCardInstanceID()
+	card.BaseAttack = card.Attack
+	card.BaseDefense = card.Defense
+	card.SummoningSick = !HasKeyword(card, KeywordCharge)
+
+	if card.CardType == "spell" {
+		s.fireTrigger(models.TriggerOnCast, []triggerSource{{card: card, controller: playerID, chosenTarget: targetInstanceID}})
+		player.Graveyard = append(player.Graveyard, card)
+		return true
+	}
+
+	player.Board = append(player.Board, card)
+	s.enterPlay(card, playerID, targetInstanceID)
+	return true
 }
 
 func (s *State) DeclareAttack(playerAttackerID int64, playerDefenderID int64, attackerCardIDs []int64) bool {
@@ -23,19 +58,31 @@ func (s *State) DeclareAttack(playerAttackerID int64, playerDefenderID int64, at
 	}
 
 	confirmed := make([]int64, 0, len(attackerCardIDs))
+	var sources []triggerSource
 	for _, id := range attackerCardIDs {
-		if attacker.hasBoardCard(id) {
-			confirmed = append(confirmed, id)
+		card, ok := attacker.findBoardCard(id)
+		if !ok || !canAttack(card) {
+			continue
 		}
+		confirmed = append(confirmed, id)
+		sources = append(sources, triggerSource{card: card, controller: playerAttackerID})
 	}
 	if len(confirmed) == 0 {
 		return false
+	}
+
+	for _, id := range confirmed {
+		if card := attacker.boardCardPtr(id); card != nil {
+			card.AttacksUsed++
+			card.HasAttacked = true
+		}
 	}
 
 	s.PendingAttack = true
 	s.PendingAttackerID = playerAttackerID
 	s.PendingDefenderID = playerDefenderID
 	s.PendingAttackerCardIDs = confirmed
+	s.fireTrigger(models.TriggerOnAttack, sources)
 	return true
 }
 
@@ -48,10 +95,14 @@ func (s *State) DeclareBlock(playerDefenderID int64, blocks map[int64]int64) boo
 	if attacker == nil || defender == nil {
 		return false
 	}
+	if !validTauntAssignment(defender, blocks) {
+		return false // an available taunt creature was left out of the block assignment
+	}
 
+	attackedIDs := s.PendingAttackerCardIDs
 	usedBlockers := make(map[int64]bool, len(blocks))
-	damage := 0
-	for _, attackerCardID := range s.PendingAttackerCardIDs {
+	damage := int32(0)
+	for _, attackerCardID := range attackedIDs {
 		attackerCard, ok := attacker.findBoardCard(attackerCardID)
 		if !ok {
 			continue // attacker card not found, treat as destroyed
@@ -59,31 +110,60 @@ func (s *State) DeclareBlock(playerDefenderID int64, blocks map[int64]int64) boo
 
 		blockerCardID, blocked := blocks[attackerCardID]
 		if !blocked || usedBlockers[blockerCardID] {
-			damage += int(attackerCard.Attack)
+			damage += attackerCard.Attack
 			continue
 		}
 
 		blockerCard, ok := defender.findBoardCard(blockerCardID)
-		if !ok {
-			damage += int(attackerCard.Attack) // blocker not found, treat as unblocked
+		if !ok || !canBlock(blockerCard) {
+			damage += attackerCard.Attack // blocker not found or unable to block, treat as unblocked
 			continue
 		}
 		usedBlockers[blockerCardID] = true // a creature can only block once
+		s.fireTrigger(models.TriggerOnBlock, []triggerSource{{card: blockerCard, controller: playerDefenderID}})
 
-		if int(attackerCard.Attack) >= int(blockerCard.Defense) {
-			defender.destroyCard(blockerCard.InstanceID)
+		if attackerCard.Attack > 0 {
+			s.damageCreature(playerDefenderID, blockerCard.InstanceID, attackerCard.Attack, HasKeyword(attackerCard, KeywordPoisonous))
 		}
-		if int(blockerCard.Attack) >= int(attackerCard.Defense) {
-			attacker.destroyCard(attackerCard.InstanceID)
+		if blockerCard.Attack > 0 {
+			s.damageCreature(s.PendingAttackerID, attackerCard.InstanceID, blockerCard.Attack, HasKeyword(blockerCard, KeywordPoisonous))
 		}
 	}
 
-	defender.takeDamage(damage)
+	s.damagePlayer(playerDefenderID, damage)
+
+	moreAttacksAvailable := false
+	for _, id := range attackedIDs {
+		if card, ok := attacker.findBoardCard(id); ok && canAttack(card) {
+			moreAttacksAvailable = true
+			break
+		}
+	}
+
 	s.PendingAttack = false
 	s.PendingAttackerID = 0
 	s.PendingDefenderID = 0
 	s.PendingAttackerCardIDs = nil
-	s.NextPhase()
+	if !moreAttacksAvailable {
+		s.NextPhase()
+	}
+	return true
+}
+
+// validTauntAssignment enforces that every taunt creature able to block is
+// used as a blocker for some attacker before the declaration is accepted -
+// the closest equivalent, in a defender-assigns-blockers engine, to taunt
+// forcing the attacker to go through it first.
+func validTauntAssignment(defender *Player, blocks map[int64]int64) bool {
+	usedBlockers := make(map[int64]bool, len(blocks))
+	for _, blockerID := range blocks {
+		usedBlockers[blockerID] = true
+	}
+	for _, card := range defender.Board {
+		if HasKeyword(card, KeywordTaunt) && canBlock(card) && !usedBlockers[card.InstanceID] {
+			return false
+		}
+	}
 	return true
 }
 

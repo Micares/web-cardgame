@@ -17,6 +17,10 @@ type Player struct {
 
 	Life int
 	Mana int
+
+	// Modifiers holds player-level temporary effects (currently only
+	// prevent_damage shields on the player's own life total).
+	Modifiers []models.TemporaryModifier
 }
 
 // NewPlayer builds a player and deals their opening hand from the deck.
@@ -47,24 +51,33 @@ func (p *Player) drawCard() {
 	p.Hand = append(p.Hand, card)
 }
 
-// playCard moves the first hand card matching cardID (the catalog ID) onto
-// the board, tagging it with instanceID so it can be targeted individually
-// even if another copy of the same card is already in play.
-func (p *Player) playCard(cardID int64, instanceID int64) bool {
-	for i, card := range p.Hand {
+// peekHandCard looks up the first hand card matching cardID without paying
+// for or removing it - used to inspect a card (e.g. whether it needs a
+// chosen target) before committing to playing it.
+func (p *Player) peekHandCard(cardID int64) (models.Card, bool) {
+	for _, card := range p.Hand {
 		if card.ID == cardID {
-			manaCost := card.ManaCost
-			if p.Mana < int(manaCost) {
-				return false // Not enough mana
-			}
-			p.Mana -= int(manaCost)
-			p.Hand = append(p.Hand[:i], p.Hand[i+1:]...)
-			card.InstanceID = instanceID
-			p.Board = append(p.Board, card)
-			return true
+			return card, true
 		}
 	}
-	return false
+	return models.Card{}, false
+}
+
+// payAndRemoveFromHand pays the mana cost for the first hand card matching
+// cardID (the catalog ID) and removes it from the hand, leaving the caller
+// to decide what happens next (enter the board, resolve as a spell, ...).
+func (p *Player) payAndRemoveFromHand(cardID int64) (models.Card, bool) {
+	for i, card := range p.Hand {
+		if card.ID == cardID {
+			if p.Mana < int(card.ManaCost) {
+				return models.Card{}, false // Not enough mana
+			}
+			p.Mana -= int(card.ManaCost)
+			p.Hand = append(p.Hand[:i], p.Hand[i+1:]...)
+			return card, true
+		}
+	}
+	return models.Card{}, false
 }
 
 func (p *Player) takeDamage(amount int) {
@@ -90,13 +103,33 @@ func (p *Player) hasBoardCard(instanceID int64) bool {
 	return ok
 }
 
-func (p *Player) destroyCard(instanceID int64) {
+// boardCardPtr looks up a board card by instance ID for in-place mutation
+// (stat changes, modifiers, ...). It becomes invalid after any append/remove
+// on p.Board, so callers must not hold onto it across those calls.
+func (p *Player) boardCardPtr(instanceID int64) *models.Card {
+	for i := range p.Board {
+		if p.Board[i].InstanceID == instanceID {
+			return &p.Board[i]
+		}
+	}
+	return nil
+}
+
+// removeBoardCard removes and returns a card from the board without any
+// further bookkeeping - callers decide where it goes next (graveyard, hand, ...).
+func (p *Player) removeBoardCard(instanceID int64) (models.Card, bool) {
 	for i, card := range p.Board {
 		if card.InstanceID == instanceID {
 			p.Board = append(p.Board[:i], p.Board[i+1:]...)
-			p.Graveyard = append(p.Graveyard, card)
-			return
+			return card, true
 		}
+	}
+	return models.Card{}, false
+}
+
+func (p *Player) destroyCard(instanceID int64) {
+	if card, ok := p.removeBoardCard(instanceID); ok {
+		p.Graveyard = append(p.Graveyard, card)
 	}
 }
 
