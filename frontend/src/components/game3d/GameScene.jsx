@@ -5,8 +5,12 @@ import * as THREE from "three";
 import cardFrontImg from "../../assets/CardFront.webp";
 import cardBackImg from "../../assets/CardBack.webp";
 import placeholderIllustration from "../../assets/GoblinTest.webp";
+import attackBadgeImg from "../../assets/Attaque.webp";
+import defenseBadgeImg from "../../assets/Defense.webp";
+import manaBadgeImg from "../../assets/Mana.webp";
 import Card3D from "./Card3D";
 import PlayerZone from "./PlayerZone";
+import Arrow3D from "./Arrow3D";
 import { LocalHand } from "./HandFan";
 import {
   CARD_W,
@@ -15,9 +19,11 @@ import {
   buildSeats,
   cardScale,
   zoneToWorld,
+  zoneFractionToWorld,
   pointInWorldRect,
   worldToZoneFraction,
 } from "./layout";
+import { cardTargetPool } from "./targeting";
 
 // World distance (= pixels at ortho zoom 1) the pointer must travel from the
 // press point before a press on a board card becomes a move-drag instead of a
@@ -96,19 +102,28 @@ function SceneContent({
   onToggleBoardCard,
   targetablePlayerIds,
   onTargetPlayer,
+  blockAssignments,
+  pickingTarget,
 }) {
-  const [frontTexture, backTexture, illustrationTexture] = useTexture([
-    cardFrontImg,
-    cardBackImg,
-    placeholderIllustration,
-  ]);
+  const [frontTexture, backTexture, illustrationTexture, attackTexture, defenseTexture, manaTexture] =
+    useTexture([
+      cardFrontImg,
+      cardBackImg,
+      placeholderIllustration,
+      attackBadgeImg,
+      defenseBadgeImg,
+      manaBadgeImg,
+    ]);
   const images = useMemo(
     () => ({
       frame: frontTexture.image,
       back: backTexture.image,
       illustration: illustrationTexture.image,
+      attackBadge: attackTexture.image,
+      defenseBadge: defenseTexture.image,
+      manaBadge: manaTexture.image,
     }),
-    [frontTexture, backTexture, illustrationTexture]
+    [frontTexture, backTexture, illustrationTexture, attackTexture, defenseTexture, manaTexture]
   );
 
   const viewport = useThree((s) => s.viewport);
@@ -130,7 +145,38 @@ function SceneContent({
   const [drag, setDrag] = useState(null); // { type: 'play'|'move', card, handIndex? }
   const [moveCandidate, setMoveCandidate] = useState(null); // press not yet a drag
   const [dropHover, setDropHover] = useState(false);
+  const [hoveredTargetId, setHoveredTargetId] = useState(null);
   const pointRef = useRef(new THREE.Vector3());
+
+  // World position of every board card so
+  // arrows (which span two different zones) know where to start/end.
+  const boardPositions = useMemo(() => {
+    const map = {};
+    for (const seat of seats) {
+      const player = state.Players[seat.id];
+      if (!player) continue;
+      const rect = zoneToWorld(seat.zone, viewport);
+      const cards = player.Board ?? [];
+      const rowSpacing =
+        cards.length > 1 ? Math.min(boardCardW + 12, (rect.w - boardCardW - 24) / (cards.length - 1)) : 0;
+      cards.forEach((card, index) => {
+        if (seat.isMe) {
+          const stored = positions[card.instance_id];
+          const fx = stored?.fx ?? 0.5;
+          const fy = stored?.fy ?? 0.72;
+          const { x, y } = zoneFractionToWorld(fx, fy, rect);
+          map[card.instance_id] = [x, y, 6];
+        } else {
+          map[card.instance_id] = [
+            rect.cx + (index - (cards.length - 1) / 2) * rowSpacing,
+            rect.cy - boardCardH * 0.1,
+            6,
+          ];
+        }
+      });
+    }
+    return map;
+  }, [seats, state.Players, viewport, positions, boardCardW, boardCardH]);
 
   // Render-phase adjustment (not an effect): any of my board cards without a
   // stored position gets one — the pending drop claims the newest matching
@@ -173,9 +219,15 @@ function SceneContent({
       const p = pointRef.current;
       if (drag?.type === "play") {
         if (canPlayCards && pointInWorldRect(p.x, p.y, myZoneRect)) {
-          const { fx, fy } = worldToZoneFraction(p.x, p.y, myZoneRect, boardCardW, boardCardH);
-          setPendingDrop({ cardId: drag.card.id, fx, fy });
-          onPlayCard(drag.card.id);
+          if (cardTargetPool(drag.card)) {
+            // Needs a chosen target: don't place it yet - GamePage enters
+            // target-picking mode and sends play_card once one is clicked.
+            onPlayCard(drag.card);
+          } else {
+            const { fx, fy } = worldToZoneFraction(p.x, p.y, myZoneRect, boardCardW, boardCardH);
+            setPendingDrop({ cardId: drag.card.id, fx, fy });
+            onPlayCard(drag.card);
+          }
         }
       } else if (drag?.type === "move") {
         const { fx, fy } = worldToZoneFraction(p.x, p.y, myZoneRect, boardCardW, boardCardH);
@@ -223,6 +275,7 @@ function SceneContent({
             selectionColor={seat.isMe ? "#4ade80" : "#f87171"}
             badges={boardBadges[seat.id]}
             onToggleCard={(instanceId) => onToggleBoardCard(seat.id, instanceId)}
+            onHoverCard={setHoveredTargetId}
             onCardPointerDown={
               seat.isMe
                 ? (card, e) => setMoveCandidate({ card, startX: e.point.x, startY: e.point.y })
@@ -236,6 +289,25 @@ function SceneContent({
           />
         );
       })}
+
+      {/* Block assignments: an arrow from each attacker to the creature
+          currently assigned to block it. */}
+      {Object.entries(blockAssignments ?? {}).map(([attackerId, blockerId]) => {
+        const from = boardPositions[Number(attackerId)];
+        const to = boardPositions[blockerId];
+        if (!from || !to) return null;
+        return <Arrow3D key={`block-${attackerId}`} from={from} to={to} color="#f87171" />;
+      })}
+
+      {/* While picking a target for a chosen-target effect, an arrow from
+          the local player's hand to whichever valid creature is hovered. */}
+      {pickingTarget &&
+        hoveredTargetId != null &&
+        boardPositions[hoveredTargetId] &&
+        (() => {
+          const from = [myZoneRect.cx, myZoneRect.minY + 40, 6];
+          return <Arrow3D from={from} to={boardPositions[hoveredTargetId]} color="#4ade80" />;
+        })()}
 
       <LocalHand
         cards={me?.Hand ?? []}

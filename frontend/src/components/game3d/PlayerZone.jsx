@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Html, useCursor } from "@react-three/drei";
 import * as THREE from "three";
@@ -32,6 +32,7 @@ export default function PlayerZone({
   badges,
   onToggleCard,
   onCardPointerDown,
+  onHoverCard,
   positions = {},
   movingCardId = null,
   dropState = "none", // none | ready | hover
@@ -54,6 +55,13 @@ export default function PlayerZone({
   const pileH = pileScale * CARD_H;
 
   useCursor((selectable && hoveredCard != null) || (targetable && zoneHovered));
+
+  // Report the hovered card upward only while this zone is actually
+  // interactive - used to draw a targeting arrow while picking a target for
+  // a chosen-target effect (see GameScene's hoveredTargetId).
+  useEffect(() => {
+    if (selectable) onHoverCard?.(hoveredCard);
+  }, [hoveredCard, selectable, onHoverCard]);
 
   // Halo overlay: steady for drag-drop feedback, pulsing red when this zone
   // can be attacked.

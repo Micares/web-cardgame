@@ -16,6 +16,7 @@ import GameScene from "../components/game3d/GameScene";
 import ParallaxBackground from "../components/ParallaxBackground";
 import Drawer from "../components/Drawer";
 import { buildSeats } from "../components/game3d/layout";
+import { cardTargetPool, isValidTarget } from "../components/game3d/targeting";
 
 const PHASE_LABELS = {
   main: "Phase principale",
@@ -92,6 +93,7 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
   const [selectedAttackers, setSelectedAttackers] = useState([]);
   const [stagedBlocker, setStagedBlocker] = useState(null);
   const [blockAssignments, setBlockAssignments] = useState({});
+  const [pendingCardPlay, setPendingCardPlay] = useState(null); // { card, pool: "any"|"ally"|"enemy" }
   const [names, setNames] = useState({});
   const [drawerOpen, setDrawerOpen] = useState(false);
   const socketRef = useRef(null);
@@ -172,7 +174,8 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
     (id) => id !== user.id && (state.Players[id]?.Life ?? 0) > 0
   );
   const isMyTurn = state.CurrentPlayer === user.id;
-  const canPlayCards = isMyTurn && (state.Phase === "main" || state.Phase === "main2");
+  const canPlayCards =
+    isMyTurn && (state.Phase === "main" || state.Phase === "main2") && !pendingCardPlay;
   const iAmDefenderPending = pending?.DefenderID === user.id;
   const canDeclareAttack = isMyTurn && state.Phase === "combat" && !pending;
   const mustDeclareBlocks = state.Phase === "combat" && iAmDefenderPending;
@@ -188,8 +191,24 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
     );
   }
 
-  function playCard(cardId) {
-    send("play_card", { card_id: cardId });
+  function playCard(cardId, targetInstanceId) {
+    send("play_card", { card_id: cardId, target_instance_id: targetInstanceId });
+  }
+
+  // Called when a card is dropped on the local player's zone. Cards with a
+  // chosen-target effect (target_any/target_ally/target_enemy) don't play
+  // immediately - they wait in pendingCardPlay until a target is clicked.
+  function handleCardDropped(card) {
+    const pool = cardTargetPool(card);
+    if (!pool) {
+      playCard(card.id);
+      return;
+    }
+    setPendingCardPlay({ card, pool });
+  }
+
+  function cancelCardTarget() {
+    setPendingCardPlay(null);
   }
 
   function declareAttack(defenderId) {
@@ -249,6 +268,13 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
   }
 
   function onToggleBoardCard(playerId, instanceId) {
+    if (pendingCardPlay) {
+      if (isValidTarget(pendingCardPlay.pool, playerId, user.id)) {
+        playCard(pendingCardPlay.card.id, instanceId);
+        setPendingCardPlay(null);
+      }
+      return;
+    }
     if (playerId === user.id) {
       if (canDeclareAttack) toggleAttacker(instanceId);
       else if (mustDeclareBlocks) toggleMyBlockerCandidate(instanceId);
@@ -261,6 +287,13 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
   const boardSelectable = {};
   const boardSelectedIds = {};
   const boardBadges = {};
+  if (pendingCardPlay) {
+    for (const id of turnOrder) {
+      if (isValidTarget(pendingCardPlay.pool, id, user.id)) {
+        boardSelectable[id] = true;
+      }
+    }
+  }
   if (canDeclareAttack) {
     boardSelectable[user.id] = true;
     boardSelectedIds[user.id] = selectedAttackers;
@@ -300,13 +333,15 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
           state={state}
           meId={user.id}
           canPlayCards={canPlayCards}
-          onPlayCard={playCard}
+          onPlayCard={handleCardDropped}
           boardSelectable={boardSelectable}
           boardSelectedIds={boardSelectedIds}
           boardBadges={boardBadges}
           onToggleBoardCard={onToggleBoardCard}
           targetablePlayerIds={targetablePlayerIds}
           onTargetPlayer={declareAttack}
+          blockAssignments={blockAssignments}
+          pickingTarget={!!pendingCardPlay}
         />
       </div>
 
@@ -388,6 +423,18 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
             Glissez une carte de votre main où vous voulez sur votre tapis.
           </p>
         )}
+        {pendingCardPlay && (
+          <p className="pointer-events-auto flex items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-center text-sm text-amber-200 backdrop-blur-md">
+            Choisissez la cible pour « {pendingCardPlay.card.name} »
+            <button
+              type="button"
+              onClick={cancelCardTarget}
+              className="appearance-none rounded-md border border-amber-300/40 px-2 py-0.5 text-xs font-medium text-amber-100 transition hover:bg-amber-400/20"
+            >
+              Annuler
+            </button>
+          </p>
+        )}
         {targetablePlayerIds.length > 0 && (
           <p className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-1.5 text-xs text-red-200 backdrop-blur-sm">
             Cliquez sur l'adversaire à attaquer.
@@ -421,7 +468,7 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
           <button
             type="button"
             onClick={() => send("change_phase")}
-            disabled={!!pending}
+            disabled={!!pending || !!pendingCardPlay}
             className="flex appearance-none items-center gap-1.5 rounded-lg border border-white/10 bg-neutral-950/60 px-4 py-2 text-sm font-medium text-white/80 backdrop-blur-md transition hover:border-indigo-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
             <ChevronRight className="h-4 w-4" />
@@ -432,7 +479,7 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
           <button
             type="button"
             onClick={() => send("end_turn")}
-            disabled={!!pending}
+            disabled={!!pending || !!pendingCardPlay}
             className="flex appearance-none items-center gap-1.5 rounded-lg border border-white/10 bg-neutral-950/60 px-4 py-2 text-sm font-medium text-white/80 backdrop-blur-md transition hover:border-indigo-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
             <SkipForward className="h-4 w-4" />
