@@ -38,6 +38,8 @@ export default function PlayerZone({
   dropState = "none", // none | ready | hover
   targetable = false,
   onTarget,
+  onCardClick,
+  onViewPile,
 }) {
   const viewport = useThree((s) => s.viewport);
   const [hoveredCard, setHoveredCard] = useState(null);
@@ -54,7 +56,7 @@ export default function PlayerZone({
   const pileW = pileScale * CARD_W;
   const pileH = pileScale * CARD_H;
 
-  useCursor((selectable && hoveredCard != null) || (targetable && zoneHovered));
+  useCursor(hoveredCard != null || (targetable && zoneHovered));
 
   // Report the hovered card upward only while this zone is actually
   // interactive - used to draw a targeting arrow while picking a target for
@@ -172,10 +174,11 @@ export default function PlayerZone({
                   : undefined
               }
               onClick={
-                !seat.isMe && selectable
+                !seat.isMe
                   ? (e) => {
                       e.stopPropagation();
-                      onToggleCard?.(card.instance_id);
+                      if (selectable) onToggleCard?.(card.instance_id);
+                      else onCardClick?.(card);
                     }
                   : undefined
               }
@@ -205,13 +208,21 @@ export default function PlayerZone({
 
       {/* Pioche + défausse in the zone's top-right corner. For the local
           player that's next to the screen midline, clear of both the hand fan
-          and the DOM action buttons in the bottom-right corner. */}
+          and the DOM action buttons in the bottom-right corner. Own deck can
+          be inspected (it's your own information); an opponent's deck
+          order/contents must stay hidden, so it gets no onClick and the pile
+          just sits there showing only its count. */}
       <PileStack
         count={player.Deck?.length ?? 0}
         images={images}
         label="Pioche"
         scale={pileScale}
         position={[rect.maxX - pileW * 0.85, rect.maxY - pileH * 0.8, 1]}
+        onClick={
+          seat.isMe
+            ? () => onViewPile?.({ title: "Pioche", cards: player.Deck ?? [] })
+            : undefined
+        }
       />
       <PileStack
         count={graveyard.length}
@@ -220,6 +231,7 @@ export default function PlayerZone({
         label="Défausse"
         scale={pileScale}
         position={[rect.maxX - pileW * 2.25, rect.maxY - pileH * 0.8, 1]}
+        onClick={() => onViewPile?.({ title: "Défausse", cards: graveyard })}
       />
 
       {!seat.isMe && <OpponentHand count={player.Hand?.length ?? 0} images={images} zoneRect={rect} />}

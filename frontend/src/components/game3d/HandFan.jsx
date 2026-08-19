@@ -19,9 +19,11 @@ function fanTransforms(count, radius) {
 }
 
 // The local player's hand: a fan of face-up cards pinned to the bottom edge
-// of the screen. Hovering lifts a card; pressing a playable card starts the
-// play-to-zone drag (handled by GameScene).
-export function LocalHand({ cards = [], images, canPlay, mana, onDragStart, draggingIndex }) {
+// of the screen. Hovering lifts a card; pressing and dragging a playable
+// card starts the play-to-zone drag, while a press released in place (no
+// drag) reports a plain click, e.g. to enlarge the card (both handled by
+// GameScene, which tells drag from click apart via a move threshold).
+export function LocalHand({ cards = [], images, canPlay, mana, onCardPress, draggingIndex }) {
   const viewport = useThree((s) => s.viewport);
   const [hovered, setHovered] = useState(null);
   useCursor(hovered != null && canPlay && draggingIndex == null, "grab");
@@ -58,15 +60,11 @@ export function LocalHand({ cards = [], images, canPlay, mana, onDragStart, drag
               setHovered(i);
             }}
             onPointerOut={() => setHovered((prev) => (prev === i ? null : prev))}
-            onPointerDown={
-              playable
-                ? (e) => {
-                    e.stopPropagation();
-                    setHovered(null);
-                    onDragStart(i, card);
-                  }
-                : undefined
-            }
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              setHovered(null);
+              onCardPress(i, card, e, playable);
+            }}
           />
         );
       })}

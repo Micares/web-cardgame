@@ -1,20 +1,51 @@
-import { useMemo } from "react";
-import { Html } from "@react-three/drei";
+import { useMemo, useState } from "react";
+import { Html, useCursor } from "@react-three/drei";
 import { CARD_W, CARD_H } from "./layout";
 import { getCardFrontTexture, getCardBackTexture } from "../blueprint/cardTextures";
 
 // A pile of cards (pioche / défausse) drawn flat, screen-aligned: a couple of
 // offset dark planes fake the stack depth, the top face shows a card back for
 // the deck or the last discarded card for the graveyard. The count sits in a
-// chip under the pile.
-export default function PileStack({ count = 0, topCard = null, images, label, scale, position }) {
+// chip under the pile. When onClick is given (own deck, either graveyard —
+// never the opponent's deck) the whole pile opens a list of its contents.
+export default function PileStack({
+  count = 0,
+  topCard = null,
+  images,
+  label,
+  scale,
+  position,
+  onClick,
+}) {
   const topTexture = useMemo(
     () => (topCard ? getCardFrontTexture(topCard, images) : getCardBackTexture(images)),
     [topCard, images]
   );
+  const [hovered, setHovered] = useState(false);
+  useCursor(hovered && !!onClick);
 
   return (
-    <group position={position} scale={scale}>
+    <group
+      position={position}
+      scale={scale}
+      onClick={
+        onClick
+          ? (e) => {
+              e.stopPropagation();
+              onClick();
+            }
+          : undefined
+      }
+      onPointerOver={
+        onClick
+          ? (e) => {
+              e.stopPropagation();
+              setHovered(true);
+            }
+          : undefined
+      }
+      onPointerOut={onClick ? () => setHovered(false) : undefined}
+    >
       {count > 0 ? (
         <>
           <mesh position={[0.06, -0.06, -0.06]}>

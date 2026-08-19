@@ -104,6 +104,8 @@ function SceneContent({
   onTargetPlayer,
   blockAssignments,
   pickingTarget,
+  onCardClick,
+  onViewPile,
 }) {
   const [frontTexture, backTexture, illustrationTexture, attackTexture, defenseTexture, manaTexture] =
     useTexture([
@@ -235,9 +237,13 @@ function SceneContent({
           ...prev,
           [drag.card.instance_id]: { fx, fy, order: nextOrder(prev) },
         }));
-      } else if (moveCandidate && boardSelectable[meId]) {
+      } else if (moveCandidate?.kind === "board" && boardSelectable[meId]) {
         // Press without movement = a click: toggle attacker/blocker selection.
         onToggleBoardCard(Number(meId), moveCandidate.card.instance_id);
+      } else if (moveCandidate) {
+        // Press without movement, with no gameplay meaning here (own board
+        // card outside selection mode, or any hand card): just enlarge it.
+        onCardClick?.(moveCandidate.card);
       }
       setDrag(null);
       setMoveCandidate(null);
@@ -252,6 +258,7 @@ function SceneContent({
     onPlayCard,
     boardSelectable,
     onToggleBoardCard,
+    onCardClick,
     meId,
     myZoneRect,
     boardCardW,
@@ -278,7 +285,8 @@ function SceneContent({
             onHoverCard={setHoveredTargetId}
             onCardPointerDown={
               seat.isMe
-                ? (card, e) => setMoveCandidate({ card, startX: e.point.x, startY: e.point.y })
+                ? (card, e) =>
+                    setMoveCandidate({ kind: "board", card, startX: e.point.x, startY: e.point.y })
                 : undefined
             }
             positions={seat.isMe ? positions : undefined}
@@ -286,6 +294,8 @@ function SceneContent({
             dropState={seat.isMe && drag?.type === "play" ? (dropHover ? "hover" : "ready") : "none"}
             targetable={targetablePlayerIds.includes(seat.id)}
             onTarget={() => onTargetPlayer(seat.id)}
+            onCardClick={onCardClick}
+            onViewPile={onViewPile}
           />
         );
       })}
@@ -315,7 +325,16 @@ function SceneContent({
         canPlay={canPlayCards}
         mana={me?.Mana ?? 0}
         draggingIndex={drag?.type === "play" ? drag.handIndex : null}
-        onDragStart={(handIndex, card) => setDrag({ type: "play", card, handIndex })}
+        onCardPress={(handIndex, card, e, playable) =>
+          setMoveCandidate({
+            kind: "hand",
+            card,
+            handIndex,
+            playable,
+            startX: e.point.x,
+            startY: e.point.y,
+          })
+        }
       />
 
       <DragController
@@ -323,7 +342,16 @@ function SceneContent({
         moveCandidate={moveCandidate}
         onPromoteMove={(candidate) => {
           setMoveCandidate(null);
-          setDrag({ type: "move", card: candidate.card });
+          if (candidate.kind === "hand") {
+            // Dragging an unplayable card (can't afford it / not your turn)
+            // does nothing, same as before this card had no drag handler at
+            // all - only a plain click (handled on release) enlarges it.
+            if (candidate.playable) {
+              setDrag({ type: "play", card: candidate.card, handIndex: candidate.handIndex });
+            }
+          } else {
+            setDrag({ type: "move", card: candidate.card });
+          }
         }}
         pointRef={pointRef}
         myZoneRect={myZoneRect}

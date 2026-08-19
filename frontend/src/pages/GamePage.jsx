@@ -15,6 +15,7 @@ import { api } from "../api/client";
 import GameScene from "../components/game3d/GameScene";
 import ParallaxBackground from "../components/ParallaxBackground";
 import Drawer from "../components/Drawer";
+import { CardZoomModal, CardListModal } from "../components/CardModals";
 import { buildSeats } from "../components/game3d/layout";
 import { cardTargetPool, isValidTarget } from "../components/game3d/targeting";
 
@@ -96,6 +97,8 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
   const [pendingCardPlay, setPendingCardPlay] = useState(null); // { card, pool: "any"|"ally"|"enemy" }
   const [names, setNames] = useState({});
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [zoomedCard, setZoomedCard] = useState(null);
+  const [viewingPile, setViewingPile] = useState(null); // { title, cards }
   const socketRef = useRef(null);
 
   useEffect(() => {
@@ -342,6 +345,8 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
           onTargetPlayer={declareAttack}
           blockAssignments={blockAssignments}
           pickingTarget={!!pendingCardPlay}
+          onCardClick={setZoomedCard}
+          onViewPile={setViewingPile}
         />
       </div>
 
@@ -507,6 +512,16 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
           </div>
         </div>
       )}
+
+      {viewingPile && (
+        <CardListModal
+          title={viewingPile.title}
+          cards={viewingPile.cards}
+          onClose={() => setViewingPile(null)}
+          onCardClick={setZoomedCard}
+        />
+      )}
+      {zoomedCard && <CardZoomModal card={zoomedCard} onClose={() => setZoomedCard(null)} />}
 
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} user={user} onLogout={onLogout} />
     </div>
