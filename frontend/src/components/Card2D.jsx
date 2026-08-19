@@ -8,7 +8,7 @@ import manaBadgeImg from "../assets/Mana.webp";
 import { getCardFrontTexture, getCardBackTexture } from "./blueprint/cardTextures";
 import { CARD_H } from "./game3d/layout";
 
-const WIDTH_PX = { default: 160, small: 96 };
+const WIDTH_PX = { default: 160, small: 96, large: 320 };
 
 function loadImage(src) {
   return new Promise((resolve, reject) => {
@@ -52,7 +52,7 @@ function loadSharedImages() {
 // Baking to a canvas and reading it back as an image sidesteps that entirely
 // while looking identical to the board.
 export default function Card2D({ card, onClick, className = "", size, faceDown = false }) {
-  const widthPx = size === "small" ? WIDTH_PX.small : WIDTH_PX.default;
+  const widthPx = WIDTH_PX[size] ?? WIDTH_PX.default;
   const heightPx = widthPx * CARD_H;
   const [src, setSrc] = useState(null);
 
