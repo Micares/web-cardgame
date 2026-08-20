@@ -19,6 +19,7 @@ type Repository interface {
 	CreateCard(name, description, cardType, rarity string, attack, defense, manaCost int32) (db.Card, error)
 	GetCard(id int64) (db.Card, error)
 	ListCards() ([]db.Card, error)
+	UpdateCard(id int64, name, description, cardType, rarity string, attack, defense, manaCost int32) (db.Card, error)
 
 	// Deck operations
 	CreateDeck(userID int64, name string) (db.Deck, error)
@@ -53,6 +54,8 @@ type Repository interface {
 	// CardEffect operations
 	AddEffectToCard(cardID, effectID int64, trigger db.TriggerType, targetSelector string, params json.RawMessage, orderIndex int32) (db.CardEffect, error)
 	RemoveEffectFromCard(cardID, effectID int64) error
+	UpdateCardEffect(id, effectID int64, trigger db.TriggerType, targetSelector string, params json.RawMessage, orderIndex int32) (db.CardEffect, error)
+	RemoveCardEffectByID(id int64) error
 	ListEffectsByCard(cardID int64) ([]db.Effect, error)
 	ListCardEffectsByCard(cardID int64) ([]db.ListCardEffectsByCardRow, error)
 	ListCardsByEffect(effectID int64) ([]db.Card, error)

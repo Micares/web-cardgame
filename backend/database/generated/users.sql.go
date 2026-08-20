@@ -12,7 +12,7 @@ import (
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (username, email, password_hash)
 VALUES ($1, $2, $3)
-RETURNING id, username, email, password_hash, role, elo, money, created_at
+RETURNING id, username, email, password_hash, created_at, role, elo, money
 `
 
 type CreateUserParams struct {
@@ -29,10 +29,10 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Username,
 		&i.Email,
 		&i.PasswordHash,
+		&i.CreatedAt,
 		&i.Role,
 		&i.Elo,
 		&i.Money,
-		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -48,7 +48,7 @@ func (q *Queries) DeleteUser(ctx context.Context, id int64) error {
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, username, email, password_hash, role, elo, money, created_at FROM users
+SELECT id, username, email, password_hash, created_at, role, elo, money FROM users
 WHERE email = $1
 `
 
@@ -60,16 +60,16 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.Username,
 		&i.Email,
 		&i.PasswordHash,
+		&i.CreatedAt,
 		&i.Role,
 		&i.Elo,
 		&i.Money,
-		&i.CreatedAt,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, username, email, password_hash, role, elo, money, created_at FROM users
+SELECT id, username, email, password_hash, created_at, role, elo, money FROM users
 WHERE id = $1
 `
 
@@ -81,10 +81,10 @@ func (q *Queries) GetUserByID(ctx context.Context, id int64) (User, error) {
 		&i.Username,
 		&i.Email,
 		&i.PasswordHash,
+		&i.CreatedAt,
 		&i.Role,
 		&i.Elo,
 		&i.Money,
-		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -93,7 +93,7 @@ const updateUser = `-- name: UpdateUser :one
 UPDATE users
 SET username = $2, email = $3
 WHERE id = $1
-RETURNING id, username, email, password_hash, role, elo, money, created_at
+RETURNING id, username, email, password_hash, created_at, role, elo, money
 `
 
 type UpdateUserParams struct {
@@ -110,10 +110,10 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (User, e
 		&i.Username,
 		&i.Email,
 		&i.PasswordHash,
+		&i.CreatedAt,
 		&i.Role,
 		&i.Elo,
 		&i.Money,
-		&i.CreatedAt,
 	)
 	return i, err
 }

@@ -140,10 +140,10 @@ type User struct {
 	Username     string
 	Email        string
 	PasswordHash string
+	CreatedAt    time.Time
 	Role         string
 	Elo          int32
 	Money        int32
-	CreatedAt    time.Time
 }
 
 type UserCard struct {

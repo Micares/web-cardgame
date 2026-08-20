@@ -7,6 +7,16 @@ RETURNING *;
 DELETE FROM card_effects
 WHERE card_id = $1 AND effect_id = $2;
 
+-- name: UpdateCardEffect :one
+UPDATE card_effects
+SET effect_id = $2, trigger = $3, target_selector = $4, params = $5, order_index = $6
+WHERE id = $1
+RETURNING *;
+
+-- name: RemoveCardEffectByID :exec
+DELETE FROM card_effects
+WHERE id = $1;
+
 -- name: ListEffectsByCard :many
 SELECT e.*
 FROM card_effects ce

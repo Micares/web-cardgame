@@ -40,6 +40,8 @@ func main() {
 	handler := handlers.NewAuthHandler(repo, authService)
 	cardHandler := handlers.NewCardHandler(repo, cfg.AdminUserIDs)
 	deckHandler := handlers.NewDeckHandler(repo)
+	keywordHandler := handlers.NewKeywordHandler(repo)
+	effectHandler := handlers.NewEffectHandler(repo)
 
 	hub := game.NewHub(repo)
 	go hub.Run()
@@ -60,11 +62,32 @@ func main() {
 
 	http.Handle("GET /decks/{id}/cards", middleware.Chain(http.HandlerFunc(deckHandler.ListCards), cors))
 
+	http.Handle("GET /keywords", middleware.Chain(http.HandlerFunc(keywordHandler.ListKeywords), cors))
+	http.Handle("GET /effects", middleware.Chain(http.HandlerFunc(effectHandler.ListEffects), cors))
+
 	http.Handle("GET /ws/{id_room}", middleware.Chain(http.HandlerFunc(wsHandler.ServeWS), cors))
 
 	// Routes protégées (CORS puis JWT)
 	http.Handle("POST /cards/create", middleware.Chain(
 		http.HandlerFunc(cardHandler.CreateCard), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("PUT /cards/{id}", middleware.Chain(
+		http.HandlerFunc(cardHandler.UpdateCard), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("POST /cards/{id}/keywords", middleware.Chain(
+		http.HandlerFunc(cardHandler.AddCardKeyword), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("DELETE /cards/{id}/keywords/{keyword_id}", middleware.Chain(
+		http.HandlerFunc(cardHandler.RemoveCardKeyword), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("POST /cards/{id}/effects", middleware.Chain(
+		http.HandlerFunc(cardHandler.AddCardEffect), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("PUT /cards/{id}/effects/{card_effect_id}", middleware.Chain(
+		http.HandlerFunc(cardHandler.UpdateCardEffect), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("DELETE /cards/{id}/effects/{card_effect_id}", middleware.Chain(
+		http.HandlerFunc(cardHandler.RemoveCardEffect), cors, middleware.AuthMiddleware,
 	))
 
 	http.Handle("POST /games/create", middleware.Chain(

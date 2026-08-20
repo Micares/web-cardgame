@@ -63,6 +63,7 @@ func (t TargetSelector) IsChosenTarget() bool {
 // resolve first.
 type CardEffect struct {
 	Effect
+	CardEffectID   int64           `json:"card_effect_id"`
 	Trigger        EffectTrigger   `json:"trigger"`
 	TargetSelector TargetSelector  `json:"target_selector"`
 	Params         json.RawMessage `json:"params,omitempty"`

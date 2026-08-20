@@ -68,6 +68,19 @@ func (r *PostgresRepository) ListCards() ([]db.Card, error) {
 	return r.queries.ListCards(context.Background())
 }
 
+func (r *PostgresRepository) UpdateCard(id int64, name, description, cardType, rarity string, attack, defense, manaCost int32) (db.Card, error) {
+	return r.queries.UpdateCard(context.Background(), db.UpdateCardParams{
+		ID:          id,
+		Name:        name,
+		Description: sql.NullString{String: description, Valid: description != ""},
+		CardType:    cardType,
+		Rarity:      rarity,
+		Attack:      attack,
+		Defense:     defense,
+		ManaCost:    manaCost,
+	})
+}
+
 //Decks
 
 func (r *PostgresRepository) CreateDeck(userID int64, name string) (db.Deck, error) {
@@ -201,6 +214,21 @@ func (r *PostgresRepository) RemoveEffectFromCard(cardID, effectID int64) error 
 		CardID:   cardID,
 		EffectID: effectID,
 	})
+}
+
+func (r *PostgresRepository) UpdateCardEffect(id, effectID int64, trigger db.TriggerType, targetSelector string, params json.RawMessage, orderIndex int32) (db.CardEffect, error) {
+	return r.queries.UpdateCardEffect(context.Background(), db.UpdateCardEffectParams{
+		ID:             id,
+		EffectID:       effectID,
+		Trigger:        trigger,
+		TargetSelector: targetSelector,
+		Params:         params,
+		OrderIndex:     orderIndex,
+	})
+}
+
+func (r *PostgresRepository) RemoveCardEffectByID(id int64) error {
+	return r.queries.RemoveCardEffectByID(context.Background(), id)
 }
 
 func (r *PostgresRepository) ListEffectsByCard(cardID int64) ([]db.Effect, error) {

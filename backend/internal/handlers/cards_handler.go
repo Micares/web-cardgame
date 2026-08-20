@@ -35,6 +35,7 @@ func toModelCardEffect(row db.ListCardEffectsByCardRow) models.CardEffect {
 			Name:        row.EffectName,
 			Description: row.EffectDescription,
 		},
+		CardEffectID:   row.ID,
 		Trigger:        models.EffectTrigger(row.Trigger),
 		TargetSelector: models.TargetSelector(row.TargetSelector),
 		Params:         row.Params,
@@ -89,6 +90,20 @@ func NewCardHandler(repo repository.Repository, adminIDs map[int64]bool) *CardHa
 	return &CardHandler{repo: repo, adminIDs: adminIDs}
 }
 
+// isAdmin accepts either the legacy ADMIN_USER_IDS env allowlist or the
+// user's `role` column, so granting admin access is a DB update (role =
+// 'admin') instead of an env var + redeploy.
+func (h *CardHandler) isAdmin(userID int64) bool {
+	if h.adminIDs[userID] {
+		return true
+	}
+	user, err := h.repo.GetUserByID(userID)
+	if err != nil {
+		return false
+	}
+	return user.Role == "admin"
+}
+
 // TODO [KAN-5]: make a version that list only cards owned by the user
 func (h *CardHandler) ListCards(w http.ResponseWriter, r *http.Request) {
 	cards, err := h.repo.ListCards()
@@ -140,7 +155,7 @@ func (h *CardHandler) CreateCard(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	if !h.adminIDs[userID] {
+	if !h.isAdmin(userID) {
 		http.Error(w, "forbidden: admin only", http.StatusForbidden)
 		return
 	}
@@ -165,4 +180,226 @@ func (h *CardHandler) CreateCard(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(toModelCard(card))
+}
+
+func (h *CardHandler) UpdateCard(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if !h.isAdmin(userID) {
+		http.Error(w, "forbidden: admin only", http.StatusForbidden)
+		return
+	}
+
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.Error(w, "invalid card id", http.StatusBadRequest)
+		return
+	}
+
+	var req models.UpdateCardRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if req.Name == "" || req.CardType == "" || req.Rarity == "" {
+		http.Error(w, "name, type and rarity are required", http.StatusBadRequest)
+		return
+	}
+
+	card, err := h.repo.UpdateCard(id, req.Name, req.Description, req.CardType, req.Rarity, req.Attack, req.Defense, req.ManaCost)
+	if err != nil {
+		http.Error(w, "could not update card", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(toModelCard(card))
+}
+
+// AddCardKeyword grants a card a keyword from the catalog (e.g. taunt, charge).
+func (h *CardHandler) AddCardKeyword(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if !h.isAdmin(userID) {
+		http.Error(w, "forbidden: admin only", http.StatusForbidden)
+		return
+	}
+
+	cardID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.Error(w, "invalid card id", http.StatusBadRequest)
+		return
+	}
+
+	var req models.AddCardKeywordRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+	if req.KeywordID == 0 {
+		http.Error(w, "keyword_id is required", http.StatusBadRequest)
+		return
+	}
+
+	if err := h.repo.AddKeywordToCard(cardID, req.KeywordID); err != nil {
+		http.Error(w, "could not add keyword to card", http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusCreated)
+}
+
+// RemoveCardKeyword takes a keyword away from a card.
+func (h *CardHandler) RemoveCardKeyword(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if !h.isAdmin(userID) {
+		http.Error(w, "forbidden: admin only", http.StatusForbidden)
+		return
+	}
+
+	cardID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.Error(w, "invalid card id", http.StatusBadRequest)
+		return
+	}
+	keywordID, err := strconv.ParseInt(r.PathValue("keyword_id"), 10, 64)
+	if err != nil {
+		http.Error(w, "invalid keyword id", http.StatusBadRequest)
+		return
+	}
+
+	if err := h.repo.RemoveKeywordFromCard(cardID, keywordID); err != nil {
+		http.Error(w, "could not remove keyword from card", http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// AddCardEffect grants a card an effect instance: the catalog Effect to run,
+// plus the trigger/target/params/order that control how it resolves in play.
+func (h *CardHandler) AddCardEffect(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if !h.isAdmin(userID) {
+		http.Error(w, "forbidden: admin only", http.StatusForbidden)
+		return
+	}
+
+	cardID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.Error(w, "invalid card id", http.StatusBadRequest)
+		return
+	}
+
+	var req models.AddCardEffectRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+	if req.EffectID == 0 || req.Trigger == "" || req.TargetSelector == "" {
+		http.Error(w, "effect_id, trigger and target_selector are required", http.StatusBadRequest)
+		return
+	}
+	params := req.Params
+	if len(params) == 0 {
+		params = json.RawMessage("{}")
+	}
+
+	_, err = h.repo.AddEffectToCard(
+		cardID, req.EffectID, db.TriggerType(req.Trigger), req.TargetSelector, params, req.OrderIndex,
+	)
+	if err != nil {
+		http.Error(w, "could not add effect to card", http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusCreated)
+}
+
+// UpdateCardEffect edits an effect instance already attached to a card -
+// which catalog effect it runs, and its trigger/target/params/order -
+// identified by the card_effects row's own id (not the catalog effect id,
+// since a card can carry the same effect more than once).
+func (h *CardHandler) UpdateCardEffect(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if !h.isAdmin(userID) {
+		http.Error(w, "forbidden: admin only", http.StatusForbidden)
+		return
+	}
+
+	cardEffectID, err := strconv.ParseInt(r.PathValue("card_effect_id"), 10, 64)
+	if err != nil {
+		http.Error(w, "invalid card effect id", http.StatusBadRequest)
+		return
+	}
+
+	var req models.AddCardEffectRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+	if req.EffectID == 0 || req.Trigger == "" || req.TargetSelector == "" {
+		http.Error(w, "effect_id, trigger and target_selector are required", http.StatusBadRequest)
+		return
+	}
+	params := req.Params
+	if len(params) == 0 {
+		params = json.RawMessage("{}")
+	}
+
+	_, err = h.repo.UpdateCardEffect(
+		cardEffectID, req.EffectID, db.TriggerType(req.Trigger), req.TargetSelector, params, req.OrderIndex,
+	)
+	if err != nil {
+		http.Error(w, "could not update card effect", http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+}
+
+// RemoveCardEffect takes an effect instance away from a card, identified by
+// the card_effects row's own id.
+func (h *CardHandler) RemoveCardEffect(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if !h.isAdmin(userID) {
+		http.Error(w, "forbidden: admin only", http.StatusForbidden)
+		return
+	}
+
+	cardEffectID, err := strconv.ParseInt(r.PathValue("card_effect_id"), 10, 64)
+	if err != nil {
+		http.Error(w, "invalid card effect id", http.StatusBadRequest)
+		return
+	}
+
+	if err := h.repo.RemoveCardEffectByID(cardEffectID); err != nil {
+		http.Error(w, "could not remove effect from card", http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }

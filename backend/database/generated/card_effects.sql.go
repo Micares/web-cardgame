@@ -172,6 +172,16 @@ func (q *Queries) ListEffectsByCard(ctx context.Context, cardID int64) ([]Effect
 	return items, nil
 }
 
+const removeCardEffectByID = `-- name: RemoveCardEffectByID :exec
+DELETE FROM card_effects
+WHERE id = $1
+`
+
+func (q *Queries) RemoveCardEffectByID(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, removeCardEffectByID, id)
+	return err
+}
+
 const removeEffectFromCard = `-- name: RemoveEffectFromCard :exec
 DELETE FROM card_effects
 WHERE card_id = $1 AND effect_id = $2
@@ -185,4 +195,42 @@ type RemoveEffectFromCardParams struct {
 func (q *Queries) RemoveEffectFromCard(ctx context.Context, arg RemoveEffectFromCardParams) error {
 	_, err := q.db.ExecContext(ctx, removeEffectFromCard, arg.CardID, arg.EffectID)
 	return err
+}
+
+const updateCardEffect = `-- name: UpdateCardEffect :one
+UPDATE card_effects
+SET effect_id = $2, trigger = $3, target_selector = $4, params = $5, order_index = $6
+WHERE id = $1
+RETURNING id, card_id, effect_id, trigger, target_selector, params, order_index
+`
+
+type UpdateCardEffectParams struct {
+	ID             int64
+	EffectID       int64
+	Trigger        TriggerType
+	TargetSelector string
+	Params         json.RawMessage
+	OrderIndex     int32
+}
+
+func (q *Queries) UpdateCardEffect(ctx context.Context, arg UpdateCardEffectParams) (CardEffect, error) {
+	row := q.db.QueryRowContext(ctx, updateCardEffect,
+		arg.ID,
+		arg.EffectID,
+		arg.Trigger,
+		arg.TargetSelector,
+		arg.Params,
+		arg.OrderIndex,
+	)
+	var i CardEffect
+	err := row.Scan(
+		&i.ID,
+		&i.CardID,
+		&i.EffectID,
+		&i.Trigger,
+		&i.TargetSelector,
+		&i.Params,
+		&i.OrderIndex,
+	)
+	return i, err
 }
