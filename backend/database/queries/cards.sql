@@ -7,6 +7,12 @@ RETURNING *;
 SELECT * FROM cards
 WHERE id = $1;
 
+-- name: UpdateCard :one
+UPDATE cards
+SET name = $2, description = $3, card_type = $4, rarity = $5, attack = $6, defense = $7, mana_cost = $8
+WHERE id = $1
+RETURNING *;
+
 -- name: ListCards :many
 SELECT * FROM cards
 ORDER BY name;

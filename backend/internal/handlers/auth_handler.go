@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	db "github.com/Micares/web-cardgame/database/generated"
 	"github.com/Micares/web-cardgame/internal/models"
 	"github.com/Micares/web-cardgame/internal/repository"
 	"github.com/Micares/web-cardgame/internal/services"
@@ -19,6 +20,10 @@ type AuthHandler struct {
 
 func NewAuthHandler(repo repository.Repository, auth *services.AuthService) *AuthHandler {
 	return &AuthHandler{repo: repo, auth: auth}
+}
+
+func toModelUser(u db.User) models.User {
+	return models.User{ID: u.ID, Username: u.Username, Email: u.Email, Role: u.Role}
 }
 
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
@@ -57,11 +62,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 
 	resp := models.AuthResponse{
 		Token: token,
-		User: models.User{
-			ID:       dbUser.ID,
-			Username: dbUser.Username,
-			Email:    dbUser.Email,
-		},
+		User:  toModelUser(dbUser),
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -100,11 +101,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	resp := models.AuthResponse{
 		Token: token,
-		User: models.User{
-			ID:       dbUser.ID,
-			Username: dbUser.Username,
-			Email:    dbUser.Email,
-		},
+		User:  toModelUser(dbUser),
 	}
 
 	w.Header().Set("Content-Type", "application/json")

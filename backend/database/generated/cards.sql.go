@@ -107,3 +107,46 @@ func (q *Queries) ListCards(ctx context.Context) ([]Card, error) {
 	}
 	return items, nil
 }
+
+const updateCard = `-- name: UpdateCard :one
+UPDATE cards
+SET name = $2, description = $3, card_type = $4, rarity = $5, attack = $6, defense = $7, mana_cost = $8
+WHERE id = $1
+RETURNING id, name, description, card_type, rarity, attack, defense, mana_cost
+`
+
+type UpdateCardParams struct {
+	ID          int64
+	Name        string
+	Description sql.NullString
+	CardType    string
+	Rarity      string
+	Attack      int32
+	Defense     int32
+	ManaCost    int32
+}
+
+func (q *Queries) UpdateCard(ctx context.Context, arg UpdateCardParams) (Card, error) {
+	row := q.db.QueryRowContext(ctx, updateCard,
+		arg.ID,
+		arg.Name,
+		arg.Description,
+		arg.CardType,
+		arg.Rarity,
+		arg.Attack,
+		arg.Defense,
+		arg.ManaCost,
+	)
+	var i Card
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.CardType,
+		&i.Rarity,
+		&i.Attack,
+		&i.Defense,
+		&i.ManaCost,
+	)
+	return i, err
+}

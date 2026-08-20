@@ -8,6 +8,13 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LEN = 6;
 const MIN_USERNAME_LEN = 3;
 
+const DEV_QUICK_LOGINS = [
+  { label: "Regular", email: "dev_regular@test.local" },
+  { label: "Premium", email: "dev_premium@test.local" },
+  { label: "Admin", email: "dev_admin@test.local" },
+];
+const DEV_QUICK_LOGIN_PASSWORD = "devpass123";
+
 function FieldError({ children }) {
   if (!children) return null;
   return <p className="mt-1 text-xs text-red-400">{children}</p>;
@@ -53,6 +60,19 @@ export default function AuthPage({ onAuth }) {
     setMode(next);
     setServerError("");
     setTouched({});
+  }
+
+  async function handleQuickLogin(quickLoginEmail) {
+    setServerError("");
+    setBusy(true);
+    try {
+      const resp = await api.login(quickLoginEmail, DEV_QUICK_LOGIN_PASSWORD);
+      onAuth(resp.token, resp.user);
+    } catch (err) {
+      setServerError(err.message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleSubmit(e) {
@@ -212,6 +232,27 @@ export default function AuthPage({ onAuth }) {
                   : "Se connecter"}
             </button>
           </form>
+
+          {import.meta.env.DEV && (
+            <div className="mt-6 border-t border-white/10 pt-5">
+              <p className="mb-2 text-center text-xs font-medium uppercase tracking-widest text-white/30">
+                Connexion rapide (dev)
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                {DEV_QUICK_LOGINS.map(({ label, email: quickLoginEmail }) => (
+                  <button
+                    key={quickLoginEmail}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleQuickLogin(quickLoginEmail)}
+                    className="appearance-none rounded-lg border border-dashed border-white/20 bg-white/5 py-2 text-xs font-medium text-white/70 transition hover:border-indigo-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
