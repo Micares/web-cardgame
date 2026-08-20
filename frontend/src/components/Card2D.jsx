@@ -42,15 +42,17 @@ function loadSharedImages() {
   }
   return sharedImagesPromise;
 }
+const dataUrlCache = new WeakMap();
 
-// Renders a card with the exact same baked-texture pipeline as the 3D match
-// board (getCardFrontTexture/getCardBackTexture in cardTextures.js), as a
-// plain <img> instead of a live Three.js scene. A deck-builder grid can have
-// dozens of cards on screen at once, and each Card3D normally needs its own
-// WebGL context to render standalone - browsers cap that around ~16
-// concurrent contexts, so one per thumbnail breaks past a handful of cards.
-// Baking to a canvas and reading it back as an image sidesteps that entirely
-// while looking identical to the board.
+function encodedSrc(texture) {
+  let url = dataUrlCache.get(texture);
+  if (!url) {
+    url = texture.image.toDataURL();
+    dataUrlCache.set(texture, url);
+  }
+  return url;
+}
+
 export default function Card2D({ card, onClick, className = "", size, faceDown = false }) {
   const widthPx = WIDTH_PX[size] ?? WIDTH_PX.default;
   const heightPx = widthPx * CARD_H;
@@ -61,7 +63,7 @@ export default function Card2D({ card, onClick, className = "", size, faceDown =
     loadSharedImages().then((images) => {
       if (cancelled) return;
       const texture = faceDown ? getCardBackTexture(images) : getCardFrontTexture(card, images);
-      setSrc(texture.image.toDataURL());
+      setSrc(encodedSrc(texture));
     });
     return () => {
       cancelled = true;
