@@ -105,6 +105,13 @@ type Effect struct {
 	Description string
 }
 
+type Friendship struct {
+	UserID1   int64
+	UserID2   int64
+	Status    string
+	CreatedAt time.Time
+}
+
 type Game struct {
 	ID              int64
 	StartedAt       time.Time
@@ -133,5 +140,14 @@ type User struct {
 	Username     string
 	Email        string
 	PasswordHash string
+	Role         string
+	Elo          int32
+	Money        int32
 	CreatedAt    time.Time
+}
+
+type UserCard struct {
+	UserID   int64
+	CardID   int64
+	Quantity int32
 }
