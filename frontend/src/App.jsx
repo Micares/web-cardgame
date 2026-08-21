@@ -4,6 +4,7 @@ import HomePage from "./pages/HomePage";
 import DeckBuilderPage from "./pages/DeckBuilderPage";
 import RoomPage from "./pages/RoomPage";
 import GamePage from "./pages/GamePage";
+import AdminPage from "./pages/AdminPage";
 import "./App.css";
 
 function App() {
@@ -37,6 +38,14 @@ function App() {
 
   if (page === "deckbuilder") {
     return <DeckBuilderPage token={token} onBack={() => setPage("home")} />;
+  }
+
+  if (page === "admin") {
+    if (user.role !== "admin") {
+      setPage("home");
+      return null;
+    }
+    return <AdminPage token={token} onBack={() => setPage("home")} />;
   }
 
   if (page === "room") {
@@ -77,6 +86,7 @@ function App() {
       user={user}
       onLogout={handleLogout}
       onOpenDeckBuilder={() => setPage("deckbuilder")}
+      onOpenAdmin={user.role === "admin" ? () => setPage("admin") : undefined}
       onCreateRoom={() => {
         setJoinGameId(null);
         setPage("room");

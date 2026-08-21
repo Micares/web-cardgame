@@ -16,6 +16,12 @@ async function request(path, { method = "GET", token, body } = {}) {
     throw new Error(text || `Request failed with status ${res.status}`);
   }
   if (res.status === 204) return null;
+  // A 200 with an HTML body means the request never reached the backend
+  // (e.g. a route missing from the dev-server proxy) - surface that plainly
+  // instead of letting res.json() throw an opaque parse error.
+  if (!res.headers.get("content-type")?.includes("application/json")) {
+    throw new Error(`Expected JSON from ${path} but got ${res.headers.get("content-type")}`);
+  }
   return res.json();
 }
 
@@ -26,6 +32,23 @@ export const api = {
     request("/auth/login", { method: "POST", body: { email, password } }),
 
   listCards: (token) => request("/cards", { token }),
+  createCard: (token, card) => request("/cards/create", { method: "POST", token, body: card }),
+  updateCard: (token, cardId, card) =>
+    request(`/cards/${cardId}`, { method: "PUT", token, body: card }),
+
+  listKeywords: (token) => request("/keywords", { token }),
+  addCardKeyword: (token, cardId, keywordId) =>
+    request(`/cards/${cardId}/keywords`, { method: "POST", token, body: { keyword_id: keywordId } }),
+  removeCardKeyword: (token, cardId, keywordId) =>
+    request(`/cards/${cardId}/keywords/${keywordId}`, { method: "DELETE", token }),
+
+  listEffects: (token) => request("/effects", { token }),
+  addCardEffect: (token, cardId, effect) =>
+    request(`/cards/${cardId}/effects`, { method: "POST", token, body: effect }),
+  updateCardEffect: (token, cardId, cardEffectId, effect) =>
+    request(`/cards/${cardId}/effects/${cardEffectId}`, { method: "PUT", token, body: effect }),
+  removeCardEffect: (token, cardId, cardEffectId) =>
+    request(`/cards/${cardId}/effects/${cardEffectId}`, { method: "DELETE", token }),
 
   listDecks: (token) => request("/decks", { token }),
   createDeck: (token, name) =>

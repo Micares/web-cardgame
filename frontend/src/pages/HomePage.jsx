@@ -3,9 +3,9 @@ import Drawer from "../components/Drawer";
 import ParallaxBackground from "../components/ParallaxBackground";
 import GuildPoster from "../components/GuildPoster";
 import GameLogo3D from "../components/GameLogo3D";
-import { Layers, Megaphone, Swords } from "lucide-react";
+import { Layers, Megaphone, ShieldCheck, Swords } from "lucide-react";
 
-export default function HomePage({ user, onLogout, onOpenDeckBuilder, onCreateRoom, onJoinRoom }) {
+export default function HomePage({ user, onLogout, onOpenDeckBuilder, onOpenAdmin, onCreateRoom, onJoinRoom }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [joinId, setJoinId] = useState("");
 
@@ -111,6 +111,24 @@ export default function HomePage({ user, onLogout, onOpenDeckBuilder, onCreateRo
               Ouvrir le deck builder
             </button>
           </GuildPoster>
+
+          {onOpenAdmin && (
+            <GuildPoster
+              title="Administration"
+              description="Crée ou modifie les cartes du catalogue."
+              icon={ShieldCheck}
+              accent="rose"
+              rotate="left"
+            >
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                className="w-full appearance-none rounded-lg bg-rose-500 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-400"
+              >
+                Gérer les cartes
+              </button>
+            </GuildPoster>
+          )}
         </div>
       </main>
 

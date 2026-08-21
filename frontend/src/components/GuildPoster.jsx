@@ -21,6 +21,12 @@ const ACCENTS = {
     icon: "text-amber-300",
     pin: "bg-amber-400",
   },
+  rose: {
+    border: "border-rose-400/30",
+    art: "from-rose-500/15 to-rose-900/20 text-rose-200/40",
+    icon: "text-rose-300",
+    pin: "bg-rose-400",
+  },
 };
 
 // A pinned-parchment "poster" tile for the guild board. `icon` is a stand-in
