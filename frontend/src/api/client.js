@@ -1,11 +1,12 @@
 // Thin wrapper around fetch() for the backend Rest API. Handles JSON encoding/decoding,
 //  auth headers, and error handling.
+export const API_BASE_URL = import.meta.env.VITE_API_URL || "";
 
 async function request(path, { method = "GET", token, body } = {}) {
   const headers = { "Content-Type": "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(path, {
+  const res = await fetch(`${API_BASE_URL}${path}`, {
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,

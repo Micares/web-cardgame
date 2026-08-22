@@ -11,6 +11,7 @@ import (
 	middleware "github.com/Micares/web-cardgame/internal/middleware"
 	"github.com/Micares/web-cardgame/internal/repository"
 	"github.com/Micares/web-cardgame/internal/services"
+	"github.com/Micares/web-cardgame/internal/storage"
 	game "github.com/Micares/web-cardgame/internal/websocket"
 	"github.com/joho/godotenv"
 )
@@ -38,7 +39,11 @@ func main() {
 	repo := repository.NewPostgresRepository(db)
 	authService := &services.AuthService{}
 	handler := handlers.NewAuthHandler(repo, authService)
-	cardHandler := handlers.NewCardHandler(repo, cfg.AdminUserIDs)
+	imageStore, err := storage.NewImageStore()
+	if err != nil {
+		log.Println("storage: could not initialize image storage:", err)
+	}
+	cardHandler := handlers.NewCardHandler(repo, cfg.AdminUserIDs, imageStore)
 	deckHandler := handlers.NewDeckHandler(repo)
 	keywordHandler := handlers.NewKeywordHandler(repo)
 	effectHandler := handlers.NewEffectHandler(repo)
@@ -73,6 +78,9 @@ func main() {
 	))
 	http.Handle("PUT /cards/{id}", middleware.Chain(
 		http.HandlerFunc(cardHandler.UpdateCard), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("POST /cards/{id}/illustration", middleware.Chain(
+		http.HandlerFunc(cardHandler.UploadCardIllustration), cors, middleware.AuthMiddleware,
 	))
 	http.Handle("POST /cards/{id}/keywords", middleware.Chain(
 		http.HandlerFunc(cardHandler.AddCardKeyword), cors, middleware.AuthMiddleware,

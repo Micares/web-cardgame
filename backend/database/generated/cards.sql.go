@@ -13,7 +13,7 @@ import (
 const createCard = `-- name: CreateCard :one
 INSERT INTO cards (name, description, card_type, rarity, attack, defense, mana_cost)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, name, description, card_type, rarity, attack, defense, mana_cost
+RETURNING id, name, description, card_type, rarity, attack, defense, mana_cost, illustration_url
 `
 
 type CreateCardParams struct {
@@ -46,12 +46,13 @@ func (q *Queries) CreateCard(ctx context.Context, arg CreateCardParams) (Card, e
 		&i.Attack,
 		&i.Defense,
 		&i.ManaCost,
+		&i.IllustrationUrl,
 	)
 	return i, err
 }
 
 const getCardByID = `-- name: GetCardByID :one
-SELECT id, name, description, card_type, rarity, attack, defense, mana_cost FROM cards
+SELECT id, name, description, card_type, rarity, attack, defense, mana_cost, illustration_url FROM cards
 WHERE id = $1
 `
 
@@ -67,12 +68,13 @@ func (q *Queries) GetCardByID(ctx context.Context, id int64) (Card, error) {
 		&i.Attack,
 		&i.Defense,
 		&i.ManaCost,
+		&i.IllustrationUrl,
 	)
 	return i, err
 }
 
 const listCards = `-- name: ListCards :many
-SELECT id, name, description, card_type, rarity, attack, defense, mana_cost FROM cards
+SELECT id, name, description, card_type, rarity, attack, defense, mana_cost, illustration_url FROM cards
 ORDER BY name
 `
 
@@ -94,6 +96,7 @@ func (q *Queries) ListCards(ctx context.Context) ([]Card, error) {
 			&i.Attack,
 			&i.Defense,
 			&i.ManaCost,
+			&i.IllustrationUrl,
 		); err != nil {
 			return nil, err
 		}
@@ -112,7 +115,7 @@ const updateCard = `-- name: UpdateCard :one
 UPDATE cards
 SET name = $2, description = $3, card_type = $4, rarity = $5, attack = $6, defense = $7, mana_cost = $8
 WHERE id = $1
-RETURNING id, name, description, card_type, rarity, attack, defense, mana_cost
+RETURNING id, name, description, card_type, rarity, attack, defense, mana_cost, illustration_url
 `
 
 type UpdateCardParams struct {
@@ -147,6 +150,36 @@ func (q *Queries) UpdateCard(ctx context.Context, arg UpdateCardParams) (Card, e
 		&i.Attack,
 		&i.Defense,
 		&i.ManaCost,
+		&i.IllustrationUrl,
+	)
+	return i, err
+}
+
+const updateCardIllustration = `-- name: UpdateCardIllustration :one
+UPDATE cards
+SET illustration_url = $2
+WHERE id = $1
+RETURNING id, name, description, card_type, rarity, attack, defense, mana_cost, illustration_url
+`
+
+type UpdateCardIllustrationParams struct {
+	ID              int64
+	IllustrationUrl sql.NullString
+}
+
+func (q *Queries) UpdateCardIllustration(ctx context.Context, arg UpdateCardIllustrationParams) (Card, error) {
+	row := q.db.QueryRowContext(ctx, updateCardIllustration, arg.ID, arg.IllustrationUrl)
+	var i Card
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.CardType,
+		&i.Rarity,
+		&i.Attack,
+		&i.Defense,
+		&i.ManaCost,
+		&i.IllustrationUrl,
 	)
 	return i, err
 }

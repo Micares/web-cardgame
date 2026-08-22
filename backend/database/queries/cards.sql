@@ -16,3 +16,9 @@ RETURNING *;
 -- name: ListCards :many
 SELECT * FROM cards
 ORDER BY name;
+
+-- name: UpdateCardIllustration :one
+UPDATE cards
+SET illustration_url = $2
+WHERE id = $1
+RETURNING *;

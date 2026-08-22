@@ -1,8 +1,13 @@
 // Thin wrapper around WebSocket for the game server. Handles JSON encoding/decoding,
 
-export function connectToGame(gameId, token) {
+import { API_BASE_URL } from "./client";
+function wsOrigin() {
+  if (API_BASE_URL) return API_BASE_URL.replace(/^http/, "ws");
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-  const url = `${protocol}//${window.location.host}/ws/${gameId}?token=${encodeURIComponent(token)}`;
+  return `${protocol}//${window.location.host}`;
+}
+export function connectToGame(gameId, token) {
+  const url = `${wsOrigin()}/ws/${gameId}?token=${encodeURIComponent(token)}`;
   const socket = new WebSocket(url);
 
   const listeners = { game_state: [], error: [], game_over: [], open: [], close: [] };

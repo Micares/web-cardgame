@@ -61,14 +61,15 @@ func (ns NullTriggerType) Value() (driver.Value, error) {
 }
 
 type Card struct {
-	ID          int64
-	Name        string
-	Description sql.NullString
-	CardType    string
-	Rarity      string
-	Attack      int32
-	Defense     int32
-	ManaCost    int32
+	ID              int64
+	Name            string
+	Description     sql.NullString
+	CardType        string
+	Rarity          string
+	Attack          int32
+	Defense         int32
+	ManaCost        int32
+	IllustrationUrl sql.NullString
 }
 
 type CardEffect struct {
