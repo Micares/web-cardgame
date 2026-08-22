@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 
 	db "github.com/Micares/web-cardgame/database/generated"
 	"github.com/Micares/web-cardgame/internal/middleware"
 	"github.com/Micares/web-cardgame/internal/models"
 	"github.com/Micares/web-cardgame/internal/repository"
+	"github.com/Micares/web-cardgame/internal/storage"
 )
 
 // toModelCard converts a sqlc-generated row into JSON responses
@@ -24,6 +26,9 @@ func toModelCard(c db.Card) models.Card {
 	}
 	if c.Description.Valid {
 		card.Description = c.Description.String
+	}
+	if c.IllustrationUrl.Valid {
+		card.IllustrationURL = c.IllustrationUrl.String
 	}
 	return card
 }
@@ -82,12 +87,13 @@ func loadCardAbilities(repo repository.Repository, card *models.Card) error {
 }
 
 type CardHandler struct {
-	repo     repository.Repository
-	adminIDs map[int64]bool
+	repo       repository.Repository
+	adminIDs   map[int64]bool
+	imageStore *storage.ImageStore
 }
 
-func NewCardHandler(repo repository.Repository, adminIDs map[int64]bool) *CardHandler {
-	return &CardHandler{repo: repo, adminIDs: adminIDs}
+func NewCardHandler(repo repository.Repository, adminIDs map[int64]bool, imageStore *storage.ImageStore) *CardHandler {
+	return &CardHandler{repo: repo, adminIDs: adminIDs, imageStore: imageStore}
 }
 
 // isAdmin accepts either the legacy ADMIN_USER_IDS env allowlist or the
@@ -213,6 +219,63 @@ func (h *CardHandler) UpdateCard(w http.ResponseWriter, r *http.Request) {
 	card, err := h.repo.UpdateCard(id, req.Name, req.Description, req.CardType, req.Rarity, req.Attack, req.Defense, req.ManaCost)
 	if err != nil {
 		http.Error(w, "could not update card", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(toModelCard(card))
+}
+
+// maxIllustrationBytes is the size limit for uploaded card illustrations (8MB)
+const maxIllustrationBytes = 8 << 20
+
+func (h *CardHandler) UploadCardIllustration(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if !h.isAdmin(userID) {
+		http.Error(w, "forbidden: admin only", http.StatusForbidden)
+		return
+	}
+	if h.imageStore == nil {
+		http.Error(w, "image storage is not configured", http.StatusServiceUnavailable)
+		return
+	}
+
+	cardID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.Error(w, "invalid card id", http.StatusBadRequest)
+		return
+	}
+
+	if err := r.ParseMultipartForm(maxIllustrationBytes); err != nil {
+		http.Error(w, "upload too large or invalid", http.StatusBadRequest)
+		return
+	}
+	file, header, err := r.FormFile("illustration")
+	if err != nil {
+		http.Error(w, "illustration file is required", http.StatusBadRequest)
+		return
+	}
+	defer file.Close()
+
+	contentType := header.Header.Get("Content-Type")
+	if !strings.HasPrefix(contentType, "image/") {
+		http.Error(w, "illustration must be an image", http.StatusBadRequest)
+		return
+	}
+
+	url, err := h.imageStore.UploadCardIllustration(r.Context(), cardID, header.Filename, contentType, header.Size, file)
+	if err != nil {
+		http.Error(w, "could not upload illustration", http.StatusInternalServerError)
+		return
+	}
+
+	card, err := h.repo.UpdateCardIllustration(cardID, url)
+	if err != nil {
+		http.Error(w, "could not save illustration", http.StatusInternalServerError)
 		return
 	}
 

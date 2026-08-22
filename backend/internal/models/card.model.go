@@ -3,16 +3,17 @@ package models
 import "encoding/json"
 
 type Card struct {
-	ID          int64        `json:"id"`
-	Name        string       `json:"name"`
-	Description string       `json:"description"`
-	CardType    string       `json:"card_type"`
-	Rarity      string       `json:"rarity"`
-	Attack      int32        `json:"attack"`
-	Defense     int32        `json:"defense"`
-	ManaCost    int32        `json:"mana_cost"`
-	Effects     []CardEffect `json:"effects,omitempty"`
-	Keywords    []Keyword    `json:"keywords,omitempty"`
+	ID              int64        `json:"id"`
+	Name            string       `json:"name"`
+	Description     string       `json:"description"`
+	CardType        string       `json:"card_type"`
+	Rarity          string       `json:"rarity"`
+	Attack          int32        `json:"attack"`
+	Defense         int32        `json:"defense"`
+	ManaCost        int32        `json:"mana_cost"`
+	Effects         []CardEffect `json:"effects,omitempty"`
+	Keywords        []Keyword    `json:"keywords,omitempty"`
+	IllustrationURL string       `json:"illustration_url,omitempty"`
 
 	// InstanceID identifies which card is in play
 	InstanceID    int64 `json:"instance_id,omitempty"`

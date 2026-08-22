@@ -20,6 +20,7 @@ type Repository interface {
 	GetCard(id int64) (db.Card, error)
 	ListCards() ([]db.Card, error)
 	UpdateCard(id int64, name, description, cardType, rarity string, attack, defense, manaCost int32) (db.Card, error)
+	UpdateCardIllustration(id int64, illustrationURL string) (db.Card, error)
 
 	// Deck operations
 	CreateDeck(userID int64, name string) (db.Deck, error)

@@ -81,6 +81,13 @@ func (r *PostgresRepository) UpdateCard(id int64, name, description, cardType, r
 	})
 }
 
+func (r *PostgresRepository) UpdateCardIllustration(id int64, illustrationURL string) (db.Card, error) {
+	return r.queries.UpdateCardIllustration(context.Background(), db.UpdateCardIllustrationParams{
+		ID:              id,
+		IllustrationUrl: sql.NullString{String: illustrationURL, Valid: illustrationURL != ""},
+	})
+}
+
 //Decks
 
 func (r *PostgresRepository) CreateDeck(userID int64, name string) (db.Deck, error) {
