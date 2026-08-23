@@ -5,7 +5,7 @@ import placeholderIllustration from "../assets/GoblinTest.webp";
 import attackBadgeImg from "../assets/Attaque.webp";
 import defenseBadgeImg from "../assets/Defense.webp";
 import manaBadgeImg from "../assets/Mana.webp";
-import { getCardFrontTexture, getCardBackTexture } from "./blueprint/cardTextures";
+import { getCardFrontTexture, getCardBackTexture, loadIllustration } from "./blueprint/cardTextures";
 import { CARD_H } from "./game3d/layout";
 
 const WIDTH_PX = { default: 160, small: 96, large: 320 };
@@ -60,9 +60,19 @@ export default function Card2D({ card, onClick, className = "", size, faceDown =
 
   useEffect(() => {
     let cancelled = false;
-    loadSharedImages().then((images) => {
+    loadSharedImages().then(async (images) => {
       if (cancelled) return;
-      const texture = faceDown ? getCardBackTexture(images) : getCardFrontTexture(card, images);
+      let finalImages = images;
+      if (!faceDown && card.illustration_url) {
+        try {
+          const illustration = await loadIllustration(card.illustration_url);
+          if (cancelled) return;
+          finalImages = { ...images, illustration };
+        } catch {
+          // if the illustration fails to load, just use the shared placeholder instead of failing the whole card render
+        }
+      }
+      const texture = faceDown ? getCardBackTexture(finalImages) : getCardFrontTexture(card, finalImages);
       setSrc(encodedSrc(texture));
     });
     return () => {

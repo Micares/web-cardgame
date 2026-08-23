@@ -23,6 +23,23 @@ function makeTexture(canvas) {
   return texture;
 }
 
+const illustrationCache = new Map();
+
+export function loadIllustration(url) {
+  let cached = illustrationCache.get(url);
+  if (!cached) {
+    cached = new Promise((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = url;
+    });
+    illustrationCache.set(url, cached);
+  }
+  return cached;
+}
+
 // drawImage with CSS background-size:cover semantics (center crop).
 function drawCover(ctx, image, dx, dy, dw, dh) {
   const iw = image.width;
@@ -124,15 +141,13 @@ const frontCache = new Map();
 let backTexture = null;
 let glowTexture = null;
 
-// images: { frame, back, illustration } — decoded images shared by every card
-// (loaded once via useTexture in the scene and passed down).
 export function getCardFrontTexture(card, images) {
   const isCreature = card.card_type === "creature";
   const abilityKey = [
     ...(card.keywords || []).map((k) => k.name),
     ...(card.effects || []).map((e) => `${e.trigger}:${e.name}`),
   ].join(",");
-  const key = `${card.id}:${card.name}:${card.attack}/${card.defense}:${card.mana_cost}:${card.description}:${abilityKey}`;
+  const key = `${card.id}:${card.name}:${card.attack}/${card.defense}:${card.mana_cost}:${card.description}:${abilityKey}:${images.illustration?.src ?? ""}`;
   const cached = frontCache.get(key);
   if (cached) return cached;
 

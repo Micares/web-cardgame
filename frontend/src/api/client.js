@@ -3,13 +3,15 @@
 export const API_BASE_URL = import.meta.env.VITE_API_URL || "";
 
 async function request(path, { method = "GET", token, body } = {}) {
-  const headers = { "Content-Type": "application/json" };
+  const isFormData = body instanceof FormData;
+  const headers = {};
+  if (!isFormData) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const res = await fetch(`${API_BASE_URL}${path}`, {
     method,
     headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
   });
 
   if (!res.ok) {
@@ -36,6 +38,11 @@ export const api = {
   createCard: (token, card) => request("/cards/create", { method: "POST", token, body: card }),
   updateCard: (token, cardId, card) =>
     request(`/cards/${cardId}`, { method: "PUT", token, body: card }),
+  uploadCardIllustration: (token, cardId, file) => {
+    const formData = new FormData();
+    formData.append("illustration", file);
+    return request(`/cards/${cardId}/illustration`, { method: "POST", token, body: formData });
+  },
 
   listKeywords: (token) => request("/keywords", { token }),
   addCardKeyword: (token, cardId, keywordId) =>
