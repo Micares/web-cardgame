@@ -5,7 +5,6 @@ import DeckBuilderPage from "./pages/DeckBuilderPage";
 import RoomPage from "./pages/RoomPage";
 import GamePage from "./pages/GamePage";
 import AdminPage from "./pages/AdminPage";
-import "./App.css";
 
 function App() {
   const [token, setToken] = useState(() => localStorage.getItem("token"));

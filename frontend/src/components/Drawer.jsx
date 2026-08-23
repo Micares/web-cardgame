@@ -37,7 +37,7 @@ export default function Drawer({ open, onClose, user, onLogout }) {
             aria-label="Fermer le menu"
             className="flex h-8 w-8 flex-shrink-0 appearance-none items-center justify-center rounded-lg text-white/50 transition hover:bg-white/10 hover:text-white"
           >
-            
+            <X className="h-4 w-4" />
           </button>
         </div>
 
