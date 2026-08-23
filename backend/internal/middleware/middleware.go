@@ -23,9 +23,7 @@ func Chain(handler http.Handler, middlewares ...Middleware) http.Handler {
 	return handler
 }
 
-// NewCORSMiddleware builds a CORS middleware restricted to the given allow-list.
-// If allowedOrigins is empty, it falls back to echoing the request origin (dev-friendly
-// default) and logs a warning, since restricting origins requires FRONTEND_ORIGIN to be set.
+// NewCORSMiddleware returns a middleware that sets CORS headers for allowed origins.
 func NewCORSMiddleware(allowedOrigins []string) Middleware {
 	allowed := make(map[string]bool, len(allowedOrigins))
 	for _, o := range allowedOrigins {

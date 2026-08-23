@@ -55,6 +55,8 @@ func main() {
 
 	cors := middleware.NewCORSMiddleware(cfg.AllowedOrigins)
 
+	http.Handle("OPTIONS /", cors(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})))
+
 	// Routes publiques (toujours passées par CORS pour que le préflight du navigateur fonctionne)
 	http.Handle("POST /auth/register", middleware.Chain(http.HandlerFunc(handler.Register), cors))
 	http.Handle("POST /auth/login", middleware.Chain(http.HandlerFunc(handler.Login), cors))

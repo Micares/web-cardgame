@@ -45,20 +45,6 @@ export default function HomePage({ user, onLogout, onOpenDeckBuilder, onOpenAdmi
       </header>
 
       <main className="relative z-10 mx-auto max-w-5xl px-4 py-8 sm:py-10">
-        <h2 className="mb-6 text-sm font-semibold uppercase tracking-widest text-amber-300/70">
-          Tableau de guilde
-        </h2>
-
-        <section className="mb-10 flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-amber-500/25 bg-amber-950/10 px-6 py-10 text-center">
-          <Megaphone className="h-8 w-8 text-amber-300/60" />
-          <p className="font-semibold text-amber-100/80">Aucune annonce pour le moment</p>
-          <p className="max-w-sm text-sm text-white/50">
-            Les annonces de la guilde (événements, changements, actualités) apparaîtront ici.
-          </p>
-          <span className="mt-1 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/40">
-            Bientôt disponible
-          </span>
-        </section>
 
         <div className="grid gap-10 pt-2 sm:grid-cols-2">
           <GuildPoster
