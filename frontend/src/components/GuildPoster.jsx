@@ -48,7 +48,6 @@ export default function GuildPoster({ title, description, icon: Icon, accent = "
           <Icon className={`h-8 w-8 ${colors.icon}`} />
           <span className="flex items-center gap-1">
             <Image className="h-3.5 w-3.5" />
-            Illustration à venir
           </span>
         </div>
 
