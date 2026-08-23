@@ -1,8 +1,22 @@
 import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, Play, Swords } from "lucide-react";
 import { api } from "../api/client";
+import ParallaxBackground from "../components/ParallaxBackground";
 
 const POLL_INTERVAL_MS = 2000;
 const GAME_MODES = ["Standard", "Rapide", "Draft"];
+
+const inputClass =
+  "rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30";
+
+function Field({ label, children }) {
+  return (
+    <label className="flex items-center justify-between gap-3 border-b border-white/5 py-2 text-sm text-white/70 last:border-b-0">
+      {label}
+      {children}
+    </label>
+  );
+}
 
 export default function RoomPage({ token, user, joinGameId, onStart, onExit }) {
   const [gameId, setGameId] = useState(null);
@@ -97,12 +111,26 @@ export default function RoomPage({ token, user, joinGameId, onStart, onExit }) {
 
   if (!gameId || !game) {
     return (
-      <div className="page-shell room-page">
-        <button type="button" onClick={onExit}>
-          ← Retour
-        </button>
-        <p>{joinGameId ? "Connexion à la salle…" : "Création de la salle…"}</p>
-        {error && <p className="error">{error}</p>}
+      <div className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-neutral-950 p-4 text-white">
+        <ParallaxBackground opacity={0.45} tint="#7c8fff" parallaxStrength={0.3} />
+        <div className="relative z-10 flex flex-col items-center gap-3 text-center">
+          <p className="text-sm text-white/60">
+            {joinGameId ? "Connexion à la salle…" : "Création de la salle…"}
+          </p>
+          {error && (
+            <p className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+              {error}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={onExit}
+            className="mt-2 flex appearance-none items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-medium text-white/80 transition hover:border-indigo-400 hover:text-white"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Retour
+          </button>
+        </div>
       </div>
     );
   }
@@ -114,132 +142,153 @@ export default function RoomPage({ token, user, joinGameId, onStart, onExit }) {
   const everyoneReady = roomFull && players.every((p) => p.deck_id != null);
 
   return (
-    <div className="page-shell room-page">
-      <header className="room-header">
-        <button type="button" onClick={onExit}>
-          ← Retour
-        </button>
-        <h1>Salle #{gameId}</h1>
+    <div className="relative min-h-screen w-full overflow-hidden bg-neutral-950 text-white">
+      <ParallaxBackground opacity={0.45} tint="#7c8fff" parallaxStrength={0.3} />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,transparent_0%,rgba(10,10,14,0.55)_60%,rgba(8,6,5,0.92)_100%)]" />
+
+      <header className="sticky top-0 z-20 border-b border-white/10 bg-neutral-950/70 backdrop-blur-md">
+        <div className="mx-auto flex max-w-4xl items-center gap-4 px-4 py-3">
+          <button
+            type="button"
+            onClick={onExit}
+            className="flex appearance-none items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-medium text-white/80 transition hover:border-indigo-400 hover:text-white"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Retour
+          </button>
+          <h1 className="bg-gradient-to-r from-indigo-300 via-white to-indigo-300 bg-clip-text text-lg font-bold tracking-tight text-transparent">
+            Salle #{gameId}
+          </h1>
+        </div>
       </header>
 
-      {error && <p className="error">{error}</p>}
+      <main className="relative z-10 mx-auto max-w-4xl px-4 py-8">
+        {error && (
+          <p className="mb-4 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+            {error}
+          </p>
+        )}
 
-      <section className="room-players">
-        {slots.map((player, i) => (
-          <div key={i} className="player-slot">
-            {player ? (
-              <>
-                <div className="player-avatar">{player.username[0]?.toUpperCase()}</div>
-                <p className="player-name">{player.username}</p>
-                <p className={player.deck_id != null ? "player-ready" : "player-waiting"}>
-                  {player.deck_id != null ? "Deck sélectionné ✓" : "Choix du deck en cours…"}
-                </p>
-                {player.user_id === user.id && player.deck_id == null && (
-                  <select
-                    defaultValue=""
-                    onChange={(e) => e.target.value && handleSelectDeck(e.target.value)}
+        <div className="mb-6 flex flex-wrap justify-center gap-4">
+          {slots.map((player, i) => (
+            <div
+              key={i}
+              className="flex w-full max-w-[220px] flex-1 flex-col items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-5 text-center"
+            >
+              {player ? (
+                <>
+                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400 to-indigo-600 text-lg font-bold text-white shadow-md shadow-indigo-900/40">
+                    {player.username[0]?.toUpperCase()}
+                  </div>
+                  <p className="font-semibold text-white">{player.username}</p>
+                  <p
+                    className={`text-xs ${player.deck_id != null ? "text-emerald-400" : "text-white/50"}`}
                   >
-                    <option value="" disabled>
-                      Choisir un deck
-                    </option>
-                    {myDecks.map((deck) => (
-                      <option key={deck.id} value={deck.id}>
-                        {deck.name}
+                    {player.deck_id != null ? "Deck sélectionné ✓" : "Choix du deck en cours…"}
+                  </p>
+                  {player.user_id === user.id && player.deck_id == null && (
+                    <select
+                      defaultValue=""
+                      onChange={(e) => e.target.value && handleSelectDeck(e.target.value)}
+                      className={`w-full ${inputClass}`}
+                    >
+                      <option value="" disabled>
+                        Choisir un deck
                       </option>
-                    ))}
-                  </select>
-                )}
-              </>
-            ) : (
-              <p className="player-empty-slot">En attente d'un joueur…</p>
-            )}
-          </div>
-        ))}
-      </section>
+                      {myDecks.map((deck) => (
+                        <option key={deck.id} value={deck.id}>
+                          {deck.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </>
+              ) : (
+                <p className="py-6 text-sm text-white/40">En attente d'un joueur…</p>
+              )}
+            </div>
+          ))}
+        </div>
 
-      <button type="button" className="room-start-button" disabled={!everyoneReady || starting} onClick={handleStart}>
-        {everyoneReady ? "Lancer la partie" : "En attente des joueurs et des decks…"}
-      </button>
+        <button
+          type="button"
+          disabled={!everyoneReady || starting}
+          onClick={handleStart}
+          className="mb-8 flex w-full max-w-sm appearance-none items-center justify-center gap-2 rounded-lg bg-indigo-500 py-3 text-sm font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-white/40 mx-auto"
+        >
+          {everyoneReady ? <Play className="h-4 w-4" /> : <Swords className="h-4 w-4" />}
+          {everyoneReady ? "Lancer la partie" : "En attente des joueurs et des decks…"}
+        </button>
 
-      <section className="room-settings">
-        <h3>Personnaliser la partie</h3>
-        <table className="settings-table">
-          <tbody>
-            <tr>
-              <td>PV de départ</td>
-              <td>
-                <input
-                  type="number"
-                  min="1"
-                  value={settings.life}
-                  onChange={(e) => updateSetting("life", Number(e.target.value))}
-                />
-              </td>
-            </tr>
-            <tr>
-              <td>Mode de jeu</td>
-              <td>
-                <select value={settings.mode} onChange={(e) => updateSetting("mode", e.target.value)}>
-                  {GAME_MODES.map((mode) => (
-                    <option key={mode} value={mode}>
-                      {mode}
-                    </option>
-                  ))}
-                </select>
-              </td>
-            </tr>
-            <tr>
-              <td>Mana de départ</td>
-              <td>
-                <input
-                  type="number"
-                  min="0"
-                  value={settings.startingMana}
-                  onChange={(e) => updateSetting("startingMana", Number(e.target.value))}
-                />
-              </td>
-            </tr>
-            <tr>
-              <td>Mana maximum</td>
-              <td>
-                <input
-                  type="number"
-                  min="1"
-                  value={settings.maxMana}
-                  onChange={(e) => updateSetting("maxMana", Number(e.target.value))}
-                />
-              </td>
-            </tr>
-            <tr>
-              <td>Mana gagné par tour</td>
-              <td>
-                <input
-                  type="number"
-                  min="0"
-                  value={settings.manaPerTurn}
-                  onChange={(e) => updateSetting("manaPerTurn", Number(e.target.value))}
-                />
-              </td>
-            </tr>
-            <tr>
-              <td>Nombre de joueurs</td>
-              <td>
-                <select
-                  value={settings.numberOfPlayers}
-                  onChange={(e) => updateSetting("numberOfPlayers", Number(e.target.value))}
-                >
-                  {[2, 3, 4].map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <p className="settings-hint">Ces réglages n'ont pas encore d'effet sur la partie.</p>
-      </section>
+        <div className="mx-auto max-w-md rounded-2xl border border-white/10 bg-white/[0.04] p-5">
+          <h3 className="mb-2 text-sm font-semibold uppercase tracking-widest text-white/50">
+            Personnaliser la partie
+          </h3>
+
+          <Field label="PV de départ">
+            <input
+              type="number"
+              min="1"
+              value={settings.life}
+              onChange={(e) => updateSetting("life", Number(e.target.value))}
+              className={`w-24 ${inputClass}`}
+            />
+          </Field>
+          <Field label="Mode de jeu">
+            <select
+              value={settings.mode}
+              onChange={(e) => updateSetting("mode", e.target.value)}
+              className={`w-24 ${inputClass}`}
+            >
+              {GAME_MODES.map((mode) => (
+                <option key={mode} value={mode}>
+                  {mode}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Mana de départ">
+            <input
+              type="number"
+              min="0"
+              value={settings.startingMana}
+              onChange={(e) => updateSetting("startingMana", Number(e.target.value))}
+              className={`w-24 ${inputClass}`}
+            />
+          </Field>
+          <Field label="Mana maximum">
+            <input
+              type="number"
+              min="1"
+              value={settings.maxMana}
+              onChange={(e) => updateSetting("maxMana", Number(e.target.value))}
+              className={`w-24 ${inputClass}`}
+            />
+          </Field>
+          <Field label="Mana gagné par tour">
+            <input
+              type="number"
+              min="0"
+              value={settings.manaPerTurn}
+              onChange={(e) => updateSetting("manaPerTurn", Number(e.target.value))}
+              className={`w-24 ${inputClass}`}
+            />
+          </Field>
+          <Field label="Nombre de joueurs">
+            <select
+              value={settings.numberOfPlayers}
+              onChange={(e) => updateSetting("numberOfPlayers", Number(e.target.value))}
+              className={`w-24 ${inputClass}`}
+            >
+              {[2, 3, 4].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+      </main>
     </div>
   );
 }
