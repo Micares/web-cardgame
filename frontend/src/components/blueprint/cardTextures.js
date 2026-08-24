@@ -112,7 +112,7 @@ function drawDescription(ctx, card, x, y, maxWidth, maxY) {
 // instead of being listed separately here.
 function drawAbilities(ctx, card, boxX, y, boxW) {
   const keywords = card.keywords || [];
-  if (keywords.length === 0) return;
+  if (keywords.length === 0) return y;
 
   const maxX = boxX + boxW;
 
@@ -135,6 +135,7 @@ function drawAbilities(ctx, card, boxX, y, boxW) {
     ctx.fillText(label, x + 8, y + 1);
     x += w + 6;
   }
+  return y + 24;
 }
 
 const frontCache = new Map();
@@ -178,13 +179,16 @@ export function getCardFrontTexture(card, images) {
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;
 
-  // Body of the card
+  // Body of the card. Creatures reserve room at the bottom for the
+  // attack/defense badges (centered at 0.92*TEX_H, radius 0.115*TEX_W, so
+  // their top edge sits around 0.84*TEX_H) - the description must stay clear
+  // of that.
   const bodyX = TEX_W * 0.08;
   const bodyW = TEX_W * 0.84;
-  const bodyMaxY = isCreature ? TEX_H * 0.79 : TEX_H * 0.93;
-  let y = illustrationBottom + 60;
-  drawAbilities(ctx, card, bodyX, y, bodyW);
-  drawDescription(ctx, card, bodyX, y+ 40, bodyW, bodyMaxY);
+  const bodyMaxY = isCreature ? TEX_H * 0.83 : TEX_H * 0.93;
+  const y = illustrationBottom + 34;
+  const afterAbilities = drawAbilities(ctx, card, bodyX, y, bodyW);
+  drawDescription(ctx, card, bodyX, afterAbilities + 16, bodyW, bodyMaxY);
 
   if (isCreature) {
     const statR = TEX_W * 0.115;
