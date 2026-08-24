@@ -44,6 +44,9 @@ func toModelCardInDeck(row db.ListCardsByDeckRow) models.CardInDeck {
 	if row.Description.Valid {
 		card.Description = row.Description.String
 	}
+	if row.IllustrationUrl.Valid {
+		card.IllustrationURL = row.IllustrationUrl.String
+	}
 	return models.CardInDeck{Card: card, Quantity: row.Quantity}
 }
 

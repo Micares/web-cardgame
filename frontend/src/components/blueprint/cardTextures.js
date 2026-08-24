@@ -161,7 +161,7 @@ export function getCardFrontTexture(card, images) {
   ctx.clip();
 
   // Illustration
-  const illustrationBottom = TEX_H * 0.62;
+  const illustrationBottom = TEX_H * 0.65;
   drawCover(ctx, images.illustration, TEX_W * 0.06, TEX_H * 0.06, TEX_W * 0.88, illustrationBottom - TEX_H * 0.06);
   ctx.drawImage(images.frame, 0, 0, TEX_W, TEX_H);
 

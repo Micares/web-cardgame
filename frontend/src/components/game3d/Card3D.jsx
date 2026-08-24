@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { CARD_W, CARD_H } from "./layout";
-import { getCardFrontTexture, getCardBackTexture, getGlowTexture } from "../blueprint/cardTextures";
+import {getCardFrontTexture,getCardBackTexture,getGlowTexture,loadIllustration,} from "../blueprint/cardTextures";
 
 const POS_LAMBDA = 11;
 const ROT_LAMBDA = 13;
@@ -30,10 +30,30 @@ export default function Card3D({
 }) {
   const group = useRef(null);
 
-  const frontTexture = useMemo(
-    () => (faceDown || !card ? getCardBackTexture(images) : getCardFrontTexture(card, images)),
-    [card, faceDown, images]
+  const [frontTexture, setFrontTexture] = useState(() =>
+    faceDown || !card ? getCardBackTexture(images) : getCardFrontTexture(card, images)
   );
+  useEffect(() => {
+    let cancelled = false;
+    if (faceDown || !card) {
+      setFrontTexture(getCardBackTexture(images));
+      return undefined;
+    }
+    setFrontTexture(getCardFrontTexture(card, images));
+    if (!card.illustration_url) return undefined;
+    loadIllustration(card.illustration_url)
+      .then((illustration) => {
+        if (cancelled) return;
+        setFrontTexture(getCardFrontTexture(card, { ...images, illustration }));
+      })
+      .catch(() => {
+        // Ignore illustration load errors; the card will just keep rendering with the placeholder.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [card, faceDown, images]);
+
   const backTexture = useMemo(() => getCardBackTexture(images), [images]);
   const glowTexture = useMemo(() => getGlowTexture(), []);
 
