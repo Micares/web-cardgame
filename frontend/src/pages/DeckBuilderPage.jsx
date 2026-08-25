@@ -1,11 +1,64 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Minus, Plus, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowDown,
+  ArrowUp,
+  ChevronLeft,
+  ChevronRight,
+  Minus,
+  Plus,
+  Search,
+  X,
+} from "lucide-react";
 import { api } from "../api/client";
 import Card from "../components/Card2D";
 import ParallaxBackground from "../components/ParallaxBackground";
+import { CARD_H } from "../components/game3d/layout";
 
 const MAX_DECK_SIZE = 40;
 const PREVIEW_DELAY_MS = 400;
+const PAGE_SIZE = 12;
+const CARD_PREVIEW_WIDTH = 160;
+const SORT_OPTIONS = [
+  { value: "name", label: "Nom" },
+  { value: "mana_cost", label: "Coût en mana" },
+  { value: "attack", label: "Attaque" },
+  { value: "defense", label: "Défense" },
+  { value: "card_type", label: "Type" },
+  { value: "rarity", label: "Rareté" },
+];
+const RARITY_ORDER = { common: 0, uncommon: 1, rare: 2, legendary: 3 };
+const CARD_TYPES = ["creature", "spell", "equipment", "building"];
+const RARITIES = ["common", "uncommon", "rare", "legendary"];
+const CARD_TYPE_LABELS = {
+  creature: "Créature",
+  spell: "Sort",
+  equipment: "Équipement",
+  building: "Bâtiment",
+};
+const RARITY_LABELS = {
+  common: "Commune",
+  uncommon: "Peu commune",
+  rare: "Rare",
+  legendary: "Légendaire",
+};
+
+function compareCards(a, b, sortBy) {
+  switch (sortBy) {
+    case "mana_cost":
+      return a.mana_cost - b.mana_cost || a.name.localeCompare(b.name);
+    case "attack":
+      return (a.attack ?? 0) - (b.attack ?? 0) || a.name.localeCompare(b.name);
+    case "defense":
+      return (a.defense ?? 0) - (b.defense ?? 0) || a.name.localeCompare(b.name);
+    case "card_type":
+      return a.card_type.localeCompare(b.card_type) || a.name.localeCompare(b.name);
+    case "rarity":
+      return (RARITY_ORDER[a.rarity] ?? 0) - (RARITY_ORDER[b.rarity] ?? 0) || a.name.localeCompare(b.name);
+    default:
+      return a.name.localeCompare(b.name);
+  }
+}
 
 export default function DeckBuilderPage({ token, onBack }) {
   const [cards, setCards] = useState([]);
@@ -19,6 +72,12 @@ export default function DeckBuilderPage({ token, onBack }) {
   const [previewCardId, setPreviewCardId] = useState(null);
   const previewTimeoutRef = useRef(null);
   const [saving, setSaving] = useState(false);
+  const [sortBy, setSortBy] = useState("name");
+  const [sortDir, setSortDir] = useState("asc");
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const [filterType, setFilterType] = useState("all");
+  const [filterRarity, setFilterRarity] = useState("all");
 
   useEffect(() => {
     api
@@ -39,6 +98,47 @@ export default function DeckBuilderPage({ token, onBack }) {
   }
 
   const totalCount = Object.values(deckEntries).reduce((sum, e) => sum + e.quantity, 0);
+
+  const trimmedSearch = search.trim().toLowerCase();
+  const filteredCards = cards.filter((c) => {
+    if (filterType !== "all" && c.card_type !== filterType) return false;
+    if (filterRarity !== "all" && c.rarity !== filterRarity) return false;
+    if (trimmedSearch && !c.name.toLowerCase().includes(trimmedSearch)) return false;
+    return true;
+  });
+  const sortedCards = [...filteredCards].sort((a, b) => {
+    const cmp = compareCards(a, b, sortBy);
+    return sortDir === "asc" ? cmp : -cmp;
+  });
+  const totalPages = Math.max(1, Math.ceil(sortedCards.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pagedCards = sortedCards.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const placeholderCount = PAGE_SIZE - pagedCards.length;
+
+  function changeSort(value) {
+    setSortBy(value);
+    setPage(1);
+  }
+
+  function toggleSortDir() {
+    setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
+    setPage(1);
+  }
+
+  function changeSearch(value) {
+    setSearch(value);
+    setPage(1);
+  }
+
+  function changeFilterType(value) {
+    setFilterType(value);
+    setPage(1);
+  }
+
+  function changeFilterRarity(value) {
+    setFilterRarity(value);
+    setPage(1);
+  }
 
   function startNewDeck() {
     setSelectedDeckId(null);
@@ -206,18 +306,121 @@ export default function DeckBuilderPage({ token, onBack }) {
 
         <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
           <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-sm">
-            <h3 className="mb-3 text-sm font-semibold uppercase tracking-widest text-white/50">
-              Cartes disponibles
-            </h3>
-            <div className="grid grid-cols-2 justify-items-center gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {cards.map((card) => (
-                <Card
-                  key={card.id}
-                  card={card}
-                  onClick={() => addCard(card)}
-                  className="cursor-pointer transition hover:-translate-y-1"
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold uppercase tracking-widest text-white/50">
+                Cartes disponibles
+              </h3>
+              <div className="flex items-center gap-1.5">
+                <label htmlFor="sort-select" className="sr-only">
+                  Trier par
+                </label>
+                <select
+                  id="sort-select"
+                  value={sortBy}
+                  onChange={(e) => changeSort(e.target.value)}
+                  className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
+                >
+                  {SORT_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={toggleSortDir}
+                  aria-label={sortDir === "asc" ? "Ordre croissant" : "Ordre décroissant"}
+                  title={sortDir === "asc" ? "Ordre croissant" : "Ordre décroissant"}
+                  className="flex h-8 w-8 flex-shrink-0 appearance-none items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/70 transition hover:border-indigo-400 hover:text-white"
+                >
+                  {sortDir === "asc" ? <ArrowUp className="h-3.5 w-3.5" /> : <ArrowDown className="h-3.5 w-3.5" />}
+                </button>
+              </div>
+            </div>
+
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <div className="relative min-w-[9rem] flex-1">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/40" />
+                <input
+                  value={search}
+                  onChange={(e) => changeSearch(e.target.value)}
+                  placeholder="Rechercher une carte…"
+                  className="w-full rounded-lg border border-white/10 bg-white/5 py-1.5 pl-8 pr-2.5 text-xs text-white placeholder-white/30 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
                 />
-              ))}
+              </div>
+              <select
+                value={filterType}
+                onChange={(e) => changeFilterType(e.target.value)}
+                className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
+              >
+                <option value="all">Tous les types</option>
+                {CARD_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {CARD_TYPE_LABELS[t]}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={filterRarity}
+                onChange={(e) => changeFilterRarity(e.target.value)}
+                className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
+              >
+                <option value="all">Toutes les raretés</option>
+                {RARITIES.map((r) => (
+                  <option key={r} value={r}>
+                    {RARITY_LABELS[r]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="relative">
+              <div className="grid grid-cols-2 justify-items-center gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {pagedCards.map((card) => (
+                  <Card
+                    key={card.id}
+                    card={card}
+                    onClick={() => addCard(card)}
+                    className="cursor-pointer transition hover:-translate-y-1"
+                  />
+                ))}
+                {Array.from({ length: placeholderCount }).map((_, i) => (
+                  <div
+                    key={`placeholder-${i}`}
+                    className="invisible"
+                    style={{ width: CARD_PREVIEW_WIDTH, height: CARD_PREVIEW_WIDTH * CARD_H }}
+                  />
+                ))}
+              </div>
+              {sortedCards.length === 0 && (
+                <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-white/40">
+                  Aucune carte ne correspond aux filtres.
+                </p>
+              )}
+            </div>
+
+            <div className="mt-4 flex items-center justify-center gap-3 border-t border-white/10 pt-4">
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage <= 1}
+                aria-label="Page précédente"
+                className="flex h-8 w-8 appearance-none items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/70 transition hover:border-indigo-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="text-xs text-white/60">
+                Page {currentPage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={currentPage >= totalPages}
+                aria-label="Page suivante"
+                className="flex h-8 w-8 appearance-none items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/70 transition hover:border-indigo-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
             </div>
           </div>
 
