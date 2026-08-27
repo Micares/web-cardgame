@@ -49,13 +49,8 @@ func (r *Room) Run() {
 			// A client connecting after the match has started (or reconnecting)
 			// otherwise never hears about the game until the next action broadcast.
 			if r.state != nil {
-				if data, ok := r.marshalState(); ok {
-					select {
-					case client.send <- data:
-					default:
-						close(client.send)
-						delete(r.clients, client)
-					}
+				if data, ok := r.marshalStateFor(client.userID); ok {
+					r.sendRaw(client, data)
 				}
 			}
 
@@ -125,12 +120,16 @@ func (r *Room) Dispatch(sender *Client, raw []byte) {
 // selecting on it while Run() is busy handling the current case).
 func (r *Room) broadcastRaw(msg []byte) {
 	for client := range r.clients {
-		select {
-		case client.send <- msg:
-		default:
-			close(client.send)
-			delete(r.clients, client)
-		}
+		r.sendRaw(client, msg)
+	}
+}
+
+func (r *Room) sendRaw(client *Client, msg []byte) {
+	select {
+	case client.send <- msg:
+	default:
+		close(client.send)
+		delete(r.clients, client)
 	}
 }
 
@@ -239,13 +238,16 @@ func (r *Room) checkGameOver() {
 }
 
 func (r *Room) broadcastState() {
-	if data, ok := r.marshalState(); ok {
-		r.broadcastRaw(data)
+	for client := range r.clients {
+		if data, ok := r.marshalStateFor(client.userID); ok {
+			r.sendRaw(client, data)
+		}
 	}
 }
 
-func (r *Room) marshalState() ([]byte, bool) {
-	resp := Response{Type: MsgGameState, Payload: r.state}
+func (r *Room) marshalStateFor(viewerID int64) ([]byte, bool) {
+	view := r.state.ViewFor(viewerID)
+	resp := Response{Type: MsgGameState, Payload: view}
 	data, err := json.Marshal(resp)
 	if err != nil {
 		log.Printf("[room %s] failed to marshal game_state: %v", r.ID, err)
