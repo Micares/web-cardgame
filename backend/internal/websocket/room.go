@@ -13,6 +13,11 @@ type actionMessage struct {
 	raw    []byte
 }
 
+type connectionQuery struct {
+	userID int64
+	reply  chan bool
+}
+
 type Room struct {
 	ID         string
 	clients    map[*Client]bool
@@ -21,6 +26,7 @@ type Room struct {
 	broadcast  chan []byte
 	actions    chan actionMessage
 	setState   chan *game.State
+	queryConn  chan connectionQuery
 	repo       repository.Repository
 	state      *game.State
 }
@@ -34,6 +40,7 @@ func NewRoom(id string, repo repository.Repository) *Room {
 		broadcast:  make(chan []byte),
 		actions:    make(chan actionMessage),
 		setState:   make(chan *game.State),
+		queryConn:  make(chan connectionQuery),
 		repo:       repo,
 	}
 }
@@ -66,6 +73,16 @@ func (r *Room) Run() {
 
 		case s := <-r.setState:
 			r.state = s
+
+		case q := <-r.queryConn:
+			connected := false
+			for client := range r.clients {
+				if client.userID == q.userID {
+					connected = true
+					break
+				}
+			}
+			q.reply <- connected
 
 		case am := <-r.actions:
 			r.handleRaw(am.sender, am.raw)
@@ -101,6 +118,12 @@ func (r *Room) SendTo(userID int64, msg []byte) {
 			return
 		}
 	}
+}
+
+func (r *Room) IsConnected(userID int64) bool {
+	reply := make(chan bool, 1)
+	r.queryConn <- connectionQuery{userID: userID, reply: reply}
+	return <-reply
 }
 
 // SetState installs the live game.State for this room once a match starts (goroutine-safe).
