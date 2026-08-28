@@ -79,6 +79,21 @@ func (q *Queries) GetPlayersByGame(ctx context.Context, gameID int64) ([]GetPlay
 	return items, nil
 }
 
+const removePlayerFromGame = `-- name: RemovePlayerFromGame :exec
+DELETE FROM game_players
+WHERE game_id = $1 AND user_id = $2
+`
+
+type RemovePlayerFromGameParams struct {
+	GameID int64
+	UserID int64
+}
+
+func (q *Queries) RemovePlayerFromGame(ctx context.Context, arg RemovePlayerFromGameParams) error {
+	_, err := q.db.ExecContext(ctx, removePlayerFromGame, arg.GameID, arg.UserID)
+	return err
+}
+
 const setPlayerDeck = `-- name: SetPlayerDeck :one
 UPDATE game_players
 SET deck_id = $3

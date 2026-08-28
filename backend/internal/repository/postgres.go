@@ -176,6 +176,13 @@ func (r *PostgresRepository) GetPlayersByGame(gameID int64) ([]db.GetPlayersByGa
 	return r.queries.GetPlayersByGame(context.Background(), gameID)
 }
 
+func (r *PostgresRepository) RemovePlayerFromGame(gameID, userID int64) error {
+	return r.queries.RemovePlayerFromGame(context.Background(), db.RemovePlayerFromGameParams{
+		GameID: gameID,
+		UserID: userID,
+	})
+}
+
 func (r *PostgresRepository) SetPlayerDeck(gameID, userID, deckID int64) (db.GamePlayer, error) {
 	return r.queries.SetPlayerDeck(context.Background(), db.SetPlayerDeckParams{
 		GameID: gameID,

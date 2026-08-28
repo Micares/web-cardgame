@@ -15,3 +15,7 @@ UPDATE game_players
 SET deck_id = $3
 WHERE game_id = $1 AND user_id = $2
 RETURNING *;
+
+-- name: RemovePlayerFromGame :exec
+DELETE FROM game_players
+WHERE game_id = $1 AND user_id = $2;

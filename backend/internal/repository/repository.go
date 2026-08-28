@@ -45,6 +45,7 @@ type Repository interface {
 	AddPlayerToGame(gameID, userID int64, position int32) (db.GamePlayer, error)
 	GetPlayersByGame(gameID int64) ([]db.GetPlayersByGameRow, error)
 	SetPlayerDeck(gameID, userID, deckID int64) (db.GamePlayer, error)
+	RemovePlayerFromGame(gameID, userID int64) error
 
 	// Effect operations
 	CreateEffect(name, description string) (db.Effect, error)
