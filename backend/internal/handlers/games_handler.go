@@ -168,11 +168,21 @@ func (h *GameHandler) JoinGame(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "server error", http.StatusInternalServerError)
 		return
 	}
-	if int32(len(players)) >= game.NumberOfPlayers {
+	taken := make(map[int32]bool, len(players))
+	for _, p := range players {
+		taken[p.Position] = true
+	}
+	var position int32
+	for pos := int32(1); pos <= game.NumberOfPlayers; pos++ {
+		if !taken[pos] {
+			position = pos
+			break
+		}
+	}
+	if position == 0 {
 		http.Error(w, "game is full", http.StatusConflict)
 		return
 	}
-	position := int32(len(players) + 1)
 	player, err := h.repo.AddPlayerToGame(gameID, userID, position)
 	if err != nil {
 		http.Error(w, "could not join game", http.StatusInternalServerError)
@@ -181,6 +191,27 @@ func (h *GameHandler) JoinGame(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(toModelGamePlayer(player))
+}
+
+func (h *GameHandler) GetActiveGame(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	games, err := h.repo.ListGamesByUser(userID)
+	if err != nil {
+		http.Error(w, "server error", http.StatusInternalServerError)
+		return
+	}
+	for _, g := range games {
+		if g.Status == "ongoing" {
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(toModelGame(g))
+			return
+		}
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *GameHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
@@ -213,9 +244,16 @@ func (h *GameHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Status == "ongoing" {
-		if err := h.startGame(id, players); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+		currentGame, err := h.repo.GetGame(id)
+		if err != nil {
+			http.Error(w, "game not found", http.StatusNotFound)
 			return
+		}
+		if currentGame.Status != "ongoing" {
+			if err := h.startGame(id, players); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
 		}
 	}
 	updatedGame, err := h.repo.UpdateGameStatus(id, req.Status)

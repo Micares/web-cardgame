@@ -3,6 +3,7 @@ package websocket
 import (
 	"encoding/json"
 	"log"
+	"strconv"
 
 	"github.com/Micares/web-cardgame/internal/game"
 	"github.com/Micares/web-cardgame/internal/repository"
@@ -66,6 +67,9 @@ func (r *Room) Run() {
 				delete(r.clients, client)
 				close(client.send)
 				log.Printf("[room %s] client left. total: %d", r.ID, len(r.clients))
+				if r.state == nil {
+					r.dropDisconnectedPlayer(client.userID)
+				}
 			}
 
 		case msg := <-r.broadcast:
@@ -73,6 +77,11 @@ func (r *Room) Run() {
 
 		case s := <-r.setState:
 			r.state = s
+			// Push the freshly-started match to whoever is already connected
+			// (e.g. still sitting on the room/lobby screen) - without this,
+			// only a client that (re)registers *after* this point would ever
+			// see it, via the register case above.
+			r.broadcastState()
 
 		case q := <-r.queryConn:
 			connected := false
@@ -144,6 +153,19 @@ func (r *Room) Dispatch(sender *Client, raw []byte) {
 func (r *Room) broadcastRaw(msg []byte) {
 	for client := range r.clients {
 		r.sendRaw(client, msg)
+	}
+}
+
+func (r *Room) dropDisconnectedPlayer(userID int64) {
+	if r.repo == nil {
+		return
+	}
+	gameID, err := strconv.ParseInt(r.ID, 10, 64)
+	if err != nil {
+		return
+	}
+	if err := r.repo.RemovePlayerFromGame(gameID, userID); err != nil {
+		log.Printf("[room %s] failed to remove disconnected player %d: %v", r.ID, userID, err)
 	}
 }
 
