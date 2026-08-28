@@ -86,4 +86,5 @@ export const api = {
     }),
   updateGameStatus: (token, gameId, status) =>
     request(`/games/${gameId}/status`, { method: "POST", token, body: { status } }),
+  getActiveGame: (token) => request("/games/active", { token }),
 };

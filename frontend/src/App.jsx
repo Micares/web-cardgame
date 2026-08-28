@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api } from "./api/client";
 import AuthPage from "./pages/AuthPage";
 import HomePage from "./pages/HomePage";
 import DeckBuilderPage from "./pages/DeckBuilderPage";
@@ -15,6 +16,27 @@ function App() {
   const [page, setPage] = useState("home");
   const [gameId, setGameId] = useState(null);
   const [joinGameId, setJoinGameId] = useState(null);
+  const [checkingActiveGame, setCheckingActiveGame] = useState(true);
+
+  useEffect(() => {
+    if (!token || !user) return;
+    let cancelled = false;
+    api
+      .getActiveGame(token)
+      .then((activeGame) => {
+        if (!cancelled && activeGame) {
+          setGameId(activeGame.id);
+          setPage("game");
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setCheckingActiveGame(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, user]);
 
   function handleAuth(newToken, newUser) {
     localStorage.setItem("token", newToken);
@@ -33,6 +55,14 @@ function App() {
 
   if (!token || !user) {
     return <AuthPage onAuth={handleAuth} />;
+  }
+
+  if (checkingActiveGame) {
+    return (
+      <div className="flex min-h-screen w-full items-center justify-center bg-neutral-950 text-white">
+        <p className="text-sm text-white/60">Chargement…</p>
+      </div>
+    );
   }
 
   if (page === "deckbuilder") {

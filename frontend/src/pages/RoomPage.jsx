@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Play, Swords } from "lucide-react";
 import { api } from "../api/client";
+import { connectToGame } from "../api/socket";
 import ParallaxBackground from "../components/ParallaxBackground";
 
 const POLL_INTERVAL_MS = 2000;
@@ -26,6 +27,12 @@ export default function RoomPage({ token, user, joinGameId, onStart, onExit }) {
   const [error, setError] = useState("");
   const [starting, setStarting] = useState(false);
   const initRef = useRef(false);
+  // onStartRef is used to avoid a stale closure in the WebSocket event listener below.
+  // We want to always call the latest onStart prop, but we don't want to re-register the listener every time onStart changes.
+  const onStartRef = useRef(onStart);
+  useEffect(() => {
+    onStartRef.current = onStart;
+  }, [onStart]);
 
   const [settings, setSettings] = useState({
     life: 20,
@@ -81,6 +88,13 @@ export default function RoomPage({ token, user, joinGameId, onStart, onExit }) {
     const interval = setInterval(refresh, POLL_INTERVAL_MS);
     return () => clearInterval(interval);
   }, [token, gameId]);
+
+  useEffect(() => {
+    if (!gameId) return undefined;
+    const socket = connectToGame(gameId, token);
+    socket.on("game_state", () => onStartRef.current(gameId));
+    return () => socket.close();
+  }, [gameId, token]);
 
   async function handleSelectDeck(deckId) {
     setError("");
