@@ -121,6 +121,10 @@ type Game struct {
 	NumberOfPlayers int32
 	Status          string
 	WinnerID        sql.NullInt64
+	StartingLife    int32
+	StartingMana    int32
+	MaxMana         int32
+	ManaPerTurn     int32
 }
 
 type GamePlayer struct {
