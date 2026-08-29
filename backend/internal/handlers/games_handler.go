@@ -1,7 +1,9 @@
 package handlers
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/rand"
 	"net/http"
@@ -16,12 +18,27 @@ import (
 	ws "github.com/Micares/web-cardgame/internal/websocket"
 )
 
-// TODO [KAN-13]: make constants for starting life and min deck size configurable
-// startingLife/minDeckSize are MVP constants for a match's initial state.
-const (
-	startingLife = 20
-	minDeckSize  = 20
-)
+// TODO [KAN-13]: make minDeckSize configurable
+const minDeckSize = 20
+
+// validateGameSettings checks the rules a player can customize for a game
+// (create or pre-match update), returning a client-facing message or "" if valid.
+func validateGameSettings(numberOfPlayers, startingLife, startingMana, maxMana, manaPerTurn int32) string {
+	switch {
+	case numberOfPlayers < 2 || numberOfPlayers > 4:
+		return "number_of_players must be between 2 and 4"
+	case startingLife <= 0:
+		return "starting_life must be greater than 0"
+	case startingMana < 0:
+		return "starting_mana must be 0 or more"
+	case manaPerTurn < 0:
+		return "mana_per_turn must be 0 or more"
+	case maxMana < startingMana:
+		return "max_mana must be at least starting_mana"
+	default:
+		return ""
+	}
+}
 
 // isParticipant reports whether userID is one of the game's players.
 func isParticipant(players []db.GetPlayersByGameRow, userID int64) bool {
@@ -42,6 +59,10 @@ func toModelGame(g db.Game) models.Game {
 		Status:          g.Status,
 		CurrentTurn:     g.CurrentTurn,
 		StartedAt:       g.StartedAt,
+		StartingLife:    g.StartingLife,
+		StartingMana:    g.StartingMana,
+		MaxMana:         g.MaxMana,
+		ManaPerTurn:     g.ManaPerTurn,
 	}
 	if g.EndedAt.Valid {
 		game.EndedAt = &g.EndedAt.Time
@@ -117,11 +138,11 @@ func (h *GameHandler) CreateGame(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
-	if req.NumberOfPlayers < 2 || req.NumberOfPlayers > 4 {
-		http.Error(w, "number_of_players must be between 2 and 4", http.StatusBadRequest)
+	if msg := validateGameSettings(req.NumberOfPlayers, req.StartingLife, req.StartingMana, req.MaxMana, req.ManaPerTurn); msg != "" {
+		http.Error(w, msg, http.StatusBadRequest)
 		return
 	}
-	game, err := h.repo.CreateGame(req.NumberOfPlayers)
+	game, err := h.repo.CreateGame(req.NumberOfPlayers, req.StartingLife, req.StartingMana, req.MaxMana, req.ManaPerTurn)
 	if err != nil {
 		http.Error(w, "could not create game", http.StatusInternalServerError)
 		return
@@ -214,6 +235,52 @@ func (h *GameHandler) GetActiveGame(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (h *GameHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	gameID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.Error(w, "invalid game id", http.StatusBadRequest)
+		return
+	}
+	players, err := h.repo.GetPlayersByGame(gameID)
+	if err != nil {
+		http.Error(w, "server error", http.StatusInternalServerError)
+		return
+	}
+	if !isParticipant(players, userID) {
+		http.Error(w, "forbidden: not a participant of this game", http.StatusForbidden)
+		return
+	}
+	var req models.UpdateGameSettingsRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+	if msg := validateGameSettings(req.NumberOfPlayers, req.StartingLife, req.StartingMana, req.MaxMana, req.ManaPerTurn); msg != "" {
+		http.Error(w, msg, http.StatusBadRequest)
+		return
+	}
+	if int(req.NumberOfPlayers) < len(players) {
+		http.Error(w, "number_of_players can't be lower than the number of players already in the game", http.StatusBadRequest)
+		return
+	}
+	updatedGame, err := h.repo.UpdateGameSettings(gameID, req.NumberOfPlayers, req.StartingLife, req.StartingMana, req.MaxMana, req.ManaPerTurn)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			http.Error(w, "cannot change settings once the match has started", http.StatusConflict)
+			return
+		}
+		http.Error(w, "could not update game settings", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(toModelGame(updatedGame))
+}
+
 func (h *GameHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
 	if !ok {
@@ -250,7 +317,7 @@ func (h *GameHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if currentGame.Status != "ongoing" {
-			if err := h.startGame(id, players); err != nil {
+			if err := h.startGame(currentGame, players); err != nil {
 				http.Error(w, err.Error(), http.StatusBadRequest)
 				return
 			}
@@ -265,9 +332,8 @@ func (h *GameHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(toModelGame(updatedGame))
 }
 
-// startGame builds the in-memory match state (shuffled hands, turn order, starting
-// life/mana) from each player's chosen deck and installs it on the game's room.
-func (h *GameHandler) startGame(gameID int64, players []db.GetPlayersByGameRow) error {
+func (h *GameHandler) startGame(gameRow db.Game, players []db.GetPlayersByGameRow) error {
+	gameID := gameRow.ID
 	room, ok := h.hub.GetRoom(strconv.FormatInt(gameID, 10))
 	if !ok {
 		return fmt.Errorf("game room not found")
@@ -293,11 +359,16 @@ func (h *GameHandler) startGame(gameID int64, players []db.GetPlayersByGameRow) 
 			return fmt.Errorf("player %d's deck has fewer than %d cards", p.UserID, minDeckSize)
 		}
 		rand.Shuffle(len(deck), func(i, j int) { deck[i], deck[j] = deck[j], deck[i] })
-		statePlayers[p.UserID] = game.NewPlayer(p.UserID, deck, startingLife, 0)
+		statePlayers[p.UserID] = game.NewPlayer(p.UserID, deck, int(gameRow.StartingLife), 0)
 		turnOrder = append(turnOrder, p.UserID)
 	}
 
-	room.SetState(game.NewState(gameID, statePlayers, turnOrder, h.cardCatalog()))
+	rules := game.Rules{
+		StartingMana: int(gameRow.StartingMana),
+		ManaPerTurn:  int(gameRow.ManaPerTurn),
+		MaxMana:      int(gameRow.MaxMana),
+	}
+	room.SetState(game.NewState(gameID, statePlayers, turnOrder, h.cardCatalog(), rules))
 	return nil
 }
 

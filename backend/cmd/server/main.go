@@ -112,6 +112,9 @@ func main() {
 	http.Handle("POST /games/{id}/set_deck/{user_id}", middleware.Chain(
 		http.HandlerFunc(gameHandler.SetPlayerDeck), cors, middleware.AuthMiddleware,
 	))
+	http.Handle("PUT /games/{id}/settings", middleware.Chain(
+		http.HandlerFunc(gameHandler.UpdateSettings), cors, middleware.AuthMiddleware,
+	))
 	http.Handle("GET /games/active", middleware.Chain(
 		http.HandlerFunc(gameHandler.GetActiveGame), cors, middleware.AuthMiddleware,
 	))

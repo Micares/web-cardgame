@@ -35,9 +35,10 @@ type Repository interface {
 	UpdateCardQuantity(deckID, cardID int64, quantity int32) (db.DeckCard, error)
 
 	// Game operations
-	CreateGame(numberOfPlayers int32) (db.Game, error)
+	CreateGame(numberOfPlayers, startingLife, startingMana, maxMana, manaPerTurn int32) (db.Game, error)
 	GetGame(id int64) (db.Game, error)
 	UpdateGameStatus(id int64, status string) (db.Game, error)
+	UpdateGameSettings(gameID int64, numberOfPlayers, startingLife, startingMana, maxMana, manaPerTurn int32) (db.Game, error)
 	SetGameWinner(gameID, winnerID int64) (db.Game, error)
 	ListGamesByUser(userID int64) ([]db.Game, error)
 

@@ -138,8 +138,14 @@ func (r *PostgresRepository) UpdateCardQuantity(deckID, cardID int64, quantity i
 
 // Games
 
-func (r *PostgresRepository) CreateGame(numberOfPlayers int32) (db.Game, error) {
-	return r.queries.CreateGame(context.Background(), numberOfPlayers)
+func (r *PostgresRepository) CreateGame(numberOfPlayers, startingLife, startingMana, maxMana, manaPerTurn int32) (db.Game, error) {
+	return r.queries.CreateGame(context.Background(), db.CreateGameParams{
+		NumberOfPlayers: numberOfPlayers,
+		StartingLife:    startingLife,
+		StartingMana:    startingMana,
+		MaxMana:         maxMana,
+		ManaPerTurn:     manaPerTurn,
+	})
 }
 
 func (r *PostgresRepository) GetGame(id int64) (db.Game, error) {
@@ -150,6 +156,17 @@ func (r *PostgresRepository) UpdateGameStatus(id int64, status string) (db.Game,
 	return r.queries.UpdateGameStatus(context.Background(), db.UpdateGameStatusParams{
 		ID:     id,
 		Status: status,
+	})
+}
+
+func (r *PostgresRepository) UpdateGameSettings(gameID int64, numberOfPlayers, startingLife, startingMana, maxMana, manaPerTurn int32) (db.Game, error) {
+	return r.queries.UpdateGameSettings(context.Background(), db.UpdateGameSettingsParams{
+		ID:              gameID,
+		NumberOfPlayers: numberOfPlayers,
+		StartingLife:    startingLife,
+		StartingMana:    startingMana,
+		MaxMana:         maxMana,
+		ManaPerTurn:     manaPerTurn,
 	})
 }
 

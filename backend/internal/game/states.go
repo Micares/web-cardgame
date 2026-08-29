@@ -11,6 +11,12 @@ const (
 	PhaseEnd       Phase = "end"
 )
 
+type Rules struct {
+	StartingMana int
+	ManaPerTurn  int
+	MaxMana      int
+}
+
 type State struct {
 	GameID                 int64
 	Players                map[int64]*Player
@@ -25,12 +31,13 @@ type State struct {
 	PendingAttackerID      int64
 	PendingDefenderID      int64
 	PendingAttackerCardIDs []int64
+	Rules                  Rules
 
 	instanceCounter int64
 	catalog         CatalogCardProvider
 }
 
-func NewState(gameID int64, players map[int64]*Player, turnOrder []int64, catalog CatalogCardProvider) *State {
+func NewState(gameID int64, players map[int64]*Player, turnOrder []int64, catalog CatalogCardProvider, rules Rules) *State {
 	s := &State{
 		GameID:        gameID,
 		Players:       players,
@@ -38,6 +45,7 @@ func NewState(gameID int64, players map[int64]*Player, turnOrder []int64, catalo
 		TurnOrder:     turnOrder,
 		CurrentPlayer: turnOrder[0],
 		catalog:       catalog,
+		Rules:         rules,
 	}
 	s.beginTurn()
 	return s
@@ -67,7 +75,11 @@ func (s *State) NextPhase() {
 // attacks refresh), opens the main phase, then fires on_turn_start.
 func (s *State) beginTurn() {
 	player := s.Players[s.CurrentPlayer]
-	player.startTurn(3 + s.TurnNumber/int(s.numberPlayers))
+	mana := s.Rules.StartingMana + s.Rules.ManaPerTurn*(s.TurnNumber/int(s.numberPlayers))
+	if mana > s.Rules.MaxMana {
+		mana = s.Rules.MaxMana
+	}
+	player.startTurn(mana)
 	for i := range player.Board {
 		card := &player.Board[i]
 		card.SummoningSick = false
