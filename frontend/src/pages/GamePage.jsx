@@ -285,6 +285,8 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
       return;
     }
     if (playerId === user.id) {
+      const card = me.Board?.find((c) => c.instance_id === instanceId);
+      if (!card?.engaged) return;
       if (canDeclareAttack) toggleAttacker(instanceId);
       else if (mustDeclareBlocks) toggleMyBlockerCandidate(instanceId);
     } else if (mustDeclareBlocks && playerId === pending.AttackerID) {

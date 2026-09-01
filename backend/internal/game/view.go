@@ -13,6 +13,7 @@ func (s *State) ViewFor(viewerID int64) State {
 	players := make(map[int64]*Player, len(s.Players))
 	for id, p := range s.Players {
 		copyP := *p
+		copyP.Board = gameBoard(p.Board)
 		if id == viewerID {
 			copyP.Deck = shuffledCopy(p.Deck)
 		} else {
@@ -23,6 +24,15 @@ func (s *State) ViewFor(viewerID int64) State {
 	}
 	view.Players = players
 	return view
+}
+
+func gameBoard(cards []models.Card) []models.Card {
+	out := make([]models.Card, len(cards))
+	for i, c := range cards {
+		c.Engaged = engaged(c)
+		out[i] = c
+	}
+	return out
 }
 
 func shuffledCopy(cards []models.Card) []models.Card {

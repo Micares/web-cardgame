@@ -35,11 +35,10 @@ func maxAttacks(card models.Card) int32 {
 	}
 	return 1
 }
-
-// canAttack reports whether a card is currently allowed to attack: it must
-// not be frozen, must not have exhausted its attacks for the turn, and must
-// either have charge or have survived to the controller's next turn.
 func canAttack(card models.Card) bool {
+	return engaged(card)
+}
+func engaged(card models.Card) bool {
 	if HasKeyword(card, KeywordFrozen) {
 		return false
 	}
@@ -49,7 +48,6 @@ func canAttack(card models.Card) bool {
 	return card.AttacksUsed < maxAttacks(card)
 }
 
-// canBlock reports whether a card is currently allowed to be declared as a blocker.
 func canBlock(card models.Card) bool {
-	return !HasKeyword(card, KeywordFrozen)
+	return engaged(card)
 }

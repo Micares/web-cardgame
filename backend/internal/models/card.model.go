@@ -17,6 +17,7 @@ type Card struct {
 
 	// InstanceID identifies which card is in play
 	InstanceID    int64 `json:"instance_id,omitempty"`
+	Engaged       bool  `json:"engaged"`
 	SummoningSick bool  `json:"-"`
 	HasAttacked   bool  `json:"-"`
 	AttacksUsed   int32 `json:"-"`

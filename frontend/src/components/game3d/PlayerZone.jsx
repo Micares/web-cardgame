@@ -162,6 +162,7 @@ export default function PlayerZone({
               card={card}
               images={images}
               position={[pos.x, pos.y, pos.z + (hovered ? 0.5 : 0)]}
+              rotation={[0, 0, card.engaged === false ? Math.PI / 2 : 0]}
               scale={hovered ? scale * 1.05 : scale}
               glowColor={selected ? selectionColor : null}
               dimmed={eliminated}
