@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowLeft,
   ChevronRight,
   Gem,
   Heart,
+  LogOut,
   Shield,
   SkipForward,
   Skull,
@@ -99,6 +99,7 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [zoomedCard, setZoomedCard] = useState(null);
   const [viewingPile, setViewingPile] = useState(null); // { title, cards }
+  const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
   const socketRef = useRef(null);
 
   useEffect(() => {
@@ -186,6 +187,11 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
   function send(type, payload) {
     setError("");
     socketRef.current.send(type, payload);
+  }
+
+  function handleForfeit() {
+    send("forfeit");
+    onExit();
   }
 
   function toggleAttacker(instanceId) {
@@ -354,11 +360,11 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
         <div className="flex items-center gap-4 px-4 py-2.5">
           <button
             type="button"
-            onClick={onExit}
-            className="flex appearance-none items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-sm font-medium text-white/80 transition hover:border-indigo-400 hover:text-white"
+            onClick={() => setShowLeaveConfirm(true)}
+            className="flex appearance-none items-center gap-1.5 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-1.5 text-sm font-medium text-red-300 transition hover:border-red-400 hover:bg-red-500/20 hover:text-red-200"
           >
-            <ArrowLeft className="h-4 w-4" />
-            Retour
+            <LogOut className="h-4 w-4" />
+            Quitter la partie
           </button>
           <p className="flex-1 truncate text-sm text-white/60">
             Tour {state.TurnNumber} — {PHASE_LABELS[state.Phase] ?? state.Phase} —{" "}
@@ -492,6 +498,41 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
           </button>
         )}
       </div>
+
+      {showLeaveConfirm && (
+        <div
+          className="absolute inset-0 z-40 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+          onClick={() => setShowLeaveConfirm(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex w-full max-w-sm flex-col gap-4 rounded-2xl border border-red-400/30 bg-neutral-900 p-6 text-center shadow-2xl shadow-black/60"
+          >
+            <h3 className="text-base font-semibold text-white">Quitter la partie ?</h3>
+            <p className="text-sm text-white/60">
+              {aliveOpponentIds.length === 1
+                ? "Vous abandonnez la partie : votre adversaire gagnera par forfait."
+                : "Vous abandonnez la partie."}
+            </p>
+            <div className="flex justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowLeaveConfirm(false)}
+                className="appearance-none rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-white/80 transition hover:border-white/30"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={handleForfeit}
+                className="appearance-none rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-400"
+              >
+                Quitter la partie
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {gameOver && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-neutral-950/70 backdrop-blur-sm">

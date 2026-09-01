@@ -257,6 +257,14 @@ func (r *Room) handleMessage(sender *Client, msg Message) {
 		}
 		r.broadcastState()
 
+	case MsgForfeit:
+		if !r.state.Forfeit(sender.userID) {
+			r.sendError(sender, "cannot forfeit")
+			return
+		}
+		r.broadcastState()
+		r.checkGameOver()
+
 	default:
 		r.sendError(sender, "unknown message type")
 	}

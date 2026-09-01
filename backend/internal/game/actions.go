@@ -175,3 +175,12 @@ func (s *State) EndTurn(playerID int64) bool {
 	s.endTurn()
 	return true
 }
+
+func (s *State) Forfeit(playerID int64) bool {
+	player := s.Players[playerID]
+	if player == nil || player.isDefeated() {
+		return false
+	}
+	player.Life = 0
+	return true
+}
