@@ -71,13 +71,6 @@ func (s *State) DeclareAttack(playerAttackerID int64, playerDefenderID int64, at
 		return false
 	}
 
-	for _, id := range confirmed {
-		if card := attacker.boardCardPtr(id); card != nil {
-			card.AttacksUsed++
-			card.HasAttacked = true
-		}
-	}
-
 	s.PendingAttack = true
 	s.PendingAttackerID = playerAttackerID
 	s.PendingDefenderID = playerDefenderID
@@ -100,6 +93,15 @@ func (s *State) DeclareBlock(playerDefenderID int64, blocks map[int64]int64) boo
 	}
 
 	attackedIDs := s.PendingAttackerCardIDs
+
+	// Mark the attackers as having attacked, so they can't be declared again this turn.
+	for _, id := range attackedIDs {
+		if card := attacker.boardCardPtr(id); card != nil {
+			card.AttacksUsed++
+			card.HasAttacked = true
+		}
+	}
+
 	usedBlockers := make(map[int64]bool, len(blocks))
 	damage := int32(0)
 	for _, attackerCardID := range attackedIDs {
