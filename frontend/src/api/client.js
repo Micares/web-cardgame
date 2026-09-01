@@ -69,11 +69,17 @@ export const api = {
       body: { card_id: cardId, quantity },
     }),
 
-  createGame: (token, numberOfPlayers) =>
+  createGame: (token, settings) =>
     request("/games/create", {
       method: "POST",
       token,
-      body: { number_of_players: numberOfPlayers },
+      body: {
+        number_of_players: settings.numberOfPlayers,
+        starting_life: settings.startingLife,
+        starting_mana: settings.startingMana,
+        max_mana: settings.maxMana,
+        mana_per_turn: settings.manaPerTurn,
+      },
     }),
   getGame: (token, gameId) => request(`/games/${gameId}`, { token }),
   getPlayers: (token, gameId) => request(`/games/${gameId}/players`, { token }),
@@ -87,4 +93,16 @@ export const api = {
   updateGameStatus: (token, gameId, status) =>
     request(`/games/${gameId}/status`, { method: "POST", token, body: { status } }),
   getActiveGame: (token) => request("/games/active", { token }),
+  updateGameSettings: (token, gameId, settings) =>
+    request(`/games/${gameId}/settings`, {
+      method: "PUT",
+      token,
+      body: {
+        number_of_players: settings.numberOfPlayers,
+        starting_life: settings.startingLife,
+        starting_mana: settings.startingMana,
+        max_mana: settings.maxMana,
+        mana_per_turn: settings.manaPerTurn,
+      },
+    }),
 };

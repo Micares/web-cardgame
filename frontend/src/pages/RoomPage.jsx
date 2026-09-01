@@ -35,13 +35,18 @@ export default function RoomPage({ token, user, joinGameId, onStart, onExit }) {
   }, [onStart]);
 
   const [settings, setSettings] = useState({
-    life: 20,
+    startingLife: 20,
     mode: GAME_MODES[0],
     startingMana: 0,
     maxMana: 10,
     manaPerTurn: 1,
     numberOfPlayers: 2,
   });
+  const settingsRef = useRef(settings);
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
+  const [settingsReady, setSettingsReady] = useState(false);
 
   useEffect(() => {
     if (initRef.current) return;
@@ -53,9 +58,10 @@ export default function RoomPage({ token, user, joinGameId, onStart, onExit }) {
           await api.joinGame(token, joinGameId);
           setGameId(Number(joinGameId));
         } else {
-          const newGame = await api.createGame(token, 2);
+          const newGame = await api.createGame(token, settingsRef.current);
           await api.joinGame(token, newGame.id);
           setGameId(newGame.id);
+          setSettingsReady(true);
         }
       } catch (err) {
         setError(err.message);
@@ -95,6 +101,37 @@ export default function RoomPage({ token, user, joinGameId, onStart, onExit }) {
     socket.on("game_state", () => onStartRef.current(gameId));
     return () => socket.close();
   }, [gameId, token]);
+
+  useEffect(() => {
+    if (!game || settingsReady) return;
+    setSettings((prev) => ({
+      ...prev,
+      numberOfPlayers: game.number_of_players,
+      startingLife: game.starting_life,
+      startingMana: game.starting_mana,
+      maxMana: game.max_mana,
+      manaPerTurn: game.mana_per_turn,
+    }));
+    setSettingsReady(true);
+  }, [game, settingsReady]);
+
+  useEffect(() => {
+    if (!gameId || !settingsReady) return undefined;
+    const timeout = setTimeout(() => {
+      api.updateGameSettings(token, gameId, settings).catch((err) => setError(err.message));
+    }, 500);
+    return () => clearTimeout(timeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- settings.mode intentionally excluded, it's not sent to the backend
+  }, [
+    gameId,
+    token,
+    settingsReady,
+    settings.numberOfPlayers,
+    settings.startingLife,
+    settings.startingMana,
+    settings.maxMana,
+    settings.manaPerTurn,
+  ]);
 
   async function handleSelectDeck(deckId) {
     setError("");
@@ -243,8 +280,8 @@ export default function RoomPage({ token, user, joinGameId, onStart, onExit }) {
             <input
               type="number"
               min="1"
-              value={settings.life}
-              onChange={(e) => updateSetting("life", Number(e.target.value))}
+              value={settings.startingLife}
+              onChange={(e) => updateSetting("startingLife", Number(e.target.value))}
               className={`w-24 ${inputClass}`}
             />
           </Field>
