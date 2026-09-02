@@ -23,7 +23,7 @@ type Repository interface {
 	UpdateCardIllustration(id int64, illustrationURL string) (db.Card, error)
 
 	// Deck operations
-	CreateDeck(userID int64, name string) (db.Deck, error)
+	CreateDeck(userID int64, name string, deckType string) (db.Deck, error)
 	GetDeck(id int64) (db.Deck, error)
 	ListDecksByUser(userID int64) ([]db.Deck, error)
 	DeleteDeck(id int64) error
@@ -35,10 +35,10 @@ type Repository interface {
 	UpdateCardQuantity(deckID, cardID int64, quantity int32) (db.DeckCard, error)
 
 	// Game operations
-	CreateGame(numberOfPlayers, startingLife, startingMana, maxMana, manaPerTurn int32) (db.Game, error)
+	CreateGame(numberOfPlayers, startingLife, startingMana, maxMana, manaPerTurn, deckSize int32) (db.Game, error)
 	GetGame(id int64) (db.Game, error)
 	UpdateGameStatus(id int64, status string) (db.Game, error)
-	UpdateGameSettings(gameID int64, numberOfPlayers, startingLife, startingMana, maxMana, manaPerTurn int32) (db.Game, error)
+	UpdateGameSettings(gameID int64, numberOfPlayers, startingLife, startingMana, maxMana, manaPerTurn, deckSize int32) (db.Game, error)
 	SetGameWinner(gameID, winnerID int64) (db.Game, error)
 	ListGamesByUser(userID int64) ([]db.Game, error)
 

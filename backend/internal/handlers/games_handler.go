@@ -18,12 +18,9 @@ import (
 	ws "github.com/Micares/web-cardgame/internal/websocket"
 )
 
-// TODO [KAN-13]: make minDeckSize configurable
-const minDeckSize = 20
-
 // validateGameSettings checks the rules a player can customize for a game
 // (create or pre-match update), returning a client-facing message or "" if valid.
-func validateGameSettings(numberOfPlayers, startingLife, startingMana, maxMana, manaPerTurn int32) string {
+func validateGameSettings(numberOfPlayers, startingLife, startingMana, maxMana, manaPerTurn, deckSize int32) string {
 	switch {
 	case numberOfPlayers < 2 || numberOfPlayers > 4:
 		return "number_of_players must be between 2 and 4"
@@ -35,6 +32,8 @@ func validateGameSettings(numberOfPlayers, startingLife, startingMana, maxMana, 
 		return "mana_per_turn must be 0 or more"
 	case maxMana < startingMana:
 		return "max_mana must be at least starting_mana"
+	case deckSize <= 0:
+		return "deck_size must be greater than 0"
 	default:
 		return ""
 	}
@@ -63,6 +62,7 @@ func toModelGame(g db.Game) models.Game {
 		StartingMana:    g.StartingMana,
 		MaxMana:         g.MaxMana,
 		ManaPerTurn:     g.ManaPerTurn,
+		DeckSize:        g.DeckSize,
 	}
 	if g.EndedAt.Valid {
 		game.EndedAt = &g.EndedAt.Time
@@ -138,11 +138,11 @@ func (h *GameHandler) CreateGame(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
-	if msg := validateGameSettings(req.NumberOfPlayers, req.StartingLife, req.StartingMana, req.MaxMana, req.ManaPerTurn); msg != "" {
+	if msg := validateGameSettings(req.NumberOfPlayers, req.StartingLife, req.StartingMana, req.MaxMana, req.ManaPerTurn, req.DeckSize); msg != "" {
 		http.Error(w, msg, http.StatusBadRequest)
 		return
 	}
-	game, err := h.repo.CreateGame(req.NumberOfPlayers, req.StartingLife, req.StartingMana, req.MaxMana, req.ManaPerTurn)
+	game, err := h.repo.CreateGame(req.NumberOfPlayers, req.StartingLife, req.StartingMana, req.MaxMana, req.ManaPerTurn, req.DeckSize)
 	if err != nil {
 		http.Error(w, "could not create game", http.StatusInternalServerError)
 		return
@@ -260,7 +260,7 @@ func (h *GameHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
-	if msg := validateGameSettings(req.NumberOfPlayers, req.StartingLife, req.StartingMana, req.MaxMana, req.ManaPerTurn); msg != "" {
+	if msg := validateGameSettings(req.NumberOfPlayers, req.StartingLife, req.StartingMana, req.MaxMana, req.ManaPerTurn, req.DeckSize); msg != "" {
 		http.Error(w, msg, http.StatusBadRequest)
 		return
 	}
@@ -268,7 +268,7 @@ func (h *GameHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "number_of_players can't be lower than the number of players already in the game", http.StatusBadRequest)
 		return
 	}
-	updatedGame, err := h.repo.UpdateGameSettings(gameID, req.NumberOfPlayers, req.StartingLife, req.StartingMana, req.MaxMana, req.ManaPerTurn)
+	updatedGame, err := h.repo.UpdateGameSettings(gameID, req.NumberOfPlayers, req.StartingLife, req.StartingMana, req.MaxMana, req.ManaPerTurn, req.DeckSize)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			http.Error(w, "cannot change settings once the match has started", http.StatusConflict)
@@ -355,8 +355,8 @@ func (h *GameHandler) startGame(gameRow db.Game, players []db.GetPlayersByGameRo
 		if err != nil {
 			return fmt.Errorf("could not load card abilities for player %d: %w", p.UserID, err)
 		}
-		if len(deck) < minDeckSize {
-			return fmt.Errorf("player %d's deck has fewer than %d cards", p.UserID, minDeckSize)
+		if len(deck) < int(gameRow.DeckSize) {
+			return fmt.Errorf("player %d's deck has fewer than %d cards", p.UserID, gameRow.DeckSize)
 		}
 		rand.Shuffle(len(deck), func(i, j int) { deck[i], deck[j] = deck[j], deck[i] })
 		statePlayers[p.UserID] = game.NewPlayer(p.UserID, deck, int(gameRow.StartingLife), 0)

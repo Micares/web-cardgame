@@ -92,6 +92,7 @@ type Deck struct {
 	UserID    int64
 	Name      string
 	CreatedAt time.Time
+	Type      string
 }
 
 type DeckCard struct {
@@ -125,6 +126,7 @@ type Game struct {
 	StartingMana    int32
 	MaxMana         int32
 	ManaPerTurn     int32
+	DeckSize        int32
 }
 
 type GamePlayer struct {

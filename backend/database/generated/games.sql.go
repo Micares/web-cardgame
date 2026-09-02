@@ -11,9 +11,9 @@ import (
 )
 
 const createGame = `-- name: CreateGame :one
-INSERT INTO games (number_of_players, starting_life, starting_mana, max_mana, mana_per_turn)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, started_at, ended_at, current_turn, number_of_players, status, winner_id, starting_life, starting_mana, max_mana, mana_per_turn
+INSERT INTO games (number_of_players, starting_life, starting_mana, max_mana, mana_per_turn, deck_size)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, started_at, ended_at, current_turn, number_of_players, status, winner_id, starting_life, starting_mana, max_mana, mana_per_turn, deck_size
 `
 
 type CreateGameParams struct {
@@ -22,6 +22,7 @@ type CreateGameParams struct {
 	StartingMana    int32
 	MaxMana         int32
 	ManaPerTurn     int32
+	DeckSize        int32
 }
 
 func (q *Queries) CreateGame(ctx context.Context, arg CreateGameParams) (Game, error) {
@@ -31,6 +32,7 @@ func (q *Queries) CreateGame(ctx context.Context, arg CreateGameParams) (Game, e
 		arg.StartingMana,
 		arg.MaxMana,
 		arg.ManaPerTurn,
+		arg.DeckSize,
 	)
 	var i Game
 	err := row.Scan(
@@ -45,12 +47,13 @@ func (q *Queries) CreateGame(ctx context.Context, arg CreateGameParams) (Game, e
 		&i.StartingMana,
 		&i.MaxMana,
 		&i.ManaPerTurn,
+		&i.DeckSize,
 	)
 	return i, err
 }
 
 const getGameByID = `-- name: GetGameByID :one
-SELECT id, started_at, ended_at, current_turn, number_of_players, status, winner_id, starting_life, starting_mana, max_mana, mana_per_turn FROM games
+SELECT id, started_at, ended_at, current_turn, number_of_players, status, winner_id, starting_life, starting_mana, max_mana, mana_per_turn, deck_size FROM games
 WHERE id = $1
 `
 
@@ -69,12 +72,13 @@ func (q *Queries) GetGameByID(ctx context.Context, id int64) (Game, error) {
 		&i.StartingMana,
 		&i.MaxMana,
 		&i.ManaPerTurn,
+		&i.DeckSize,
 	)
 	return i, err
 }
 
 const listGamesByUser = `-- name: ListGamesByUser :many
-SELECT g.id, g.started_at, g.ended_at, g.current_turn, g.number_of_players, g.status, g.winner_id, g.starting_life, g.starting_mana, g.max_mana, g.mana_per_turn
+SELECT g.id, g.started_at, g.ended_at, g.current_turn, g.number_of_players, g.status, g.winner_id, g.starting_life, g.starting_mana, g.max_mana, g.mana_per_turn, g.deck_size
 FROM games g
 JOIN game_players gp ON gp.game_id = g.id
 WHERE gp.user_id = $1
@@ -102,6 +106,7 @@ func (q *Queries) ListGamesByUser(ctx context.Context, userID int64) ([]Game, er
 			&i.StartingMana,
 			&i.MaxMana,
 			&i.ManaPerTurn,
+			&i.DeckSize,
 		); err != nil {
 			return nil, err
 		}
@@ -120,7 +125,7 @@ const setGameWinner = `-- name: SetGameWinner :one
 UPDATE games
 SET winner_id = $2, ended_at = NOW(), status = 'finished'
 WHERE id = $1
-RETURNING id, started_at, ended_at, current_turn, number_of_players, status, winner_id, starting_life, starting_mana, max_mana, mana_per_turn
+RETURNING id, started_at, ended_at, current_turn, number_of_players, status, winner_id, starting_life, starting_mana, max_mana, mana_per_turn, deck_size
 `
 
 type SetGameWinnerParams struct {
@@ -143,15 +148,16 @@ func (q *Queries) SetGameWinner(ctx context.Context, arg SetGameWinnerParams) (G
 		&i.StartingMana,
 		&i.MaxMana,
 		&i.ManaPerTurn,
+		&i.DeckSize,
 	)
 	return i, err
 }
 
 const updateGameSettings = `-- name: UpdateGameSettings :one
 UPDATE games
-SET number_of_players = $2, starting_life = $3, starting_mana = $4, max_mana = $5, mana_per_turn = $6
+SET number_of_players = $2, starting_life = $3, starting_mana = $4, max_mana = $5, mana_per_turn = $6, deck_size = $7
 WHERE id = $1 AND status = 'pending'
-RETURNING id, started_at, ended_at, current_turn, number_of_players, status, winner_id, starting_life, starting_mana, max_mana, mana_per_turn
+RETURNING id, started_at, ended_at, current_turn, number_of_players, status, winner_id, starting_life, starting_mana, max_mana, mana_per_turn, deck_size
 `
 
 type UpdateGameSettingsParams struct {
@@ -161,6 +167,7 @@ type UpdateGameSettingsParams struct {
 	StartingMana    int32
 	MaxMana         int32
 	ManaPerTurn     int32
+	DeckSize        int32
 }
 
 func (q *Queries) UpdateGameSettings(ctx context.Context, arg UpdateGameSettingsParams) (Game, error) {
@@ -171,6 +178,7 @@ func (q *Queries) UpdateGameSettings(ctx context.Context, arg UpdateGameSettings
 		arg.StartingMana,
 		arg.MaxMana,
 		arg.ManaPerTurn,
+		arg.DeckSize,
 	)
 	var i Game
 	err := row.Scan(
@@ -185,6 +193,7 @@ func (q *Queries) UpdateGameSettings(ctx context.Context, arg UpdateGameSettings
 		&i.StartingMana,
 		&i.MaxMana,
 		&i.ManaPerTurn,
+		&i.DeckSize,
 	)
 	return i, err
 }
@@ -193,7 +202,7 @@ const updateGameStatus = `-- name: UpdateGameStatus :one
 UPDATE games
 SET status = $2
 WHERE id = $1
-RETURNING id, started_at, ended_at, current_turn, number_of_players, status, winner_id, starting_life, starting_mana, max_mana, mana_per_turn
+RETURNING id, started_at, ended_at, current_turn, number_of_players, status, winner_id, starting_life, starting_mana, max_mana, mana_per_turn, deck_size
 `
 
 type UpdateGameStatusParams struct {
@@ -216,6 +225,7 @@ func (q *Queries) UpdateGameStatus(ctx context.Context, arg UpdateGameStatusPara
 		&i.StartingMana,
 		&i.MaxMana,
 		&i.ManaPerTurn,
+		&i.DeckSize,
 	)
 	return i, err
 }

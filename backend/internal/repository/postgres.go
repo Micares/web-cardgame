@@ -90,10 +90,11 @@ func (r *PostgresRepository) UpdateCardIllustration(id int64, illustrationURL st
 
 //Decks
 
-func (r *PostgresRepository) CreateDeck(userID int64, name string) (db.Deck, error) {
+func (r *PostgresRepository) CreateDeck(userID int64, name string, deckType string) (db.Deck, error) {
 	return r.queries.CreateDeck(context.Background(), db.CreateDeckParams{
 		UserID: userID,
 		Name:   name,
+		Type:   deckType,
 	})
 }
 
@@ -138,13 +139,14 @@ func (r *PostgresRepository) UpdateCardQuantity(deckID, cardID int64, quantity i
 
 // Games
 
-func (r *PostgresRepository) CreateGame(numberOfPlayers, startingLife, startingMana, maxMana, manaPerTurn int32) (db.Game, error) {
+func (r *PostgresRepository) CreateGame(numberOfPlayers, startingLife, startingMana, maxMana, manaPerTurn, deckSize int32) (db.Game, error) {
 	return r.queries.CreateGame(context.Background(), db.CreateGameParams{
 		NumberOfPlayers: numberOfPlayers,
 		StartingLife:    startingLife,
 		StartingMana:    startingMana,
 		MaxMana:         maxMana,
 		ManaPerTurn:     manaPerTurn,
+		DeckSize:        deckSize,
 	})
 }
 
@@ -159,7 +161,7 @@ func (r *PostgresRepository) UpdateGameStatus(id int64, status string) (db.Game,
 	})
 }
 
-func (r *PostgresRepository) UpdateGameSettings(gameID int64, numberOfPlayers, startingLife, startingMana, maxMana, manaPerTurn int32) (db.Game, error) {
+func (r *PostgresRepository) UpdateGameSettings(gameID int64, numberOfPlayers, startingLife, startingMana, maxMana, manaPerTurn, deckSize int32) (db.Game, error) {
 	return r.queries.UpdateGameSettings(context.Background(), db.UpdateGameSettingsParams{
 		ID:              gameID,
 		NumberOfPlayers: numberOfPlayers,
@@ -167,6 +169,7 @@ func (r *PostgresRepository) UpdateGameSettings(gameID int64, numberOfPlayers, s
 		StartingMana:    startingMana,
 		MaxMana:         maxMana,
 		ManaPerTurn:     manaPerTurn,
+		DeckSize:        deckSize,
 	})
 }
 
