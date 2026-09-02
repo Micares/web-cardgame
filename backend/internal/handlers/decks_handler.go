@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -12,6 +13,21 @@ import (
 	"github.com/Micares/web-cardgame/internal/models"
 	"github.com/Micares/web-cardgame/internal/repository"
 )
+
+// Deck types and the max card count each allows - matches the two
+// matchmaking modes (see game.model.go's GetActiveGame/CreateGame): a deck
+// built for Duel can't be stuffed past 40 cards, Assembly past 60.
+const (
+	DeckTypeDuel     = "duel"
+	DeckTypeAssembly = "assembly"
+
+	maxCopiesPerCard = 4
+)
+
+var deckTypeMaxSize = map[string]int32{
+	DeckTypeDuel:     40,
+	DeckTypeAssembly: 60,
+}
 
 type DeckHandler struct {
 	repo repository.Repository
@@ -27,6 +43,7 @@ func toModelDeck(d db.Deck) models.Deck {
 		ID:        d.ID,
 		UserID:    d.UserID,
 		Name:      d.Name,
+		Type:      d.Type,
 		CreatedAt: d.CreatedAt,
 	}
 }
@@ -75,7 +92,11 @@ func (h *DeckHandler) CreateDeck(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "name is required", http.StatusBadRequest)
 		return
 	}
-	deck, err := h.repo.CreateDeck(userID, req.Name)
+	if _, ok := deckTypeMaxSize[req.Type]; !ok {
+		http.Error(w, `type must be "duel" or "assembly"`, http.StatusBadRequest)
+		return
+	}
+	deck, err := h.repo.CreateDeck(userID, req.Name, req.Type)
 	if err != nil {
 		http.Error(w, "could not create deck", http.StatusInternalServerError)
 		return
@@ -205,6 +226,28 @@ func (h *DeckHandler) SetCardQuantity(w http.ResponseWriter, r *http.Request) {
 		}
 		w.WriteHeader(http.StatusNoContent)
 		return
+	}
+	if req.Quantity > maxCopiesPerCard {
+		http.Error(w, fmt.Sprintf("cannot have more than %d copies of the same card", maxCopiesPerCard), http.StatusBadRequest)
+		return
+	}
+	if maxSize, ok := deckTypeMaxSize[deck.Type]; ok {
+		rows, err := h.repo.ListCardsByDeck(deckID)
+		if err != nil {
+			http.Error(w, "server error", http.StatusInternalServerError)
+			return
+		}
+		total := req.Quantity // this card's new quantity, counted once below
+		for _, row := range rows {
+			if row.ID == req.CardID {
+				continue // superseded by req.Quantity
+			}
+			total += row.Quantity
+		}
+		if total > maxSize {
+			http.Error(w, fmt.Sprintf("a %s deck can have at most %d cards total", deck.Type, maxSize), http.StatusBadRequest)
+			return
+		}
 	}
 	deckCard, err := h.repo.UpdateCardQuantity(deckID, req.CardID, req.Quantity)
 	if errors.Is(err, sql.ErrNoRows) {

@@ -1,6 +1,6 @@
 -- name: CreateGame :one
-INSERT INTO games (number_of_players, starting_life, starting_mana, max_mana, mana_per_turn)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO games (number_of_players, starting_life, starting_mana, max_mana, mana_per_turn, deck_size)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING *;
 
 -- name: GetGameByID :one
@@ -15,7 +15,7 @@ RETURNING *;
 
 -- name: UpdateGameSettings :one
 UPDATE games
-SET number_of_players = $2, starting_life = $3, starting_mana = $4, max_mana = $5, mana_per_turn = $6
+SET number_of_players = $2, starting_life = $3, starting_mana = $4, max_mana = $5, mana_per_turn = $6, deck_size = $7
 WHERE id = $1 AND status = 'pending'
 RETURNING *;
 

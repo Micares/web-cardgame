@@ -355,8 +355,8 @@ func (h *GameHandler) startGame(gameRow db.Game, players []db.GetPlayersByGameRo
 		if err != nil {
 			return fmt.Errorf("could not load card abilities for player %d: %w", p.UserID, err)
 		}
-		if len(deck) < int(gameRow.DeckSize) {
-			return fmt.Errorf("player %d's deck has fewer than %d cards", p.UserID, gameRow.DeckSize)
+		if len(deck) != int(gameRow.DeckSize) {
+			return fmt.Errorf("player %d's deck must have exactly %d cards, has %d", p.UserID, gameRow.DeckSize, len(deck))
 		}
 		rand.Shuffle(len(deck), func(i, j int) { deck[i], deck[j] = deck[j], deck[i] })
 		statePlayers[p.UserID] = game.NewPlayer(p.UserID, deck, int(gameRow.StartingLife), 0)

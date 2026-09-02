@@ -14,6 +14,7 @@ type Game struct {
 	StartingMana    int32      `json:"starting_mana"`
 	MaxMana         int32      `json:"max_mana"`
 	ManaPerTurn     int32      `json:"mana_per_turn"`
+	DeckSize        int32      `json:"deck_size"`
 }
 
 type CreateGameRequest struct {
@@ -22,6 +23,7 @@ type CreateGameRequest struct {
 	StartingMana    int32 `json:"starting_mana"`
 	MaxMana         int32 `json:"max_mana"`
 	ManaPerTurn     int32 `json:"mana_per_turn"`
+	DeckSize        int32 `json:"deck_size"`
 }
 
 //TODO [KAN-10] : make status an enum
@@ -35,6 +37,7 @@ type UpdateGameSettingsRequest struct {
 	StartingMana    int32 `json:"starting_mana"`
 	MaxMana         int32 `json:"max_mana"`
 	ManaPerTurn     int32 `json:"mana_per_turn"`
+	DeckSize        int32 `json:"deck_size"`
 }
 
 type SetPlayerDeckRequest struct {
