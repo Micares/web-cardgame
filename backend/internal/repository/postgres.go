@@ -42,6 +42,13 @@ func (r *PostgresRepository) UpdateUser(id int64, username, email string) (db.Us
 	})
 }
 
+func (r *PostgresRepository) UpdateUserElo(id int64, elo int32) (db.User, error) {
+	return r.queries.UpdateUserElo(context.Background(), db.UpdateUserEloParams{
+		ID:  id,
+		Elo: elo,
+	})
+}
+
 func (r *PostgresRepository) DeleteUser(id int64) error {
 	return r.queries.DeleteUser(context.Background(), id)
 }

@@ -118,6 +118,15 @@ func main() {
 	http.Handle("GET /games/active", middleware.Chain(
 		http.HandlerFunc(gameHandler.GetActiveGame), cors, middleware.AuthMiddleware,
 	))
+	http.Handle("POST /matchmaking/join", middleware.Chain(
+		http.HandlerFunc(gameHandler.JoinMatchmaking), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("POST /matchmaking/leave", middleware.Chain(
+		http.HandlerFunc(gameHandler.LeaveMatchmaking), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("GET /matchmaking/status", middleware.Chain(
+		http.HandlerFunc(gameHandler.MatchmakingStatus), cors, middleware.AuthMiddleware,
+	))
 
 	http.Handle("POST /decks/create", middleware.Chain(
 		http.HandlerFunc(deckHandler.CreateDeck), cors, middleware.AuthMiddleware,

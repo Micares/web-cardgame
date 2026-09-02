@@ -117,3 +117,31 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (User, e
 	)
 	return i, err
 }
+
+const updateUserElo = `-- name: UpdateUserElo :one
+UPDATE users
+SET elo = $2
+WHERE id = $1
+RETURNING id, username, email, password_hash, created_at, role, elo, money
+`
+
+type UpdateUserEloParams struct {
+	ID  int64
+	Elo int32
+}
+
+func (q *Queries) UpdateUserElo(ctx context.Context, arg UpdateUserEloParams) (User, error) {
+	row := q.db.QueryRowContext(ctx, updateUserElo, arg.ID, arg.Elo)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.Email,
+		&i.PasswordHash,
+		&i.CreatedAt,
+		&i.Role,
+		&i.Elo,
+		&i.Money,
+	)
+	return i, err
+}

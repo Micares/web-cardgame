@@ -13,6 +13,7 @@ type Repository interface {
 	GetUserByID(id int64) (db.User, error)
 	GetUserByEmail(email string) (db.User, error)
 	UpdateUser(id int64, username, email string) (db.User, error)
+	UpdateUserElo(id int64, elo int32) (db.User, error)
 	DeleteUser(id int64) error
 
 	// Card operations

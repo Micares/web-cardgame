@@ -5,6 +5,7 @@ import (
 	"log"
 	"strconv"
 
+	"github.com/Micares/web-cardgame/internal/elo"
 	"github.com/Micares/web-cardgame/internal/game"
 	"github.com/Micares/web-cardgame/internal/repository"
 )
@@ -280,6 +281,7 @@ func (r *Room) checkGameOver() {
 		if _, err := r.repo.SetGameWinner(r.state.GameID, winnerID); err != nil {
 			log.Printf("[room %s] failed to record winner: %v", r.ID, err)
 		}
+		r.applyEloChanges(winnerID)
 	}
 	resp := Response{Type: MsgGameOver, Payload: map[string]int64{"winner_id": winnerID}}
 	data, err := json.Marshal(resp)
@@ -288,6 +290,28 @@ func (r *Room) checkGameOver() {
 		return
 	}
 	r.broadcastRaw(data)
+}
+
+// applyEloChanges updates every player's rating once the match ends - see
+// the elo package for the formula.
+func (r *Room) applyEloChanges(winnerID int64) {
+	ratings := make(map[int64]int32, len(r.state.Players))
+	for id := range r.state.Players {
+		user, err := r.repo.GetUserByID(id)
+		if err != nil {
+			log.Printf("[room %s] elo: could not load user %d: %v", r.ID, id, err)
+			return
+		}
+		ratings[id] = user.Elo
+	}
+	for id, newRating := range elo.ApplyGameResult(ratings, winnerID) {
+		if newRating == ratings[id] {
+			continue
+		}
+		if _, err := r.repo.UpdateUserElo(id, newRating); err != nil {
+			log.Printf("[room %s] elo: could not update user %d: %v", r.ID, id, err)
+		}
+	}
 }
 
 func (r *Room) broadcastState() {
