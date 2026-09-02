@@ -59,8 +59,8 @@ export const api = {
     request(`/cards/${cardId}/effects/${cardEffectId}`, { method: "DELETE", token }),
 
   listDecks: (token) => request("/decks", { token }),
-  createDeck: (token, name) =>
-    request("/decks/create", { method: "POST", token, body: { name } }),
+  createDeck: (token, name, type) =>
+    request("/decks/create", { method: "POST", token, body: { name, type } }),
   getDeck: (token, deckId) => request(`/decks/${deckId}`, { token }),
   setCardQuantity: (token, deckId, cardId, quantity) =>
     request(`/decks/${deckId}/cards`, {
@@ -79,6 +79,7 @@ export const api = {
         starting_mana: settings.startingMana,
         max_mana: settings.maxMana,
         mana_per_turn: settings.manaPerTurn,
+        deck_size: settings.deckSize,
       },
     }),
   getGame: (token, gameId) => request(`/games/${gameId}`, { token }),
@@ -103,6 +104,7 @@ export const api = {
         starting_mana: settings.startingMana,
         max_mana: settings.maxMana,
         mana_per_turn: settings.manaPerTurn,
+        deck_size: settings.deckSize,
       },
     }),
 };

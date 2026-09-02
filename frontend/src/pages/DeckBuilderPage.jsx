@@ -15,7 +15,9 @@ import Card from "../components/Card2D";
 import ParallaxBackground from "../components/ParallaxBackground";
 import { CARD_H } from "../components/game3d/layout";
 
-const MAX_DECK_SIZE = 40;
+const DECK_TYPE_MAX_SIZE = { duel: 40, assembly: 60 };
+const DECK_TYPE_LABELS = { duel: "Duel", assembly: "Assembly" };
+const MAX_COPIES_PER_CARD = 4;
 const PREVIEW_DELAY_MS = 400;
 const PAGE_SIZE = 12;
 const CARD_PREVIEW_WIDTH = 160;
@@ -64,6 +66,7 @@ export default function DeckBuilderPage({ token, onBack }) {
   const [cards, setCards] = useState([]);
   const [decks, setDecks] = useState([]);
   const [selectedDeckId, setSelectedDeckId] = useState(null);
+  const [deckType, setDeckType] = useState("duel");
   const [deckEntries, setDeckEntries] = useState({});
   const [initialEntries, setInitialEntries] = useState({});
   const [error, setError] = useState("");
@@ -98,6 +101,7 @@ export default function DeckBuilderPage({ token, onBack }) {
   }
 
   const totalCount = Object.values(deckEntries).reduce((sum, e) => sum + e.quantity, 0);
+  const maxDeckSize = DECK_TYPE_MAX_SIZE[deckType] ?? DECK_TYPE_MAX_SIZE.duel;
 
   const trimmedSearch = search.trim().toLowerCase();
   const filteredCards = cards.filter((c) => {
@@ -142,6 +146,7 @@ export default function DeckBuilderPage({ token, onBack }) {
 
   function startNewDeck() {
     setSelectedDeckId(null);
+    setDeckType("duel");
     setDeckEntries({});
     setInitialEntries({});
     setDeckName("");
@@ -159,6 +164,7 @@ export default function DeckBuilderPage({ token, onBack }) {
       setDeckEntries(entries);
       setInitialEntries(entries);
       setSelectedDeckId(deck.id);
+      setDeckType(deck.type || "duel");
       setDeckName(deck.name);
     } catch (err) {
       setError(err.message);
@@ -166,8 +172,12 @@ export default function DeckBuilderPage({ token, onBack }) {
   }
 
   function addCard(card) {
-    if (totalCount >= MAX_DECK_SIZE) {
-      setError(`Le deck contient déjà le maximum de ${MAX_DECK_SIZE} cartes.`);
+    if (totalCount >= maxDeckSize) {
+      setError(`Le deck contient déjà le maximum de ${maxDeckSize} cartes.`);
+      return;
+    }
+    if ((deckEntries[card.id]?.quantity || 0) >= MAX_COPIES_PER_CARD) {
+      setError(`Vous ne pouvez pas avoir plus de ${MAX_COPIES_PER_CARD} exemplaires de la même carte.`);
       return;
     }
     setError("");
@@ -193,8 +203,12 @@ export default function DeckBuilderPage({ token, onBack }) {
       removeCard(cardId);
       return;
     }
-    if (delta > 0 && totalCount >= MAX_DECK_SIZE) {
-      setError(`Le deck contient déjà le maximum de ${MAX_DECK_SIZE} cartes.`);
+    if (delta > 0 && totalCount >= maxDeckSize) {
+      setError(`Le deck contient déjà le maximum de ${maxDeckSize} cartes.`);
+      return;
+    }
+    if (delta > 0 && newQuantity > MAX_COPIES_PER_CARD) {
+      setError(`Vous ne pouvez pas avoir plus de ${MAX_COPIES_PER_CARD} exemplaires de la même carte.`);
       return;
     }
     setError("");
@@ -263,7 +277,7 @@ export default function DeckBuilderPage({ token, onBack }) {
     setSaving(true);
     setError("");
     try {
-      const deck = await api.createDeck(token, deckName.trim());
+      const deck = await api.createDeck(token, deckName.trim(), deckType);
       await persistDeckCards(deck.id);
       setSelectedDeckId(deck.id);
       setInitialEntries(deckEntries);
@@ -463,8 +477,28 @@ export default function DeckBuilderPage({ token, onBack }) {
 
             <div className="mb-3 flex flex-col gap-2.5">
               <h3 className="text-sm font-semibold text-white">
-                Mon deck ({totalCount}/{MAX_DECK_SIZE})
+                Mon deck ({totalCount}/{maxDeckSize})
               </h3>
+              {selectedDeckId === null ? (
+                <label className="flex items-center justify-between gap-2 text-xs text-white/60">
+                  Type de deck
+                  <select
+                    value={deckType}
+                    onChange={(e) => setDeckType(e.target.value)}
+                    className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
+                  >
+                    {Object.keys(DECK_TYPE_MAX_SIZE).map((t) => (
+                      <option key={t} value={t}>
+                        {DECK_TYPE_LABELS[t]} ({DECK_TYPE_MAX_SIZE[t]} cartes)
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <p className="text-xs text-white/50">
+                  Type : {DECK_TYPE_LABELS[deckType] ?? deckType} ({maxDeckSize} cartes max)
+                </p>
+              )}
               <button
                 type="button"
                 onClick={handleSaveClick}
