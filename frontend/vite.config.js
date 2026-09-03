@@ -13,6 +13,7 @@ export default defineConfig({
       '/cards': 'http://localhost:8080',
       '/decks': 'http://localhost:8080',
       '/games': 'http://localhost:8080',
+      '/matchmaking': 'http://localhost:8080',
       '/keywords': 'http://localhost:8080',
       '/effects': 'http://localhost:8080',
       '/ws': {

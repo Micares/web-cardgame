@@ -5,7 +5,13 @@ import { connectToGame } from "../api/socket";
 import ParallaxBackground from "../components/ParallaxBackground";
 
 const POLL_INTERVAL_MS = 2000;
-const GAME_MODES = ["Standard", "Rapide", "Draft"];
+
+// Named rule presets for matchmaking
+const GAME_MODE_PRESETS = {
+  Assembly: { numberOfPlayers: 4, startingLife: 40, startingMana: 3, maxMana: 15, manaPerTurn: 1, deckSize: 60 },
+  Duel: { numberOfPlayers: 2, startingLife: 30, startingMana: 3, maxMana: 10, manaPerTurn: 1, deckSize: 40 },
+};
+const GAME_MODES = Object.keys(GAME_MODE_PRESETS);
 
 const inputClass =
   "rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30";
@@ -35,12 +41,8 @@ export default function RoomPage({ token, user, joinGameId, onStart, onExit }) {
   }, [onStart]);
 
   const [settings, setSettings] = useState({
-    startingLife: 20,
-    mode: GAME_MODES[0],
-    startingMana: 0,
-    maxMana: 10,
-    manaPerTurn: 1,
-    numberOfPlayers: 2,
+    mode: "Duel",
+    ...GAME_MODE_PRESETS.Duel,
   });
   const settingsRef = useRef(settings);
   useEffect(() => {
@@ -111,6 +113,7 @@ export default function RoomPage({ token, user, joinGameId, onStart, onExit }) {
       startingMana: game.starting_mana,
       maxMana: game.max_mana,
       manaPerTurn: game.mana_per_turn,
+      deckSize: game.deck_size,
     }));
     setSettingsReady(true);
   }, [game, settingsReady]);
@@ -131,6 +134,7 @@ export default function RoomPage({ token, user, joinGameId, onStart, onExit }) {
     settings.startingMana,
     settings.maxMana,
     settings.manaPerTurn,
+    settings.deckSize,
   ]);
 
   async function handleSelectDeck(deckId) {
@@ -148,6 +152,7 @@ export default function RoomPage({ token, user, joinGameId, onStart, onExit }) {
     setStarting(true);
     setError("");
     try {
+      await api.updateGameSettings(token, gameId, settings);
       await api.updateGameStatus(token, gameId, "ongoing");
       onStart(gameId);
     } catch (err) {
@@ -157,6 +162,10 @@ export default function RoomPage({ token, user, joinGameId, onStart, onExit }) {
   }
 
   function updateSetting(key, value) {
+    if (key === "mode") {
+      setSettings((prev) => ({ ...prev, mode: value, ...GAME_MODE_PRESETS[value] }));
+      return;
+    }
     setSettings((prev) => ({ ...prev, [key]: value }));
   }
 
@@ -337,6 +346,15 @@ export default function RoomPage({ token, user, joinGameId, onStart, onExit }) {
                 </option>
               ))}
             </select>
+          </Field>
+          <Field label="Nombre de cartes">
+            <input
+              type="number"
+              min="1"
+              value={settings.deckSize}
+              onChange={(e) => updateSetting("deckSize", Number(e.target.value))}
+              className={`w-24 ${inputClass}`}
+            />
           </Field>
         </div>
       </main>

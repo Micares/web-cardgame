@@ -6,6 +6,7 @@ import DeckBuilderPage from "./pages/DeckBuilderPage";
 import RoomPage from "./pages/RoomPage";
 import GamePage from "./pages/GamePage";
 import AdminPage from "./pages/AdminPage";
+import MatchmakingPage from "./pages/MatchmakingPage";
 
 function App() {
   const [token, setToken] = useState(() => localStorage.getItem("token"));
@@ -16,6 +17,7 @@ function App() {
   const [page, setPage] = useState("home");
   const [gameId, setGameId] = useState(null);
   const [joinGameId, setJoinGameId] = useState(null);
+  const [matchmakingMode, setMatchmakingMode] = useState(null);
   const [checkingActiveGame, setCheckingActiveGame] = useState(true);
 
   useEffect(() => {
@@ -95,6 +97,24 @@ function App() {
     );
   }
 
+  if (page === "matchmaking") {
+    return (
+      <MatchmakingPage
+        token={token}
+        mode={matchmakingMode}
+        onMatchFound={(id) => {
+          setMatchmakingMode(null);
+          setGameId(id);
+          setPage("game");
+        }}
+        onCancel={() => {
+          setMatchmakingMode(null);
+          setPage("home");
+        }}
+      />
+    );
+  }
+
   if (page === "game") {
     return (
       <GamePage
@@ -123,6 +143,10 @@ function App() {
       onJoinRoom={(id) => {
         setJoinGameId(id);
         setPage("room");
+      }}
+      onStartMatchmaking={(mode) => {
+        setMatchmakingMode(mode);
+        setPage("matchmaking");
       }}
     />
   );

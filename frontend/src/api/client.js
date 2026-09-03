@@ -107,4 +107,12 @@ export const api = {
         deck_size: settings.deckSize,
       },
     }),
+
+  // Matchmaking: preset-rules queues (mode is "duel" or "assembly"), no
+  // customization - see RoomPage.jsx's GAME_MODE_PRESETS for the same values
+  // used when creating a game manually.
+  joinMatchmaking: (token, mode, deckId) =>
+    request("/matchmaking/join", { method: "POST", token, body: { mode, deck_id: deckId } }),
+  leaveMatchmaking: (token) => request("/matchmaking/leave", { method: "POST", token }),
+  getMatchmakingStatus: (token) => request("/matchmaking/status", { token }),
 };

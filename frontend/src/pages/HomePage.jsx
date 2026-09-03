@@ -3,9 +3,17 @@ import Drawer from "../components/Drawer";
 import ParallaxBackground from "../components/ParallaxBackground";
 import GuildPoster from "../components/GuildPoster";
 import GameLogo3D from "../components/GameLogo3D";
-import { Layers, Megaphone, ShieldCheck, Swords } from "lucide-react";
+import { Layers, Megaphone, ShieldCheck, Swords, Users } from "lucide-react";
 
-export default function HomePage({ user, onLogout, onOpenDeckBuilder, onOpenAdmin, onCreateRoom, onJoinRoom }) {
+export default function HomePage({
+  user,
+  onLogout,
+  onOpenDeckBuilder,
+  onOpenAdmin,
+  onCreateRoom,
+  onJoinRoom,
+  onStartMatchmaking,
+}) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [joinId, setJoinId] = useState("");
 
@@ -45,6 +53,30 @@ export default function HomePage({ user, onLogout, onOpenDeckBuilder, onOpenAdmi
       </header>
 
       <main className="relative z-10 mx-auto max-w-5xl px-4 py-8 sm:py-10">
+        <div className="mb-8 grid gap-4 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => onStartMatchmaking("duel")}
+            className="flex appearance-none items-center gap-3 rounded-2xl border border-indigo-400/30 bg-gradient-to-br from-indigo-500/20 to-indigo-500/5 px-6 py-5 text-left transition hover:border-indigo-400 hover:from-indigo-500/30"
+          >
+            <Swords className="h-8 w-8 flex-shrink-0 text-indigo-300" />
+            <div>
+              <p className="text-base font-bold text-white">Duel</p>
+              <p className="text-xs text-white/60">Matchmaking 1v1 — trouve un adversaire de ton niveau</p>
+            </div>
+          </button>
+          <button
+            type="button"
+            onClick={() => onStartMatchmaking("assembly")}
+            className="flex appearance-none items-center gap-3 rounded-2xl border border-amber-400/30 bg-gradient-to-br from-amber-500/20 to-amber-500/5 px-6 py-5 text-left transition hover:border-amber-400 hover:from-amber-500/30"
+          >
+            <Users className="h-8 w-8 flex-shrink-0 text-amber-300" />
+            <div>
+              <p className="text-base font-bold text-white">Assembly</p>
+              <p className="text-xs text-white/60">Matchmaking 4 joueurs — la mêlée complète</p>
+            </div>
+          </button>
+        </div>
 
         <div className="grid gap-10 pt-2 sm:grid-cols-2">
           <GuildPoster
