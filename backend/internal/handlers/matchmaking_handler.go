@@ -1,0 +1,265 @@
+package handlers
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"sort"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/Micares/web-cardgame/internal/middleware"
+)
+
+type MatchmakingMode string
+
+const (
+	MatchmakingDuel     MatchmakingMode = "duel"
+	MatchmakingAssembly MatchmakingMode = "assembly"
+)
+
+type matchmakingModeSettings struct {
+	NumberOfPlayers int32
+	StartingLife    int32
+	StartingMana    int32
+	MaxMana         int32
+	ManaPerTurn     int32
+	DeckSize        int32
+}
+
+var matchmakingSettings = map[MatchmakingMode]matchmakingModeSettings{
+	MatchmakingDuel:     {NumberOfPlayers: 2, StartingLife: 30, StartingMana: 3, MaxMana: 10, ManaPerTurn: 1, DeckSize: 40},
+	MatchmakingAssembly: {NumberOfPlayers: 4, StartingLife: 40, StartingMana: 3, MaxMana: 15, ManaPerTurn: 1, DeckSize: 60},
+}
+
+type queueEntry struct {
+	userID   int64
+	deckID   int64
+	elo      int32
+	joinedAt time.Time
+}
+
+type Matchmaker struct {
+	mu      sync.Mutex
+	queues  map[MatchmakingMode][]*queueEntry
+	results map[int64]int64 // userID -> matched game ID
+}
+
+func NewMatchmaker() *Matchmaker {
+	return &Matchmaker{
+		queues:  make(map[MatchmakingMode][]*queueEntry),
+		results: make(map[int64]int64),
+	}
+}
+
+func (m *Matchmaker) join(mode MatchmakingMode, e *queueEntry) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for md, entries := range m.queues {
+		for i, existing := range entries {
+			if existing.userID == e.userID {
+				m.queues[md] = append(entries[:i], entries[i+1:]...)
+				break
+			}
+		}
+	}
+	m.queues[mode] = append(m.queues[mode], e)
+}
+
+func (m *Matchmaker) leave(userID int64) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for mode, entries := range m.queues {
+		for i, e := range entries {
+			if e.userID == userID {
+				m.queues[mode] = append(entries[:i], entries[i+1:]...)
+				return
+			}
+		}
+	}
+}
+
+func (m *Matchmaker) isQueued(userID int64) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, entries := range m.queues {
+		for _, e := range entries {
+			if e.userID == userID {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (m *Matchmaker) takeResult(userID int64) (int64, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	gameID, ok := m.results[userID]
+	if ok {
+		delete(m.results, userID)
+	}
+	return gameID, ok
+}
+
+func (m *Matchmaker) popGroup(mode MatchmakingMode, n int) []*queueEntry {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	entries := m.queues[mode]
+	if len(entries) < n {
+		return nil
+	}
+	sort.Slice(entries, func(i, j int) bool { return entries[i].elo < entries[j].elo })
+	group := append([]*queueEntry(nil), entries[:n]...)
+	m.queues[mode] = entries[n:]
+	return group
+}
+
+func (m *Matchmaker) recordResult(entries []*queueEntry, gameID int64) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, e := range entries {
+		m.results[e.userID] = gameID
+	}
+}
+
+type joinMatchmakingRequest struct {
+	Mode   string `json:"mode"`
+	DeckID int64  `json:"deck_id"`
+}
+
+func (h *GameHandler) JoinMatchmaking(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	var req joinMatchmakingRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+	mode := MatchmakingMode(req.Mode)
+	settings, ok := matchmakingSettings[mode]
+	if !ok {
+		http.Error(w, `mode must be "duel" or "assembly"`, http.StatusBadRequest)
+		return
+	}
+
+	deck, err := h.repo.GetDeck(req.DeckID)
+	if err != nil {
+		http.Error(w, "deck not found", http.StatusNotFound)
+		return
+	}
+	if deck.UserID != userID {
+		http.Error(w, "forbidden: not your deck", http.StatusForbidden)
+		return
+	}
+	if deck.Type != string(mode) {
+		http.Error(w, fmt.Sprintf("deck must be of type %q for this mode", mode), http.StatusBadRequest)
+		return
+	}
+	rows, err := h.repo.ListCardsByDeck(req.DeckID)
+	if err != nil {
+		http.Error(w, "server error", http.StatusInternalServerError)
+		return
+	}
+	var total int32
+	for _, row := range rows {
+		total += row.Quantity
+	}
+	if total != settings.DeckSize {
+		http.Error(w, fmt.Sprintf("deck must have exactly %d cards, has %d", settings.DeckSize, total), http.StatusBadRequest)
+		return
+	}
+
+	user, err := h.repo.GetUserByID(userID)
+	if err != nil {
+		http.Error(w, "server error", http.StatusInternalServerError)
+		return
+	}
+
+	h.matchmaker.join(mode, &queueEntry{userID: userID, deckID: req.DeckID, elo: user.Elo, joinedAt: time.Now()})
+	h.tryMatch(mode)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]bool{"queued": true})
+}
+
+func (h *GameHandler) LeaveMatchmaking(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	h.matchmaker.leave(userID)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+type matchmakingStatusResponse struct {
+	InQueue bool   `json:"in_queue"`
+	GameID  *int64 `json:"game_id,omitempty"`
+}
+
+func (h *GameHandler) MatchmakingStatus(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	resp := matchmakingStatusResponse{}
+	if gameID, ok := h.matchmaker.takeResult(userID); ok {
+		resp.GameID = &gameID
+	} else {
+		resp.InQueue = h.matchmaker.isQueued(userID)
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(resp)
+}
+
+func (h *GameHandler) tryMatch(mode MatchmakingMode) {
+	settings := matchmakingSettings[mode]
+	for {
+		group := h.matchmaker.popGroup(mode, int(settings.NumberOfPlayers))
+		if group == nil {
+			return
+		}
+		gameID, err := h.createMatchedGame(mode, settings, group)
+		if err != nil {
+			log.Printf("matchmaking: could not start %s match: %v", mode, err)
+			continue
+		}
+		h.matchmaker.recordResult(group, gameID)
+	}
+}
+
+func (h *GameHandler) createMatchedGame(mode MatchmakingMode, settings matchmakingModeSettings, group []*queueEntry) (int64, error) {
+	game, err := h.repo.CreateGame(settings.NumberOfPlayers, settings.StartingLife, settings.StartingMana, settings.MaxMana, settings.ManaPerTurn, settings.DeckSize)
+	if err != nil {
+		return 0, fmt.Errorf("create game: %w", err)
+	}
+	h.hub.CreateRoom(strconv.FormatInt(game.ID, 10))
+
+	for i, e := range group {
+		if _, err := h.repo.AddPlayerToGame(game.ID, e.userID, int32(i+1)); err != nil {
+			return 0, fmt.Errorf("add player %d: %w", e.userID, err)
+		}
+		if _, err := h.repo.SetPlayerDeck(game.ID, e.userID, e.deckID); err != nil {
+			return 0, fmt.Errorf("set deck for player %d: %w", e.userID, err)
+		}
+	}
+
+	players, err := h.repo.GetPlayersByGame(game.ID)
+	if err != nil {
+		return 0, fmt.Errorf("load players: %w", err)
+	}
+	if err := h.startGame(game, players); err != nil {
+		return 0, fmt.Errorf("start game: %w", err)
+	}
+	if _, err := h.repo.UpdateGameStatus(game.ID, "ongoing"); err != nil {
+		return 0, fmt.Errorf("update status: %w", err)
+	}
+	return game.ID, nil
+}

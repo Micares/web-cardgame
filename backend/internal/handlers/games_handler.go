@@ -107,12 +107,13 @@ func toPlayerWithUsername(p db.GetPlayersByGameRow) playerWithUsername {
 }
 
 type GameHandler struct {
-	repo repository.Repository
-	hub  *ws.Hub
+	repo       repository.Repository
+	hub        *ws.Hub
+	matchmaker *Matchmaker
 }
 
 func NewGameHandler(repo repository.Repository, hub *ws.Hub) *GameHandler {
-	return &GameHandler{repo: repo, hub: hub}
+	return &GameHandler{repo: repo, hub: hub, matchmaker: NewMatchmaker()}
 }
 
 // cardCatalog adapts the repository to a game.CatalogCardProvider so effects
