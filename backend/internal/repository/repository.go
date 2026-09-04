@@ -75,4 +75,17 @@ type Repository interface {
 	RemoveKeywordFromCard(cardID, keywordID int64) error
 	ListKeywordsByCard(cardID int64) ([]db.Keyword, error)
 	ListCardsByKeyword(keywordID int64) ([]db.Card, error)
+
+	// Friendship operations
+	CreateFriendRequest(requesterID, targetID int64) (db.Friendship, error)
+	GetFriendship(userA, userB int64) (db.Friendship, error)
+	AcceptFriendRequest(requesterID, accepterID int64) (db.Friendship, error)
+	DeleteFriendship(userA, userB int64) error
+	ListFriendshipsWithUsers(userID int64) ([]db.ListFriendshipsWithUsersRow, error)
+	GetUserByUsername(username string) (db.User, error)
+	SearchUsersByUsername(pattern string, excludeUserID int64) ([]db.SearchUsersByUsernameRow, error)
+
+	// Message operations
+	CreateMessage(senderID, recipientID int64, content string) (db.Message, error)
+	ListConversation(userA, userB int64, limit int32) ([]db.Message, error)
 }

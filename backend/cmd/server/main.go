@@ -47,6 +47,8 @@ func main() {
 	deckHandler := handlers.NewDeckHandler(repo)
 	keywordHandler := handlers.NewKeywordHandler(repo)
 	effectHandler := handlers.NewEffectHandler(repo)
+	friendHandler := handlers.NewFriendHandler(repo)
+	messageHandler := handlers.NewMessageHandler(repo)
 
 	hub := game.NewHub(repo)
 	go hub.Run()
@@ -73,6 +75,7 @@ func main() {
 	http.Handle("GET /effects", middleware.Chain(http.HandlerFunc(effectHandler.ListEffects), cors))
 
 	http.Handle("GET /ws/{id_room}", middleware.Chain(http.HandlerFunc(wsHandler.ServeWS), cors))
+	http.Handle("GET /ws/me", middleware.Chain(http.HandlerFunc(wsHandler.ServeChatWS), cors))
 
 	// Routes protégées (CORS puis JWT)
 	http.Handle("POST /cards/create", middleware.Chain(
@@ -145,6 +148,29 @@ func main() {
 	))
 	http.Handle("DELETE /decks/{id}/cards/{card_id}", middleware.Chain(
 		http.HandlerFunc(deckHandler.RemoveCard), cors, middleware.AuthMiddleware,
+	))
+
+	http.Handle("GET /friends", middleware.Chain(
+		http.HandlerFunc(friendHandler.ListFriends), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("GET /friends/requests", middleware.Chain(
+		http.HandlerFunc(friendHandler.ListFriendRequests), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("POST /friends/requests", middleware.Chain(
+		http.HandlerFunc(friendHandler.SendFriendRequest), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("POST /friends/requests/{user_id}/accept", middleware.Chain(
+		http.HandlerFunc(friendHandler.AcceptFriendRequest), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("DELETE /friends/{user_id}", middleware.Chain(
+		http.HandlerFunc(friendHandler.RemoveFriend), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("GET /users/search", middleware.Chain(
+		http.HandlerFunc(friendHandler.SearchUsers), cors, middleware.AuthMiddleware,
+	))
+
+	http.Handle("GET /messages/{user_id}", middleware.Chain(
+		http.HandlerFunc(messageHandler.ListConversation), cors, middleware.AuthMiddleware,
 	))
 
 	if err := http.ListenAndServe(":"+port, nil); err != nil {

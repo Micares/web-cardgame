@@ -34,6 +34,17 @@ func (r *PostgresRepository) GetUserByEmail(email string) (db.User, error) {
 	return r.queries.GetUserByEmail(context.Background(), email)
 }
 
+func (r *PostgresRepository) GetUserByUsername(username string) (db.User, error) {
+	return r.queries.GetUserByUsername(context.Background(), username)
+}
+
+func (r *PostgresRepository) SearchUsersByUsername(pattern string, excludeUserID int64) ([]db.SearchUsersByUsernameRow, error) {
+	return r.queries.SearchUsersByUsername(context.Background(), db.SearchUsersByUsernameParams{
+		Username: pattern,
+		ID:       excludeUserID,
+	})
+}
+
 func (r *PostgresRepository) UpdateUser(id int64, username, email string) (db.User, error) {
 	return r.queries.UpdateUser(context.Background(), db.UpdateUserParams{
 		ID:       id,
@@ -325,4 +336,56 @@ func (r *PostgresRepository) ListKeywordsByCard(cardID int64) ([]db.Keyword, err
 
 func (r *PostgresRepository) ListCardsByKeyword(keywordID int64) ([]db.Card, error) {
 	return r.queries.ListCardsByKeyword(context.Background(), keywordID)
+}
+
+// Friendships
+
+func (r *PostgresRepository) CreateFriendRequest(requesterID, targetID int64) (db.Friendship, error) {
+	return r.queries.CreateFriendRequest(context.Background(), db.CreateFriendRequestParams{
+		UserID1: requesterID,
+		UserID2: targetID,
+	})
+}
+
+func (r *PostgresRepository) GetFriendship(userA, userB int64) (db.Friendship, error) {
+	return r.queries.GetFriendship(context.Background(), db.GetFriendshipParams{
+		UserA: userA,
+		UserB: userB,
+	})
+}
+
+func (r *PostgresRepository) AcceptFriendRequest(requesterID, accepterID int64) (db.Friendship, error) {
+	return r.queries.AcceptFriendRequest(context.Background(), db.AcceptFriendRequestParams{
+		UserID1: requesterID,
+		UserID2: accepterID,
+	})
+}
+
+func (r *PostgresRepository) DeleteFriendship(userA, userB int64) error {
+	return r.queries.DeleteFriendship(context.Background(), db.DeleteFriendshipParams{
+		UserA: userA,
+		UserB: userB,
+	})
+}
+
+func (r *PostgresRepository) ListFriendshipsWithUsers(userID int64) ([]db.ListFriendshipsWithUsersRow, error) {
+	return r.queries.ListFriendshipsWithUsers(context.Background(), userID)
+}
+
+// Messages
+
+func (r *PostgresRepository) CreateMessage(senderID, recipientID int64, content string) (db.Message, error) {
+	return r.queries.CreateMessage(context.Background(), db.CreateMessageParams{
+		SenderID:    senderID,
+		RecipientID: recipientID,
+		Content:     content,
+	})
+}
+
+func (r *PostgresRepository) ListConversation(userA, userB int64, limit int32) ([]db.Message, error) {
+	return r.queries.ListConversation(context.Background(), db.ListConversationParams{
+		UserA:    userA,
+		UserB:    userB,
+		RowLimit: limit,
+	})
 }
