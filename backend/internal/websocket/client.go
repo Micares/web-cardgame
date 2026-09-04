@@ -2,12 +2,19 @@ package websocket
 
 import (
 	"log"
+	"strconv"
 	"sync"
 	"time"
 
 	"github.com/Micares/web-cardgame/internal/repository"
 	"github.com/gorilla/websocket"
 )
+
+// PersonalRoomID names the per-user room a chat connection joins - not tied
+// to any game, created on demand the first time a user opens the chat.
+func PersonalRoomID(userID int64) string {
+	return "user:" + strconv.FormatInt(userID, 10)
+}
 
 const (
 	// Time allowed to write a message to the client

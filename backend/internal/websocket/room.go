@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"log"
 	"strconv"
+	"strings"
 
 	"github.com/Micares/web-cardgame/internal/elo"
 	"github.com/Micares/web-cardgame/internal/game"
+	"github.com/Micares/web-cardgame/internal/models"
 	"github.com/Micares/web-cardgame/internal/repository"
 )
 
@@ -189,6 +191,11 @@ func (r *Room) handleRaw(sender *Client, raw []byte) {
 }
 
 func (r *Room) handleMessage(sender *Client, msg Message) {
+	if msg.Type == MsgChatMessage {
+		r.handleChatMessage(sender, msg)
+		return
+	}
+
 	if r.state == nil {
 		r.sendError(sender, "game has not started yet")
 		return
@@ -268,6 +275,55 @@ func (r *Room) handleMessage(sender *Client, msg Message) {
 
 	default:
 		r.sendError(sender, "unknown message type")
+	}
+}
+
+const maxChatMessageLength = 2000
+
+func (r *Room) handleChatMessage(sender *Client, msg Message) {
+	var payload ChatMessagePayload
+	if err := json.Unmarshal(msg.Payload, &payload); err != nil {
+		r.sendError(sender, "invalid chat_message payload")
+		return
+	}
+	content := strings.TrimSpace(payload.Content)
+	if content == "" || len(content) > maxChatMessageLength {
+		r.sendError(sender, "invalid message content")
+		return
+	}
+	if r.repo == nil {
+		r.sendError(sender, "chat unavailable")
+		return
+	}
+
+	friendship, err := r.repo.GetFriendship(sender.userID, payload.RecipientID)
+	if err != nil || friendship.Status != "accepted" {
+		r.sendError(sender, "you are not friends with this user")
+		return
+	}
+
+	saved, err := r.repo.CreateMessage(sender.userID, payload.RecipientID, content)
+	if err != nil {
+		r.sendError(sender, "could not send message")
+		return
+	}
+
+	resp := Response{Type: MsgChatMessage, Payload: models.Message{
+		ID:          saved.ID,
+		SenderID:    saved.SenderID,
+		RecipientID: saved.RecipientID,
+		Content:     saved.Content,
+		CreatedAt:   saved.CreatedAt,
+	}}
+	data, err := json.Marshal(resp)
+	if err != nil {
+		log.Printf("[room %s] failed to marshal chat_message: %v", r.ID, err)
+		return
+	}
+
+	r.broadcastRaw(data)
+	if recipientRoom, ok := sender.hub.GetRoom(PersonalRoomID(payload.RecipientID)); ok {
+		recipientRoom.SendTo(payload.RecipientID, data)
 	}
 }
 

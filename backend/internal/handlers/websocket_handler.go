@@ -15,8 +15,6 @@ type WebSocketHandler struct {
 	upgrader websocket.Upgrader
 }
 
-//TODO [KAN-12]: add handler for reconnecting to a room after a disconnect, so the player can resume the game without losing progress.
-
 // NewWebSocketHandler builds the handler. allowedOrigins restricts the WS handshake's
 // Origin header the same way middleware.NewCORSMiddleware restricts REST calls; an
 // empty list falls back to allowing any origin (dev-friendly default).
@@ -61,6 +59,28 @@ func (h *WebSocketHandler) ServeWS(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "room not found", http.StatusNotFound)
 		return
 	}
+	conn, err := h.upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		log.Printf("websocket upgrade error: %v", err)
+		return
+	}
+
+	h.hub.Connect(conn, userID, roomID)
+}
+
+// ServeChatWS connects the authenticated user to their personal chat room,
+// creating it on first connect (unlike game rooms, which must already exist
+// - a chat room has no game.State and isn't tied to a room ID from the URL).
+func (h *WebSocketHandler) ServeChatWS(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromRequest(r)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	roomID := ws.PersonalRoomID(userID)
+	h.hub.CreateRoom(roomID)
+
 	conn, err := h.upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		log.Printf("websocket upgrade error: %v", err)

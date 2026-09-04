@@ -16,6 +16,7 @@ const (
 	MsgGameOver      MessageType = "game_over"
 	MsgChangePhase   MessageType = "change_phase"
 	MsgForfeit       MessageType = "forfeit"
+	MsgChatMessage   MessageType = "chat_message"
 )
 
 type Message struct {
@@ -47,4 +48,9 @@ type DeclareBlockPayload struct {
 type BlockPair struct {
 	AttackerCardID int64 `json:"attacker_card_id"`
 	BlockerCardID  int64 `json:"blocker_card_id"`
+}
+
+type ChatMessagePayload struct {
+	RecipientID int64  `json:"recipient_id"`
+	Content     string `json:"content"`
 }
