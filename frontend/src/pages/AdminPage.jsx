@@ -42,7 +42,54 @@ const EMPTY_NEW_EFFECT = {
   trigger: TRIGGERS[0],
   target_selector: TARGET_SELECTORS[0],
   order_index: 0,
-  params: "{}",
+  params: {},
+};
+
+const STAT_OPTIONS = ["attack", "defense"];
+const FALLBACK_KEYWORDS = ["taunt", "charge", "windfury", "stealth", "poisonous", "frozen"];
+
+const EFFECT_PARAM_FIELDS = {
+  deal_damage: [{ key: "amount", label: "Dégâts", type: "number", default: 0 }],
+  destroy: [],
+  heal: [{ key: "amount", label: "Points de vie restaurés", type: "number", default: 0 }],
+  draw_card: [{ key: "count", label: "Nombre de cartes", type: "number", default: 1 }],
+  gain_mana: [{ key: "amount", label: "Mana gagné", type: "number", default: 0 }],
+  discard: [{ key: "count", label: "Nombre de cartes", type: "number", default: 1 }],
+  mill: [{ key: "count", label: "Nombre de cartes", type: "number", default: 1 }],
+  buff_stat: [
+    { key: "stat", label: "Statistique", type: "select", options: STAT_OPTIONS, default: "attack" },
+    { key: "amount", label: "Bonus", type: "number", default: 0 },
+    { key: "duration", label: "Durée (tours)", type: "number", default: 1 },
+  ],
+  set_stat: [
+    { key: "stat", label: "Statistique", type: "select", options: STAT_OPTIONS, default: "attack" },
+    { key: "value", label: "Valeur", type: "number", default: 0 },
+  ],
+  summon: [
+    { key: "count", label: "Nombre", type: "number", default: 1 },
+    { key: "card_ref", label: "Carte à invoquer", type: "card", default: undefined },
+  ],
+  return_to_hand: [],
+  transform: [{ key: "card_ref", label: "Se transforme en", type: "card", default: null }],
+  grant_keyword: [
+    { key: "keyword", label: "Mot-clé", type: "keyword", default: "" },
+    { key: "duration", label: "Durée (tours)", type: "number", default: 1 },
+  ],
+  prevent_damage: [
+    {
+      key: "amount",
+      label: "Dégâts empêchés",
+      type: "number",
+      default: undefined,
+      allowEmpty: true,
+      emptyPlaceholder: "Vide = tous",
+    },
+    { key: "duration", label: "Durée (tours)", type: "number", default: 1 },
+  ],
+  silence: [],
+  deal_damage_to_player: [{ key: "amount", label: "Dégâts", type: "number", default: 0 }],
+  steal_control: [],
+  copy_card: [],
 };
 
 const PREVIEW_DEBOUNCE_MS = 200;
@@ -197,7 +244,7 @@ export default function AdminPage({ token, onBack }) {
       trigger: ce.trigger,
       target_selector: ce.target_selector,
       order_index: ce.order_index,
-      params: ce.params ? JSON.stringify(ce.params) : "{}",
+      params: ce.params ?? {},
     });
     setError("");
   }
@@ -207,16 +254,28 @@ export default function AdminPage({ token, onBack }) {
     setNewEffect(EMPTY_NEW_EFFECT);
   }
 
+  function selectEffect(effectIdStr) {
+    const catalogEffect = effects.find((eff) => String(eff.id) === effectIdStr);
+    const fields = EFFECT_PARAM_FIELDS[catalogEffect?.name] ?? [];
+    const defaults = {};
+    fields.forEach((f) => {
+      if (f.default !== undefined) defaults[f.key] = f.default;
+    });
+    setNewEffect((p) => ({ ...p, effect_id: effectIdStr, params: defaults }));
+  }
+
+  function updateEffectParam(key, value) {
+    setNewEffect((p) => {
+      const params = { ...p.params };
+      if (value === undefined) delete params[key];
+      else params[key] = value;
+      return { ...p, params };
+    });
+  }
+
   function stageSaveEffect(e) {
     e.preventDefault();
     if (!newEffect.effect_id) return;
-    let parsedParams;
-    try {
-      parsedParams = JSON.parse(newEffect.params || "{}");
-    } catch {
-      setError("Les paramètres de l'effet doivent être un JSON valide.");
-      return;
-    }
     setError("");
     const catalogEffect = effects.find((eff) => eff.id === Number(newEffect.effect_id));
     const entry = {
@@ -227,7 +286,7 @@ export default function AdminPage({ token, onBack }) {
       trigger: newEffect.trigger,
       target_selector: newEffect.target_selector,
       order_index: Number(newEffect.order_index) || 0,
-      params: parsedParams,
+      params: newEffect.params ?? {},
     };
     setLocalEffects((prev) => {
       const idx = prev.findIndex((eff) => eff.card_effect_id === entry.card_effect_id);
@@ -308,6 +367,9 @@ export default function AdminPage({ token, onBack }) {
 
   const grantedKeywordIds = new Set(localKeywords.map((k) => k.id));
   const availableKeywords = keywords.filter((k) => !grantedKeywordIds.has(k.id));
+
+  const selectedCatalogEffect = effects.find((eff) => String(eff.id) === newEffect.effect_id);
+  const effectParamFields = EFFECT_PARAM_FIELDS[selectedCatalogEffect?.name] ?? [];
 
   // What the live preview renders
   const debouncedForm = useDebounced(form, PREVIEW_DEBOUNCE_MS);
@@ -620,7 +682,7 @@ export default function AdminPage({ token, onBack }) {
                 <div className="grid grid-cols-2 gap-2">
                   <select
                     value={newEffect.effect_id}
-                    onChange={(e) => setNewEffect((p) => ({ ...p, effect_id: e.target.value }))}
+                    onChange={(e) => selectEffect(e.target.value)}
                     className="col-span-2 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
                   >
                     <option value="">Choisir un effet…</option>
@@ -630,6 +692,12 @@ export default function AdminPage({ token, onBack }) {
                       </option>
                     ))}
                   </select>
+
+                  {selectedCatalogEffect?.description && (
+                    <p className="col-span-2 -mt-1 text-[0.65rem] text-white/40">
+                      {selectedCatalogEffect.description}
+                    </p>
+                  )}
 
                   <select
                     value={newEffect.trigger}
@@ -660,16 +728,89 @@ export default function AdminPage({ token, onBack }) {
                     placeholder="Ordre"
                     value={newEffect.order_index}
                     onChange={(e) => setNewEffect((p) => ({ ...p, order_index: e.target.value }))}
-                    className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
-                  />
-
-                  <input
-                    placeholder='Paramètres JSON, ex: {"amount":3}'
-                    value={newEffect.params}
-                    onChange={(e) => setNewEffect((p) => ({ ...p, params: e.target.value }))}
-                    className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 font-mono text-xs text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
+                    className="col-span-2 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
                   />
                 </div>
+
+                {newEffect.effect_id && (
+                  <div className="flex flex-col gap-2 border-t border-white/10 pt-2">
+                    <h6 className="text-[0.65rem] font-semibold uppercase tracking-widest text-white/40">
+                      Paramètres
+                    </h6>
+                    {effectParamFields.length === 0 && (
+                      <p className="text-xs text-white/40">Cet effet n'a pas de paramètre.</p>
+                    )}
+                    <div className="grid grid-cols-2 gap-2">
+                      {effectParamFields.map((field) => (
+                        <Field key={field.key} label={field.label}>
+                          {field.type === "select" && (
+                            <select
+                              value={newEffect.params?.[field.key] ?? field.default ?? ""}
+                              onChange={(e) => updateEffectParam(field.key, e.target.value)}
+                              className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
+                            >
+                              {field.options.map((o) => (
+                                <option key={o} value={o}>
+                                  {o}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+
+                          {field.type === "keyword" && (
+                            <select
+                              value={newEffect.params?.[field.key] ?? ""}
+                              onChange={(e) => updateEffectParam(field.key, e.target.value)}
+                              className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
+                            >
+                              <option value="">Choisir un mot-clé…</option>
+                              {(keywords.length > 0 ? keywords.map((k) => k.name) : FALLBACK_KEYWORDS).map((name) => (
+                                <option key={name} value={name}>
+                                  {name}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+
+                          {field.type === "card" && (
+                            <select
+                              value={newEffect.params?.[field.key] ?? ""}
+                              onChange={(e) =>
+                                updateEffectParam(field.key, e.target.value ? Number(e.target.value) : undefined)
+                              }
+                              className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
+                            >
+                              <option value="">Choisir une carte…</option>
+                              {cards.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {c.name}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+
+                          {field.type === "number" && (
+                            <input
+                              type="number"
+                              placeholder={field.allowEmpty ? field.emptyPlaceholder : undefined}
+                              value={newEffect.params?.[field.key] ?? ""}
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                if (raw === "") {
+                                  updateEffectParam(field.key, field.allowEmpty ? undefined : field.default ?? 0);
+                                } else {
+                                  updateEffectParam(field.key, Number(raw));
+                                }
+                              }}
+                              className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
+                            />
+                          )}
+                        </Field>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <button
                   type="button"
                   disabled={!newEffect.effect_id || saving}
