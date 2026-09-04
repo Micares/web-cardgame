@@ -142,6 +142,14 @@ type Keyword struct {
 	Description string
 }
 
+type Message struct {
+	ID          int64
+	SenderID    int64
+	RecipientID int64
+	Content     string
+	CreatedAt   time.Time
+}
+
 type User struct {
 	ID           int64
 	Username     string

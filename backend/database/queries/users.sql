@@ -11,6 +11,16 @@ WHERE email = $1;
 SELECT * FROM users
 WHERE id = $1;
 
+-- name: GetUserByUsername :one
+SELECT * FROM users
+WHERE username = $1;
+
+-- name: SearchUsersByUsername :many
+SELECT id, username FROM users
+WHERE username ILIKE $1 AND id <> $2
+ORDER BY username
+LIMIT 20;
+
 -- name: UpdateUser :one
 UPDATE users
 SET username = $2, email = $3

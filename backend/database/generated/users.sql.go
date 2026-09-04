@@ -89,6 +89,67 @@ func (q *Queries) GetUserByID(ctx context.Context, id int64) (User, error) {
 	return i, err
 }
 
+const getUserByUsername = `-- name: GetUserByUsername :one
+SELECT id, username, email, password_hash, created_at, role, elo, money FROM users
+WHERE username = $1
+`
+
+func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User, error) {
+	row := q.db.QueryRowContext(ctx, getUserByUsername, username)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.Email,
+		&i.PasswordHash,
+		&i.CreatedAt,
+		&i.Role,
+		&i.Elo,
+		&i.Money,
+	)
+	return i, err
+}
+
+const searchUsersByUsername = `-- name: SearchUsersByUsername :many
+SELECT id, username FROM users
+WHERE username ILIKE $1 AND id <> $2
+ORDER BY username
+LIMIT 20
+`
+
+type SearchUsersByUsernameParams struct {
+	Username string
+	ID       int64
+}
+
+type SearchUsersByUsernameRow struct {
+	ID       int64
+	Username string
+}
+
+func (q *Queries) SearchUsersByUsername(ctx context.Context, arg SearchUsersByUsernameParams) ([]SearchUsersByUsernameRow, error) {
+	rows, err := q.db.QueryContext(ctx, searchUsersByUsername, arg.Username, arg.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SearchUsersByUsernameRow
+	for rows.Next() {
+		var i SearchUsersByUsernameRow
+		if err := rows.Scan(&i.ID, &i.Username); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateUser = `-- name: UpdateUser :one
 UPDATE users
 SET username = $2, email = $3
