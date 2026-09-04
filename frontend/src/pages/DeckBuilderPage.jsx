@@ -438,7 +438,8 @@ export default function DeckBuilderPage({ token, onBack }) {
             </div>
           </div>
 
-          <div className="flex flex-col rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-sm">
+          <div className="relative min-h-0">
+            <div className="absolute inset-0 flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-sm">
             <div className="mb-4 border-b border-white/10 pb-4">
               <h3 className="mb-2 text-sm font-semibold uppercase tracking-widest text-white/50">
                 Mes decks
@@ -509,7 +510,7 @@ export default function DeckBuilderPage({ token, onBack }) {
               </button>
             </div>
 
-            <ul className="flex flex-1 flex-col gap-1.5 overflow-y-auto">
+            <ul className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
               {Object.values(deckEntries).length === 0 && (
                 <li className="py-6 text-center text-sm text-white/40">
                   Cliquez sur une carte pour l'ajouter
@@ -561,6 +562,7 @@ export default function DeckBuilderPage({ token, onBack }) {
                 </li>
               ))}
             </ul>
+            </div>
           </div>
         </div>
       </main>
