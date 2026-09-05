@@ -133,6 +133,7 @@ function App() {
   return (
     <HomePage
       user={user}
+      token={token}
       onLogout={handleLogout}
       onOpenDeckBuilder={() => setPage("deckbuilder")}
       onOpenAdmin={user.role === "admin" ? () => setPage("admin") : undefined}

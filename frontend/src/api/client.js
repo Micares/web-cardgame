@@ -115,4 +115,15 @@ export const api = {
     request("/matchmaking/join", { method: "POST", token, body: { mode, deck_id: deckId } }),
   leaveMatchmaking: (token) => request("/matchmaking/leave", { method: "POST", token }),
   getMatchmakingStatus: (token) => request("/matchmaking/status", { token }),
+
+  listFriends: (token) => request("/friends", { token }),
+  listFriendRequests: (token) => request("/friends/requests", { token }),
+  sendFriendRequest: (token, username) =>
+    request("/friends/requests", { method: "POST", token, body: { username } }),
+  acceptFriendRequest: (token, userId) =>
+    request(`/friends/requests/${userId}/accept`, { method: "POST", token }),
+  removeFriend: (token, userId) => request(`/friends/${userId}`, { method: "DELETE", token }),
+  searchUsers: (token, query) => request(`/users/search?q=${encodeURIComponent(query)}`, { token }),
+
+  listMessages: (token, userId) => request(`/messages/${userId}`, { token }),
 };

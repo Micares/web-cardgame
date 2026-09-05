@@ -566,7 +566,7 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
       )}
       {zoomedCard && <CardZoomModal card={zoomedCard} onClose={() => setZoomedCard(null)} />}
 
-      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} user={user} onLogout={onLogout} />
+      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} user={user} token={token} onLogout={onLogout} />
     </div>
   );
 }

@@ -16,6 +16,9 @@ export default defineConfig({
       '/matchmaking': 'http://localhost:8080',
       '/keywords': 'http://localhost:8080',
       '/effects': 'http://localhost:8080',
+      '/friends': 'http://localhost:8080',
+      '/messages': 'http://localhost:8080',
+      '/users': 'http://localhost:8080',
       '/ws': {
         target: 'ws://localhost:8080',
         ws: true,

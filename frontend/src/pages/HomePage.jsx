@@ -7,6 +7,7 @@ import { Layers, Megaphone, ShieldCheck, Swords, Users } from "lucide-react";
 
 export default function HomePage({
   user,
+  token,
   onLogout,
   onOpenDeckBuilder,
   onOpenAdmin,
@@ -150,7 +151,7 @@ export default function HomePage({
         </div>
       </main>
 
-      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} user={user} onLogout={onLogout} />
+      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} user={user} token={token} onLogout={onLogout} />
     </div>
   );
 }
