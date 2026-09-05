@@ -102,7 +102,7 @@ func (q *Queries) ListCardEffectsByCard(ctx context.Context, cardID int64) ([]Li
 }
 
 const listCardsByEffect = `-- name: ListCardsByEffect :many
-SELECT c.id, c.name, c.description, c.card_type, c.rarity, c.attack, c.defense, c.mana_cost, c.illustration_url
+SELECT c.id, c.name, c.description, c.card_type, c.rarity, c.attack, c.defense, c.mana_cost, c.illustration_url, c.sound_url
 FROM card_effects ce
 JOIN cards c ON c.id = ce.card_id
 WHERE ce.effect_id = $1
@@ -128,6 +128,7 @@ func (q *Queries) ListCardsByEffect(ctx context.Context, effectID int64) ([]Card
 			&i.Defense,
 			&i.ManaCost,
 			&i.IllustrationUrl,
+			&i.SoundUrl,
 		); err != nil {
 			return nil, err
 		}

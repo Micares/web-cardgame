@@ -70,6 +70,7 @@ type Card struct {
 	Defense         int32
 	ManaCost        int32
 	IllustrationUrl sql.NullString
+	SoundUrl        sql.NullString
 }
 
 type CardEffect struct {

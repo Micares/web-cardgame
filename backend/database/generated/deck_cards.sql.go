@@ -30,7 +30,7 @@ func (q *Queries) AddCardToDeck(ctx context.Context, arg AddCardToDeckParams) (D
 }
 
 const listCardsByDeck = `-- name: ListCardsByDeck :many
-SELECT c.id, c.name, c.description, c.card_type, c.rarity, c.attack, c.defense, c.mana_cost, c.illustration_url, dc.quantity
+SELECT c.id, c.name, c.description, c.card_type, c.rarity, c.attack, c.defense, c.mana_cost, c.illustration_url, c.sound_url, dc.quantity
 FROM deck_cards dc
 JOIN cards c ON c.id = dc.card_id
 WHERE dc.deck_id = $1
@@ -47,6 +47,7 @@ type ListCardsByDeckRow struct {
 	Defense         int32
 	ManaCost        int32
 	IllustrationUrl sql.NullString
+	SoundUrl        sql.NullString
 	Quantity        int32
 }
 
@@ -69,6 +70,7 @@ func (q *Queries) ListCardsByDeck(ctx context.Context, deckID int64) ([]ListCard
 			&i.Defense,
 			&i.ManaCost,
 			&i.IllustrationUrl,
+			&i.SoundUrl,
 			&i.Quantity,
 		); err != nil {
 			return nil, err

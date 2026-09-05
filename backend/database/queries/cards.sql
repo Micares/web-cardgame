@@ -22,3 +22,9 @@ UPDATE cards
 SET illustration_url = $2
 WHERE id = $1
 RETURNING *;
+
+-- name: UpdateCardSound :one
+UPDATE cards
+SET sound_url = $2
+WHERE id = $1
+RETURNING *;

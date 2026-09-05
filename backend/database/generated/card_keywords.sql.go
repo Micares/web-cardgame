@@ -25,7 +25,7 @@ func (q *Queries) AddKeywordToCard(ctx context.Context, arg AddKeywordToCardPara
 }
 
 const listCardsByKeyword = `-- name: ListCardsByKeyword :many
-SELECT c.id, c.name, c.description, c.card_type, c.rarity, c.attack, c.defense, c.mana_cost, c.illustration_url
+SELECT c.id, c.name, c.description, c.card_type, c.rarity, c.attack, c.defense, c.mana_cost, c.illustration_url, c.sound_url
 FROM card_keywords ck
 JOIN cards c ON c.id = ck.card_id
 WHERE ck.keyword_id = $1
@@ -51,6 +51,7 @@ func (q *Queries) ListCardsByKeyword(ctx context.Context, keywordID int64) ([]Ca
 			&i.Defense,
 			&i.ManaCost,
 			&i.IllustrationUrl,
+			&i.SoundUrl,
 		); err != nil {
 			return nil, err
 		}
