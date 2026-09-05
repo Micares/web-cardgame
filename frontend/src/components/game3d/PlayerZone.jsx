@@ -16,6 +16,8 @@ import {
 } from "./layout";
 import { getGlowTexture } from "../blueprint/cardTextures";
 
+const ENGAGED_TILT = -Math.PI / 15;
+
 // One player's screen zone (their playmat): a full-bleed tinted rectangle
 // with their board cards, deck/graveyard piles and — for opponents — their
 // face-down hand. The local player's cards sit wherever they were dropped
@@ -162,10 +164,10 @@ export default function PlayerZone({
               card={card}
               images={images}
               position={[pos.x, pos.y, pos.z + (hovered ? 0.5 : 0)]}
-              rotation={[0, 0, card.engaged === false ? Math.PI / 2 : 0]}
+              rotation={[0, 0, card.engaged === false ? ENGAGED_TILT : 0]}
               scale={hovered ? scale * 1.05 : scale}
               glowColor={selected ? selectionColor : null}
-              dimmed={eliminated}
+              dimmed={eliminated || card.engaged === false}
               onPointerDown={
                 seat.isMe
                   ? (e) => {

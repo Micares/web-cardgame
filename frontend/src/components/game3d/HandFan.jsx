@@ -6,6 +6,7 @@ import { CARD_H, HAND_CARD_H, OPP_HAND_CARD_H, cardScale } from "./layout";
 
 const FAN_STEP = 0.085;
 const FAN_MAX_SPREAD = 0.55;
+const PLAYABLE_GLOW = "#4ade80";
 
 function fanTransforms(count, radius) {
   const step = count > 1 ? Math.min(FAN_STEP, FAN_MAX_SPREAD / (count - 1)) : 0;
@@ -42,6 +43,11 @@ export function LocalHand({ cards = [], images, canPlay, mana, onCardPress, drag
         const playable = canPlay && affordable;
         const isHovered = hovered === i && draggingIndex == null;
         const base = layout[i];
+        const lift = isHovered
+          ? viewport.height * 0.065
+          : playable
+            ? viewport.height * 0.03
+            : 0;
         return (
           <Card3D
             key={`${card.id}-${i}`}
@@ -49,12 +55,13 @@ export function LocalHand({ cards = [], images, canPlay, mana, onCardPress, drag
             images={images}
             position={[
               base.position[0],
-              base.position[1] + (isHovered ? viewport.height * 0.065 : 0),
+              base.position[1] + lift,
               base.position[2] + (isHovered ? 2 : 0),
             ]}
             rotation={[0, 0, isHovered ? 0 : base.rotationZ]}
             scale={isHovered ? scale * 1.28 : scale}
-            dimmed={canPlay && !affordable}
+            glowColor={playable ? PLAYABLE_GLOW : null}
+            dimmed={false}
             onPointerOver={(e) => {
               e.stopPropagation();
               setHovered(i);
