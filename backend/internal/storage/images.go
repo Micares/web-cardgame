@@ -97,12 +97,20 @@ func (s *ImageStore) ensureBucket(ctx context.Context) {
 		log.Println("storage: could not set bucket CORS:", err)
 	}
 }
-
-// UploadCardIllustration stores an image under a stable per-card key -
-// re-uploading replaces the previous illustration rather than accumulating
-// orphaned objects - and returns its public URL.
 func (s *ImageStore) UploadCardIllustration(
 	ctx context.Context, cardID int64, filename, contentType string, size int64, reader io.Reader,
+) (string, error) {
+	return s.uploadCardAsset(ctx, "cards", cardID, filename, contentType, size, reader)
+}
+
+func (s *ImageStore) UploadCardSound(
+	ctx context.Context, cardID int64, filename, contentType string, size int64, reader io.Reader,
+) (string, error) {
+	return s.uploadCardAsset(ctx, "card-sounds", cardID, filename, contentType, size, reader)
+}
+
+func (s *ImageStore) uploadCardAsset(
+	ctx context.Context, prefix string, cardID int64, filename, contentType string, size int64, reader io.Reader,
 ) (string, error) {
 	ext := filepath.Ext(filename)
 	if ext == "" {
@@ -110,7 +118,7 @@ func (s *ImageStore) UploadCardIllustration(
 			ext = exts[0]
 		}
 	}
-	key := fmt.Sprintf("cards/%d%s", cardID, ext)
+	key := fmt.Sprintf("%s/%d%s", prefix, cardID, ext)
 
 	_, err := s.client.PutObject(ctx, s.bucket, key, reader, size, minio.PutObjectOptions{ContentType: contentType})
 	if err != nil {

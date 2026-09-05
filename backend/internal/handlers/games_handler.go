@@ -394,6 +394,9 @@ func (h *GameHandler) expandDeck(rows []db.ListCardsByDeckRow) ([]models.Card, e
 		if row.IllustrationUrl.Valid {
 			card.IllustrationURL = row.IllustrationUrl.String
 		}
+		if row.SoundUrl.Valid {
+			card.SoundURL = row.SoundUrl.String
+		}
 		if err := loadCardAbilities(h.repo, &card); err != nil {
 			return nil, err
 		}

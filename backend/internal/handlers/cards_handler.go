@@ -30,6 +30,9 @@ func toModelCard(c db.Card) models.Card {
 	if c.IllustrationUrl.Valid {
 		card.IllustrationURL = c.IllustrationUrl.String
 	}
+	if c.SoundUrl.Valid {
+		card.SoundURL = c.SoundUrl.String
+	}
 	return card
 }
 
@@ -276,6 +279,66 @@ func (h *CardHandler) UploadCardIllustration(w http.ResponseWriter, r *http.Requ
 	card, err := h.repo.UpdateCardIllustration(cardID, url)
 	if err != nil {
 		http.Error(w, "could not save illustration", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(toModelCard(card))
+}
+
+// maxCardSoundBytes is the size limit for uploaded card sounds (8MB)
+const maxCardSoundBytes = 8 << 20
+
+// UploadCardSound stores a card's play sound in the same object store as the
+// illustrations and records its public URL on the card. Mirrors
+// UploadCardIllustration, but accepts audio/* instead of image/*.
+func (h *CardHandler) UploadCardSound(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if !h.isAdmin(userID) {
+		http.Error(w, "forbidden: admin only", http.StatusForbidden)
+		return
+	}
+	if h.imageStore == nil {
+		http.Error(w, "asset storage is not configured", http.StatusServiceUnavailable)
+		return
+	}
+
+	cardID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.Error(w, "invalid card id", http.StatusBadRequest)
+		return
+	}
+
+	if err := r.ParseMultipartForm(maxCardSoundBytes); err != nil {
+		http.Error(w, "upload too large or invalid", http.StatusBadRequest)
+		return
+	}
+	file, header, err := r.FormFile("sound")
+	if err != nil {
+		http.Error(w, "sound file is required", http.StatusBadRequest)
+		return
+	}
+	defer file.Close()
+
+	contentType := header.Header.Get("Content-Type")
+	if !strings.HasPrefix(contentType, "audio/") {
+		http.Error(w, "sound must be an audio file", http.StatusBadRequest)
+		return
+	}
+
+	url, err := h.imageStore.UploadCardSound(r.Context(), cardID, header.Filename, contentType, header.Size, file)
+	if err != nil {
+		http.Error(w, "could not upload sound", http.StatusInternalServerError)
+		return
+	}
+
+	card, err := h.repo.UpdateCardSound(cardID, url)
+	if err != nil {
+		http.Error(w, "could not save sound", http.StatusInternalServerError)
 		return
 	}
 

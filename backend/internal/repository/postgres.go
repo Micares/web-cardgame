@@ -106,6 +106,13 @@ func (r *PostgresRepository) UpdateCardIllustration(id int64, illustrationURL st
 	})
 }
 
+func (r *PostgresRepository) UpdateCardSound(id int64, soundURL string) (db.Card, error) {
+	return r.queries.UpdateCardSound(context.Background(), db.UpdateCardSoundParams{
+		ID:       id,
+		SoundUrl: sql.NullString{String: soundURL, Valid: soundURL != ""},
+	})
+}
+
 //Decks
 
 func (r *PostgresRepository) CreateDeck(userID int64, name string, deckType string) (db.Deck, error) {

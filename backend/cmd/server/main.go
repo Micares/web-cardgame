@@ -87,6 +87,9 @@ func main() {
 	http.Handle("POST /cards/{id}/illustration", middleware.Chain(
 		http.HandlerFunc(cardHandler.UploadCardIllustration), cors, middleware.AuthMiddleware,
 	))
+	http.Handle("POST /cards/{id}/sound", middleware.Chain(
+		http.HandlerFunc(cardHandler.UploadCardSound), cors, middleware.AuthMiddleware,
+	))
 	http.Handle("POST /cards/{id}/keywords", middleware.Chain(
 		http.HandlerFunc(cardHandler.AddCardKeyword), cors, middleware.AuthMiddleware,
 	))

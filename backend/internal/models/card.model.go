@@ -14,6 +14,7 @@ type Card struct {
 	Effects         []CardEffect `json:"effects,omitempty"`
 	Keywords        []Keyword    `json:"keywords,omitempty"`
 	IllustrationURL string       `json:"illustration_url,omitempty"`
+	SoundURL        string       `json:"sound_url,omitempty"`
 
 	// InstanceID identifies which card is in play
 	InstanceID    int64 `json:"instance_id,omitempty"`
