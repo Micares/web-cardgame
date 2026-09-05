@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { connectToGame } from "../api/socket";
 import { api } from "../api/client";
+import { useAudio } from "../audio/AudioProvider";
 import GameScene from "../components/game3d/GameScene";
 import ParallaxBackground from "../components/ParallaxBackground";
 import Drawer from "../components/Drawer";
@@ -101,6 +102,8 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
   const [viewingPile, setViewingPile] = useState(null); // { title, cards }
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
   const socketRef = useRef(null);
+  const { playCardSound } = useAudio();
+  const heardCardsRef = useRef(null);
 
   useEffect(() => {
     const socket = connectToGame(gameId, token);
@@ -125,6 +128,24 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
       })
       .catch(() => {});
   }, [token, gameId]);
+
+
+  useEffect(() => {
+    const players = state?.Players;
+    if (!players) return;
+    const seen = new Set();
+    const fresh = [];
+    for (const [pid, player] of Object.entries(players)) {
+      for (const card of player.Board ?? []) {
+        seen.add(card.instance_id);
+        if (Number(pid) !== user.id && heardCardsRef.current && !heardCardsRef.current.has(card.instance_id)) {
+          fresh.push(card);
+        }
+      }
+    }
+    if (heardCardsRef.current) fresh.forEach((card) => playCardSound(card));
+    heardCardsRef.current = seen;
+  }, [state, user.id, playCardSound]);
 
   // The server only broadcasts a bool (state.PendingAttack) plus flat
   // Pending*/attacker/defender/card-id fields — reshape into the nested
@@ -210,6 +231,7 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
   function handleCardDropped(card) {
     const pool = cardTargetPool(card);
     if (!pool) {
+      playCardSound(card);
       playCard(card.id);
       return;
     }
@@ -279,6 +301,7 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
   function onToggleBoardCard(playerId, instanceId) {
     if (pendingCardPlay) {
       if (isValidTarget(pendingCardPlay.pool, playerId, user.id)) {
+        playCardSound(pendingCardPlay.card);
         playCard(pendingCardPlay.card.id, instanceId);
         setPendingCardPlay(null);
       }

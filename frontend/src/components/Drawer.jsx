@@ -1,6 +1,19 @@
 import { useEffect, useState } from "react";
-import { Check, ChevronDown, LogOut, Search, Settings, UserPlus, Users, X } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  LogOut,
+  Music,
+  Search,
+  Settings,
+  UserPlus,
+  Users,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
 import { api } from "../api/client";
+import { useAudio } from "../audio/AudioProvider";
 import ChatPanel from "./ChatPanel";
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -8,7 +21,9 @@ const SEARCH_DEBOUNCE_MS = 300;
 // Side drawer for user profile, settings, friends and logout. Can be toggled open/closed.
 export default function Drawer({ open, onClose, user, token, onLogout }) {
   const [showProfile, setShowProfile] = useState(false);
+  const [showSound, setShowSound] = useState(false);
   const [showFriends, setShowFriends] = useState(false);
+  const { musicVolume, sfxVolume, muted, setMusicVolume, setSfxVolume, setMuted } = useAudio();
   const [friends, setFriends] = useState([]);
   const [requests, setRequests] = useState([]);
   const [friendsError, setFriendsError] = useState("");
@@ -154,6 +169,73 @@ export default function Drawer({ open, onClose, user, token, onLogout }) {
                   value={user.email}
                   readOnly
                   className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1.5 text-sm text-white/80 outline-none"
+                />
+              </label>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowSound((v) => !v)}
+            className="flex w-full appearance-none items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-white/80 transition hover:bg-white/5 hover:text-white"
+          >
+            <Volume2 className="h-4 w-4 flex-shrink-0 text-white/50" />
+            <span className="flex-1">Son</span>
+            <ChevronDown
+              className={`h-4 w-4 flex-shrink-0 text-white/40 transition-transform duration-200 ${
+                showSound ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+
+          {showSound && (
+            <div className="mb-1 flex flex-col gap-4 rounded-lg bg-white/5 px-3 py-3">
+              <button
+                type="button"
+                onClick={() => setMuted(!muted)}
+                className="flex appearance-none items-center gap-2 self-start rounded-md border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-white/80 transition hover:border-indigo-400 hover:text-white"
+              >
+                {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+                {muted ? "Réactiver le son" : "Couper le son"}
+              </button>
+
+              <label className={`flex flex-col gap-1.5 text-xs ${muted ? "opacity-40" : "text-white/60"}`}>
+                <span className="flex items-center gap-1.5">
+                  <Music className="h-3.5 w-3.5" />
+                  Musique
+                  <span className="ml-auto tabular-nums text-white/40">
+                    {Math.round(musicVolume * 100)}%
+                  </span>
+                </span>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.01"
+                  value={musicVolume}
+                  disabled={muted}
+                  onChange={(e) => setMusicVolume(Number(e.target.value))}
+                  className="w-full accent-indigo-400"
+                />
+              </label>
+
+              <label className={`flex flex-col gap-1.5 text-xs ${muted ? "opacity-40" : "text-white/60"}`}>
+                <span className="flex items-center gap-1.5">
+                  <Volume2 className="h-3.5 w-3.5" />
+                  Effets
+                  <span className="ml-auto tabular-nums text-white/40">
+                    {Math.round(sfxVolume * 100)}%
+                  </span>
+                </span>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.01"
+                  value={sfxVolume}
+                  disabled={muted}
+                  onChange={(e) => setSfxVolume(Number(e.target.value))}
+                  className="w-full accent-indigo-400"
                 />
               </label>
             </div>
