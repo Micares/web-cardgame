@@ -43,6 +43,11 @@ export const api = {
     formData.append("illustration", file);
     return request(`/cards/${cardId}/illustration`, { method: "POST", token, body: formData });
   },
+  uploadCardSound: (token, cardId, file) => {
+    const formData = new FormData();
+    formData.append("sound", file);
+    return request(`/cards/${cardId}/sound`, { method: "POST", token, body: formData });
+  },
 
   listKeywords: (token) => request("/keywords", { token }),
   addCardKeyword: (token, cardId, keywordId) =>

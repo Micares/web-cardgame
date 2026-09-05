@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, FilePlus2, FolderOpen, ImageUp, X } from "lucide-react";
+import { ArrowLeft, FilePlus2, FolderOpen, ImageUp, Music, X } from "lucide-react";
 import { api } from "../api/client";
 import Card from "../components/Card2D";
 import ParallaxBackground from "../components/ParallaxBackground";
@@ -143,6 +143,7 @@ export default function AdminPage({ token, onBack }) {
   const [localEffects, setLocalEffects] = useState([]);
   const [pendingIllustrationFile, setPendingIllustrationFile] = useState(null);
   const [pendingIllustrationUrl, setPendingIllustrationUrl] = useState(null);
+  const [pendingSoundFile, setPendingSoundFile] = useState(null);
   const [addKeywordId, setAddKeywordId] = useState("");
   const [newEffect, setNewEffect] = useState(EMPTY_NEW_EFFECT);
   const [editingEffectId, setEditingEffectId] = useState(null); // card_effect_id, or null when adding a new one
@@ -187,6 +188,7 @@ export default function AdminPage({ token, onBack }) {
     setLocalEffects((card.effects || []).map((ce) => ({ ...ce })));
     setPendingIllustrationFile(null);
     setPendingIllustrationUrl(null);
+    setPendingSoundFile(null);
     setLoadCardId(String(card.id));
     setAddKeywordId("");
     setNewEffect(EMPTY_NEW_EFFECT);
@@ -200,6 +202,7 @@ export default function AdminPage({ token, onBack }) {
     setLocalEffects([]);
     setPendingIllustrationFile(null);
     setPendingIllustrationUrl(null);
+    setPendingSoundFile(null);
     setLoadCardId("");
     setAddKeywordId("");
     setNewEffect(EMPTY_NEW_EFFECT);
@@ -224,6 +227,13 @@ export default function AdminPage({ token, onBack }) {
     if (!file) return;
     setPendingIllustrationFile(file);
     setPendingIllustrationUrl(URL.createObjectURL(file));
+  }
+
+  function stageSound(e) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // allow re-picking the same file later
+    if (!file) return;
+    setPendingSoundFile(file);
   }
 
   function stageAddKeyword() {
@@ -323,6 +333,9 @@ export default function AdminPage({ token, onBack }) {
 
       if (pendingIllustrationFile) {
         await api.uploadCardIllustration(token, cardId, pendingIllustrationFile);
+      }
+      if (pendingSoundFile) {
+        await api.uploadCardSound(token, cardId, pendingSoundFile);
       }
 
       const originalKeywordIds = new Set((editingCard?.keywords || []).map((k) => k.id));
@@ -444,6 +457,40 @@ export default function AdminPage({ token, onBack }) {
               {pendingIllustrationFile && (
                 <p className="truncate text-center text-[0.65rem] text-white/40">
                   {pendingIllustrationFile.name} - envoyée à l'enregistrement
+                </p>
+              )}
+            </div>
+
+            <div className="flex w-full flex-col gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+              <h3 className="text-xs font-semibold uppercase tracking-widest text-white/50">
+                Son d'invocation
+              </h3>
+              <label
+                className={`flex appearance-none items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                  saving
+                    ? "cursor-not-allowed border-white/10 bg-white/5 text-white/30"
+                    : "cursor-pointer border-white/10 bg-white/5 text-white/80 hover:border-indigo-400 hover:text-white"
+                }`}
+              >
+                <Music className="h-4 w-4" />
+                Choisir un son
+                <input
+                  type="file"
+                  accept="audio/*"
+                  disabled={saving}
+                  onChange={stageSound}
+                  className="hidden"
+                />
+              </label>
+              {pendingSoundFile ? (
+                <p className="truncate text-center text-[0.65rem] text-white/40">
+                  {pendingSoundFile.name} - envoyé à l'enregistrement
+                </p>
+              ) : editingCard?.sound_url ? (
+                <p className="truncate text-center text-[0.65rem] text-white/40">Son personnalisé enregistré</p>
+              ) : (
+                <p className="truncate text-center text-[0.65rem] text-white/30">
+                  Son d'invocation par défaut
                 </p>
               )}
             </div>

@@ -152,8 +152,15 @@ export default function PlayerZone({
           depthWrite={false}
         />
       </mesh>
+      {eliminated && (
+        <Html center position={[rect.cx, rect.cy, 5]} style={{ pointerEvents: "none" }}>
+          <span className="text-6xl opacity-70 drop-shadow-[0_0_12px_rgba(0,0,0,0.6)] grayscale">
+            💀
+          </span>
+        </Html>
+      )}
 
-      {cards.map((card, i) => {
+      {!eliminated && cards.map((card, i) => {
         if (card.instance_id === movingCardId) return null;
         const pos = cardWorldPosition(card, i);
         const selected = selectedIds.includes(card.instance_id);
@@ -167,7 +174,7 @@ export default function PlayerZone({
               rotation={[0, 0, card.engaged === false ? ENGAGED_TILT : 0]}
               scale={hovered ? scale * 1.05 : scale}
               glowColor={selected ? selectionColor : null}
-              dimmed={eliminated || card.engaged === false}
+              dimmed={card.engaged === false}
               onPointerDown={
                 seat.isMe
                   ? (e) => {
@@ -215,29 +222,35 @@ export default function PlayerZone({
           be inspected (it's your own information); an opponent's deck
           order/contents must stay hidden, so it gets no onClick and the pile
           just sits there showing only its count. */}
-      <PileStack
-        count={player.Deck?.length ?? 0}
-        images={images}
-        label="Pioche"
-        scale={pileScale}
-        position={[rect.maxX - pileW * 0.85, rect.maxY - pileH * 0.8, 1]}
-        onClick={
-          seat.isMe
-            ? () => onViewPile?.({ title: "Pioche", cards: player.Deck ?? [] })
-            : undefined
-        }
-      />
-      <PileStack
-        count={graveyard.length}
-        topCard={graveyard.length > 0 ? graveyard[graveyard.length - 1] : null}
-        images={images}
-        label="Défausse"
-        scale={pileScale}
-        position={[rect.maxX - pileW * 2.25, rect.maxY - pileH * 0.8, 1]}
-        onClick={() => onViewPile?.({ title: "Défausse", cards: graveyard })}
-      />
+      {!eliminated && (
+        <>
+          <PileStack
+            count={player.Deck?.length ?? 0}
+            images={images}
+            label="Pioche"
+            scale={pileScale}
+            position={[rect.maxX - pileW * 0.85, rect.maxY - pileH * 0.8, 1]}
+            onClick={
+              seat.isMe
+                ? () => onViewPile?.({ title: "Pioche", cards: player.Deck ?? [] })
+                : undefined
+            }
+          />
+          <PileStack
+            count={graveyard.length}
+            topCard={graveyard.length > 0 ? graveyard[graveyard.length - 1] : null}
+            images={images}
+            label="Défausse"
+            scale={pileScale}
+            position={[rect.maxX - pileW * 2.25, rect.maxY - pileH * 0.8, 1]}
+            onClick={() => onViewPile?.({ title: "Défausse", cards: graveyard })}
+          />
 
-      {!seat.isMe && <OpponentHand count={player.Hand?.length ?? 0} images={images} zoneRect={rect} />}
+          {!seat.isMe && (
+            <OpponentHand count={player.Hand?.length ?? 0} images={images} zoneRect={rect} />
+          )}
+        </>
+      )}
     </group>
   );
 }
