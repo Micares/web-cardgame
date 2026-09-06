@@ -105,6 +105,8 @@ function SceneContent({
   blockAssignments,
   pickingTarget,
   onCardClick,
+  onHandCardClick,
+  handGlow,
   onViewPile,
 }) {
   const [frontTexture, backTexture, illustrationTexture, attackTexture, defenseTexture, manaTexture] =
@@ -240,6 +242,10 @@ function SceneContent({
       } else if (moveCandidate?.kind === "board" && boardSelectable[meId]) {
         // Press without movement = a click: toggle attacker/blocker selection.
         onToggleBoardCard(Number(meId), moveCandidate.card.instance_id);
+      } else if (moveCandidate?.kind === "hand" && onHandCardClick) {
+        // A hand click routed to a caller (e.g. picking a card to sacrifice for
+        // an overflow draw) instead of just enlarging it.
+        onHandCardClick(moveCandidate.card);
       } else if (moveCandidate) {
         // Press without movement, with no gameplay meaning here (own board
         // card outside selection mode, or any hand card): just enlarge it.
@@ -259,6 +265,7 @@ function SceneContent({
     boardSelectable,
     onToggleBoardCard,
     onCardClick,
+    onHandCardClick,
     meId,
     myZoneRect,
     boardCardW,
@@ -324,6 +331,7 @@ function SceneContent({
         images={images}
         canPlay={canPlayCards}
         mana={me?.Mana ?? 0}
+        forceGlow={handGlow}
         draggingIndex={drag?.type === "play" ? drag.handIndex : null}
         onCardPress={(handIndex, card, e, playable) =>
           setMoveCandidate({

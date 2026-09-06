@@ -16,7 +16,8 @@ import { useAudio } from "../audio/AudioProvider";
 import GameScene from "../components/game3d/GameScene";
 import ParallaxBackground from "../components/ParallaxBackground";
 import Drawer from "../components/Drawer";
-import { CardZoomModal, CardListModal, HandOverflowModal } from "../components/CardModals";
+import { CardZoomModal, CardListModal } from "../components/CardModals";
+import Card2D from "../components/Card2D";
 import { buildSeats } from "../components/game3d/layout";
 import { cardTargetPool, isValidTarget } from "../components/game3d/targeting";
 
@@ -100,6 +101,9 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [zoomedCard, setZoomedCard] = useState(null);
   const [viewingPile, setViewingPile] = useState(null); // { title, cards }
+  // true once the player chose to keep an overflow-drawn card: they must now
+  // click a hand card to sacrifice for it.
+  const [overflowKeepMode, setOverflowKeepMode] = useState(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
   const socketRef = useRef(null);
   const { playCardSound } = useAudio();
@@ -200,6 +204,7 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
   );
   const isMyTurn = state.CurrentPlayer === user.id;
   const overflowCard = me.Overflow?.[0] ?? null;
+  if (!overflowCard && overflowKeepMode) setOverflowKeepMode(false);
   const canPlayCards =
     isMyTurn &&
     (state.Phase === "main" || state.Phase === "main2") &&
@@ -231,6 +236,12 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
 
   function resolveOverflow(keep, discardCardId) {
     send("resolve_overflow", { keep, discard_card_id: discardCardId ?? 0 });
+  }
+
+  // In keep mode, clicking a hand card sacrifices it to keep the drawn card.
+  function pickOverflowSacrifice(card) {
+    resolveOverflow(true, card.id);
+    setOverflowKeepMode(false);
   }
 
   // Called when a card is dropped on the local player's zone. Cards with a
@@ -385,6 +396,8 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
           blockAssignments={blockAssignments}
           pickingTarget={!!pendingCardPlay}
           onCardClick={setZoomedCard}
+          onHandCardClick={overflowCard && overflowKeepMode ? pickOverflowSacrifice : undefined}
+          handGlow={overflowCard && overflowKeepMode ? "#f87171" : null}
           onViewPile={setViewingPile}
         />
       </div>
@@ -598,12 +611,41 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
       {zoomedCard && <CardZoomModal card={zoomedCard} onClose={() => setZoomedCard(null)} />}
 
       {overflowCard && (
-        <HandOverflowModal
-          drawnCard={overflowCard}
-          hand={me.Hand ?? []}
-          onKeep={(cardId) => resolveOverflow(true, cardId)}
-          onDiscardDrawn={() => resolveOverflow(false)}
-        />
+        <div className="pointer-events-none absolute inset-x-0 bottom-64 z-30 flex items-center justify-center gap-4">
+          <button
+            type="button"
+            onClick={() => (overflowKeepMode ? setOverflowKeepMode(false) : setOverflowKeepMode(true))}
+            className={`pointer-events-auto appearance-none rounded-lg px-4 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur-md transition ${
+              overflowKeepMode
+                ? "bg-neutral-700/90 hover:bg-neutral-600"
+                : "bg-emerald-600/90 hover:bg-emerald-500"
+            }`}
+          >
+            {overflowKeepMode ? "Annuler" : "Garder"}
+          </button>
+
+          <div className="flex flex-col items-center gap-1">
+            <Card2D
+              card={overflowCard}
+              onClick={() => setZoomedCard(overflowCard)}
+              className="pointer-events-auto cursor-zoom-in shadow-2xl ring-2 ring-amber-400/70 transition hover:ring-amber-300"
+            />
+            {overflowKeepMode && (
+              <span className="rounded bg-neutral-950/75 px-2 py-0.5 text-[0.7rem] font-medium text-red-200">
+                Cliquez une carte à sacrifier
+              </span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => resolveOverflow(false)}
+            disabled={overflowKeepMode}
+            className="pointer-events-auto appearance-none rounded-lg bg-red-600/90 px-4 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur-md transition hover:bg-red-500 disabled:opacity-40"
+          >
+            Défausser
+          </button>
+        </div>
       )}
 
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} user={user} token={token} onLogout={onLogout} />

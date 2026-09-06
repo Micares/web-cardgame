@@ -24,10 +24,10 @@ function fanTransforms(count, radius) {
 // card starts the play-to-zone drag, while a press released in place (no
 // drag) reports a plain click, e.g. to enlarge the card (both handled by
 // GameScene, which tells drag from click apart via a move threshold).
-export function LocalHand({ cards = [], images, canPlay, mana, onCardPress, draggingIndex }) {
+export function LocalHand({cards = [],images,canPlay,mana,onCardPress,draggingIndex,forceGlow = null,}) {
   const viewport = useThree((s) => s.viewport);
   const [hovered, setHovered] = useState(null);
-  useCursor(hovered != null && canPlay && draggingIndex == null, "grab");
+  useCursor(hovered != null && (forceGlow != null || (canPlay && draggingIndex == null)), "pointer");
 
   const scale = cardScale(viewport.height, HAND_CARD_H);
   const cardH = scale * CARD_H;
@@ -45,7 +45,7 @@ export function LocalHand({ cards = [], images, canPlay, mana, onCardPress, drag
         const base = layout[i];
         const lift = isHovered
           ? viewport.height * 0.065
-          : playable
+          : playable || forceGlow
             ? viewport.height * 0.03
             : 0;
         return (
@@ -60,7 +60,7 @@ export function LocalHand({ cards = [], images, canPlay, mana, onCardPress, drag
             ]}
             rotation={[0, 0, isHovered ? 0 : base.rotationZ]}
             scale={isHovered ? scale * 1.28 : scale}
-            glowColor={playable ? PLAYABLE_GLOW : null}
+            glowColor={forceGlow ?? (playable ? PLAYABLE_GLOW : null)}
             dimmed={false}
             onPointerOver={(e) => {
               e.stopPropagation();
