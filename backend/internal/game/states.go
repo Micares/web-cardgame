@@ -12,6 +12,7 @@ const (
 )
 
 type Rules struct {
+	StartingLife int
 	StartingMana int
 	ManaPerTurn  int
 	MaxMana      int

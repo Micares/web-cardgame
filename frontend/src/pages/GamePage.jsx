@@ -1,15 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  ChevronRight,
-  Gem,
-  Heart,
-  LogOut,
-  Shield,
-  SkipForward,
-  Skull,
-  Swords,
-  Trophy,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Shield, SkipForward, Swords, Trophy } from "lucide-react";
 import { connectToGame } from "../api/socket";
 import { api } from "../api/client";
 import { useAudio } from "../audio/AudioProvider";
@@ -28,48 +18,97 @@ const PHASE_LABELS = {
   end: "Fin de tour",
 };
 
-// Name / life / mana chip pinned to the edge of a player's zone.
-function HudChip({ name, life, mana, isTurnPlayer, eliminated, targetable, onTarget, style }) {
+function StatBar({ value, max, gradient, side }) {
+  const pct = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
   return (
-    <div className="pointer-events-none absolute z-20 flex flex-col items-start gap-1.5" style={style}>
+    <div className="relative h-3 w-24 overflow-hidden rounded-full border border-black/50 bg-neutral-950/70">
       <div
-        className={`flex items-center gap-2.5 whitespace-nowrap rounded-xl border px-3 py-1.5 backdrop-blur-md transition ${
-          eliminated
-            ? "border-white/10 bg-neutral-900/70 opacity-60"
-            : isTurnPlayer
-              ? "border-indigo-400/60 bg-indigo-500/15 shadow-[0_0_0_1px_rgba(99,102,241,0.4)]"
-              : "border-white/10 bg-neutral-950/60"
-        }`}
-      >
-        <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400 to-indigo-600 text-[0.65rem] font-bold text-white">
-          {name?.[0]?.toUpperCase() ?? "?"}
-        </div>
-        <span className="max-w-[120px] truncate text-xs font-semibold text-white">
-          {name ?? "Joueur"}
-        </span>
-        {eliminated ? (
-          <span className="flex items-center gap-1 text-xs font-bold text-white/50">
-            <Skull className="h-3.5 w-3.5" />
-            Éliminé
-          </span>
-        ) : (
-          <div className="flex flex-shrink-0 items-center gap-2.5 text-xs font-bold">
-            <span className="flex items-center gap-1 text-red-400">
-              <Heart className="h-3.5 w-3.5 fill-current" />
-              {life}
-            </span>
-            <span className="flex items-center gap-1 text-sky-400">
-              <Gem className="h-3.5 w-3.5" />
-              {mana}
-            </span>
-          </div>
-        )}
+        className="absolute inset-y-0 rounded-full transition-[width] duration-300"
+        style={{ width: `${pct * 100}%`, backgroundImage: gradient, [side === "left" ? "right" : "left"]: 0 }}
+      />
+      <span className="absolute inset-0 flex items-center justify-center text-[0.62rem] font-bold text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">
+        {value}
+      </span>
+    </div>
+  );
+}
+
+// Tall vertical gauge pinned to a screen edge — used for the local player's
+// life / mana so nothing sits over the middle of their hand fan. Fills bottom-up.
+function EdgeGauge({ value, max, gradient, style }) {
+  const pct = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
+  return (
+    <div className="pointer-events-none absolute z-20 flex flex-col items-center gap-1" style={style}>
+      <div className="relative h-40 w-3 overflow-hidden rounded-full border border-black/50 bg-neutral-950/70">
+        <div
+          className="absolute inset-x-0 bottom-0 rounded-full transition-[height] duration-300"
+          style={{ height: `${pct * 100}%`, backgroundImage: gradient }}
+        />
       </div>
+      <span className="text-xs font-bold text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">
+        {value}
+      </span>
+    </div>
+  );
+}
+
+function PlayerPlate({
+  name,
+  life,
+  maxLife,
+  mana,
+  maxMana,
+  isTurnPlayer,
+  eliminated,
+  avatarUrl,
+  targetable,
+  onTarget,
+  style,
+}) {
+  return (
+    <div className="pointer-events-none absolute z-20 flex -translate-x-1/2 flex-col items-center gap-1" style={style}>
+      <div className="flex items-center gap-1.5">
+        <StatBar
+          value={life}
+          max={maxLife}
+          gradient="linear-gradient(90deg,#b91c1c,#f87171)"
+          side="left"
+        />
+        <div
+          className={`relative flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-gradient-to-br from-indigo-500 to-indigo-700 ${
+            eliminated
+              ? "border-white/20 grayscale"
+              : isTurnPlayer
+                ? "border-amber-300 shadow-[0_0_14px_rgba(252,211,77,0.65)]"
+                : "border-white/40"
+          }`}
+        >
+          {avatarUrl ? (
+            <img src={avatarUrl} alt={name ?? "Joueur"} className="h-full w-full object-cover" />
+          ) : (
+            <span className="text-lg font-bold text-white">{name?.[0]?.toUpperCase() ?? "?"}</span>
+          )}
+          {eliminated && (
+            <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-2xl">
+              💀
+            </span>
+          )}
+        </div>
+        <StatBar
+          value={mana}
+          max={maxMana}
+          gradient="linear-gradient(90deg,#4ade80,#16a34a)"
+          side="right"
+        />
+      </div>
+      <span className="max-w-[150px] truncate rounded bg-neutral-950/60 px-1.5 text-[0.65rem] font-semibold text-white/80 backdrop-blur-sm">
+        {name ?? "Joueur"}
+      </span>
       {targetable && (
         <button
           type="button"
           onClick={onTarget}
-          className="pointer-events-auto flex appearance-none items-center gap-1.5 rounded-lg border border-red-400/60 bg-red-500/20 px-3 py-1.5 text-xs font-semibold text-red-200 backdrop-blur-md transition hover:bg-red-500/40 hover:text-white"
+          className="pointer-events-auto flex appearance-none items-center gap-1.5 rounded-lg border border-red-400/60 bg-red-500/25 px-3 py-1 text-xs font-semibold text-red-100 backdrop-blur-md transition hover:bg-red-500/40 hover:text-white"
         >
           <Swords className="h-3.5 w-3.5" />
           Attaquer
@@ -79,16 +118,6 @@ function HudChip({ name, life, mana, isTurnPlayer, eliminated, targetable, onTar
   );
 }
 
-// The match screen, TCG-Arena style: the screen is tiled into one zone per
-// player (2 to 4), rendered as a flat Three.js scene, with DOM overlays for
-// the header, HUD chips on the zone edges, alerts and action buttons.
-//
-// Combat is a two-step handshake: the attacker declares attackers
-// (declare_attack), which parks the attack in state.PendingAttack instead of
-// resolving damage immediately; the defender then assigns blockers per
-// attacker (declare_block) before the server resolves everything at once.
-// With a single living opponent the attack button targets them directly; with
-// several, the attacker picks the defender by clicking their zone or chip.
 export default function GamePage({ token, user, gameId, onExit, onLogout }) {
   const [state, setState] = useState(null);
   const [error, setError] = useState("");
@@ -406,62 +435,57 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
         />
       </div>
 
-      <header className="absolute inset-x-0 top-0 z-20 border-b border-white/10 bg-neutral-950/60 backdrop-blur-md">
-        <div className="flex items-center gap-4 px-4 py-2.5">
-          <button
-            type="button"
-            onClick={() => setShowLeaveConfirm(true)}
-            className="flex appearance-none items-center gap-1.5 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-1.5 text-sm font-medium text-red-300 transition hover:border-red-400 hover:bg-red-500/20 hover:text-red-200"
-          >
-            <LogOut className="h-4 w-4" />
-            Quitter la partie
-          </button>
-          <p className="flex-1 truncate text-sm text-white/60">
-            Tour {state.TurnNumber} — {PHASE_LABELS[state.Phase] ?? state.Phase} —{" "}
-            <span className={isMyTurn ? "font-semibold text-indigo-300" : ""}>
-              {isMyTurn
-                ? "À vous de jouer"
-                : `Tour de ${sceneNames[state.CurrentPlayer] ?? "l'adversaire"}`}
-            </span>
-          </p>
-          <button
-            type="button"
-            aria-label="Ouvrir le menu"
-            onClick={() => setDrawerOpen(true)}
-            className="flex h-9 w-9 appearance-none flex-col items-center justify-center gap-[4px] rounded-lg border border-white/10 bg-white/5 transition hover:border-indigo-400"
-          >
-            <span className="block h-0.5 w-4 bg-white/70" />
-            <span className="block h-0.5 w-4 bg-white/70" />
-            <span className="block h-0.5 w-4 bg-white/70" />
-          </button>
-        </div>
-      </header>
+      <div className="pointer-events-none absolute left-3 top-3 z-20 rounded-lg bg-neutral-950/45 px-2.5 py-1 text-xs text-white/55 backdrop-blur-sm">
+        Tour {state.TurnNumber} · {PHASE_LABELS[state.Phase] ?? state.Phase} ·{" "}
+        <span className={isMyTurn ? "font-semibold text-indigo-300" : ""}>
+          {isMyTurn ? "à vous" : (sceneNames[state.CurrentPlayer] ?? "adversaire")}
+        </span>
+      </div>
 
-      {/* HUD chips on the zone edges: opponents along the top of their zones,
-          the local player in the bottom-left corner. */}
-      {seats.map((seat) => {
-        const player = state.Players[seat.id];
-        if (!player) return null;
-        return (
-          <HudChip
-            key={seat.id}
-            name={sceneNames[seat.id]}
-            life={player.Life}
-            mana={player.Mana}
-            isTurnPlayer={state.CurrentPlayer === seat.id}
-            eliminated={(player.Life ?? 0) <= 0}
-            targetable={targetablePlayerIds.includes(seat.id)}
-            onTarget={() => declareAttack(seat.id)}
-            style={
-              seat.isMe
-                ? { left: 12, bottom: 12 }
-                : { left: `calc(${seat.zone.x * 100}% + 12px)`, top: 60 }
-            }
-          />
-        );
-      })}
+      <button
+        type="button"
+        aria-label="Ouvrir le menu"
+        onClick={() => setDrawerOpen(true)}
+        className="absolute right-0 top-1/2 z-20 flex -translate-y-1/2 items-center rounded-l-lg border border-r-0 border-white/10 bg-neutral-950/40 py-5 pl-1.5 pr-1 text-white/35 backdrop-blur-sm transition hover:bg-neutral-900/80 hover:text-white"
+      >
+        <ChevronLeft className="h-4 w-4" />
+      </button>
 
-      <div className="pointer-events-none absolute inset-x-0 top-14 z-20 flex flex-col items-center gap-2 px-4">
+      {seats
+        .filter((seat) => !seat.isMe && state.Players[seat.id])
+        .map((seat) => {
+          const player = state.Players[seat.id];
+          return (
+            <PlayerPlate
+              key={seat.id}
+              name={sceneNames[seat.id]}
+              life={player.Life}
+              maxLife={state.Rules?.StartingLife || 20}
+              mana={player.Mana}
+              maxMana={state.Rules?.MaxMana || 10}
+              isTurnPlayer={state.CurrentPlayer === seat.id}
+              eliminated={(player.Life ?? 0) <= 0}
+              targetable={targetablePlayerIds.includes(seat.id)}
+              onTarget={() => declareAttack(seat.id)}
+              style={{ left: `${(seat.zone.x + seat.zone.w / 2) * 100}%`, top: 10 }}
+            />
+          );
+        })}
+
+      <EdgeGauge
+        value={me.Life}
+        max={state.Rules?.StartingLife || 20}
+        gradient="linear-gradient(180deg,#f87171,#b91c1c)"
+        style={{ left: 10, bottom: 72 }}
+      />
+      <EdgeGauge
+        value={me.Mana}
+        max={state.Rules?.MaxMana || 10}
+        gradient="linear-gradient(180deg,#4ade80,#16a34a)"
+        style={{ right: 10, bottom: 72 }}
+      />
+
+      <div className="pointer-events-none absolute inset-x-0 top-28 z-20 flex flex-col items-center gap-2 px-4">
         {error && (
           <p className="pointer-events-auto rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300 backdrop-blur-md">
             {error}
@@ -652,7 +676,17 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
         </div>
       )}
 
-      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} user={user} token={token} onLogout={onLogout} />
+      <Drawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        user={user}
+        token={token}
+        onLogout={onLogout}
+        onLeaveGame={() => {
+          setDrawerOpen(false);
+          setShowLeaveConfirm(true);
+        }}
+      />
     </div>
   );
 }

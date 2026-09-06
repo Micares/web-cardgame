@@ -365,6 +365,7 @@ func (h *GameHandler) startGame(gameRow db.Game, players []db.GetPlayersByGameRo
 	}
 
 	rules := game.Rules{
+		StartingLife: int(gameRow.StartingLife),
 		StartingMana: int(gameRow.StartingMana),
 		ManaPerTurn:  int(gameRow.ManaPerTurn),
 		MaxMana:      int(gameRow.MaxMana),

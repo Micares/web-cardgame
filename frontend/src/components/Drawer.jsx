@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   Check,
   ChevronDown,
+  Flag,
   LogOut,
   Music,
   Search,
@@ -19,7 +20,7 @@ import ChatPanel from "./ChatPanel";
 const SEARCH_DEBOUNCE_MS = 300;
 
 // Side drawer for user profile, settings, friends and logout. Can be toggled open/closed.
-export default function Drawer({ open, onClose, user, token, onLogout }) {
+export default function Drawer({ open, onClose, user, token, onLogout, onLeaveGame }) {
   const [showProfile, setShowProfile] = useState(false);
   const [showSound, setShowSound] = useState(false);
   const [showFriends, setShowFriends] = useState(false);
@@ -367,7 +368,17 @@ export default function Drawer({ open, onClose, user, token, onLogout }) {
           )}
         </nav>
 
-        <div className="border-t border-white/10 px-3 py-4">
+        <div className="flex flex-col gap-1 border-t border-white/10 px-3 py-4">
+          {onLeaveGame && (
+            <button
+              type="button"
+              onClick={onLeaveGame}
+              className="flex w-full appearance-none items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-amber-300 transition hover:bg-amber-500/10"
+            >
+              <Flag className="h-4 w-4 flex-shrink-0" />
+              Quitter la partie
+            </button>
+          )}
           <button
             type="button"
             onClick={onLogout}

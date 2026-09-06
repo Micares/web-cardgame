@@ -89,14 +89,14 @@ export function OpponentHand({ count = 0, images, zoneRect }) {
   const layout = useMemo(() => fanTransforms(count, radius), [count, radius]);
 
   return (
-    <group position={[zoneRect.cx, zoneRect.maxY - cardH * 0.42, 3]}>
+    <group position={[zoneRect.cx, zoneRect.maxY - cardH * 0.62, 3]}>
       {layout.map((t, i) => (
         <Card3D
           key={i}
           images={images}
           faceDown
-          position={t.position}
-          rotation={[0, 0, t.rotationZ]}
+          position={[t.position[0], -t.position[1], t.position[2]]}
+          rotation={[0, 0, -t.rotationZ]}
           scale={scale}
         />
       ))}
