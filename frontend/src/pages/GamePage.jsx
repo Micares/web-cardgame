@@ -16,7 +16,7 @@ import { useAudio } from "../audio/AudioProvider";
 import GameScene from "../components/game3d/GameScene";
 import ParallaxBackground from "../components/ParallaxBackground";
 import Drawer from "../components/Drawer";
-import { CardZoomModal, CardListModal } from "../components/CardModals";
+import { CardZoomModal, CardListModal, HandOverflowModal } from "../components/CardModals";
 import { buildSeats } from "../components/game3d/layout";
 import { cardTargetPool, isValidTarget } from "../components/game3d/targeting";
 
@@ -199,8 +199,12 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
     (id) => id !== user.id && (state.Players[id]?.Life ?? 0) > 0
   );
   const isMyTurn = state.CurrentPlayer === user.id;
+  const overflowCard = me.Overflow?.[0] ?? null;
   const canPlayCards =
-    isMyTurn && (state.Phase === "main" || state.Phase === "main2") && !pendingCardPlay;
+    isMyTurn &&
+    (state.Phase === "main" || state.Phase === "main2") &&
+    !pendingCardPlay &&
+    !overflowCard;
   const iAmDefenderPending = pending?.DefenderID === user.id;
   const canDeclareAttack = isMyTurn && state.Phase === "combat" && !pending;
   const mustDeclareBlocks = state.Phase === "combat" && iAmDefenderPending;
@@ -223,6 +227,10 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
 
   function playCard(cardId, targetInstanceId) {
     send("play_card", { card_id: cardId, target_instance_id: targetInstanceId });
+  }
+
+  function resolveOverflow(keep, discardCardId) {
+    send("resolve_overflow", { keep, discard_card_id: discardCardId ?? 0 });
   }
 
   // Called when a card is dropped on the local player's zone. Cards with a
@@ -504,7 +512,7 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
           <button
             type="button"
             onClick={() => send("change_phase")}
-            disabled={!!pending || !!pendingCardPlay}
+            disabled={!!pending || !!pendingCardPlay || !!overflowCard}
             className="flex appearance-none items-center gap-1.5 rounded-lg border border-white/10 bg-neutral-950/60 px-4 py-2 text-sm font-medium text-white/80 backdrop-blur-md transition hover:border-indigo-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
             <ChevronRight className="h-4 w-4" />
@@ -515,7 +523,7 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
           <button
             type="button"
             onClick={() => send("end_turn")}
-            disabled={!!pending || !!pendingCardPlay}
+            disabled={!!pending || !!pendingCardPlay || !!overflowCard}
             className="flex appearance-none items-center gap-1.5 rounded-lg border border-white/10 bg-neutral-950/60 px-4 py-2 text-sm font-medium text-white/80 backdrop-blur-md transition hover:border-indigo-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
             <SkipForward className="h-4 w-4" />
@@ -588,6 +596,15 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
         />
       )}
       {zoomedCard && <CardZoomModal card={zoomedCard} onClose={() => setZoomedCard(null)} />}
+
+      {overflowCard && (
+        <HandOverflowModal
+          drawnCard={overflowCard}
+          hand={me.Hand ?? []}
+          onKeep={(cardId) => resolveOverflow(true, cardId)}
+          onDiscardDrawn={() => resolveOverflow(false)}
+        />
+      )}
 
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} user={user} token={token} onLogout={onLogout} />
     </div>
