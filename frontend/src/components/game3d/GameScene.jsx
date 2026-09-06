@@ -98,6 +98,7 @@ function SceneContent({
   onPlayCard,
   boardSelectable,
   boardSelectedIds,
+  boardSelectableIds,
   boardBadges,
   onToggleBoardCard,
   targetablePlayerIds,
@@ -286,6 +287,7 @@ function SceneContent({
             isTurnPlayer={state.CurrentPlayer === seat.id}
             selectable={!!boardSelectable[seat.id]}
             selectedIds={boardSelectedIds[seat.id] ?? []}
+            selectableIds={boardSelectableIds?.[seat.id] ?? null}
             selectionColor={seat.isMe ? "#4ade80" : "#f87171"}
             badges={boardBadges[seat.id]}
             onToggleCard={(instanceId) => onToggleBoardCard(seat.id, instanceId)}

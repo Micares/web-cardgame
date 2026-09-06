@@ -30,6 +30,7 @@ export default function PlayerZone({
   isTurnPlayer = false,
   selectable = false,
   selectedIds = [],
+  selectableIds = null,
   selectionColor = "#4ade80",
   badges,
   onToggleCard,
@@ -164,6 +165,8 @@ export default function PlayerZone({
         if (card.instance_id === movingCardId) return null;
         const pos = cardWorldPosition(card, i);
         const selected = selectedIds.includes(card.instance_id);
+        const cardSelectable =
+          selectable && (selectableIds == null || selectableIds.includes(card.instance_id));
         const hovered = hoveredCard === card.instance_id && (selectable || seat.isMe);
         return (
           <group key={card.instance_id}>
@@ -187,7 +190,7 @@ export default function PlayerZone({
                 !seat.isMe
                   ? (e) => {
                       e.stopPropagation();
-                      if (selectable) onToggleCard?.(card.instance_id);
+                      if (cardSelectable) onToggleCard?.(card.instance_id);
                       else onCardClick?.(card);
                     }
                   : undefined

@@ -331,7 +331,11 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
       if (!card?.engaged) return;
       if (canDeclareAttack) toggleAttacker(instanceId);
       else if (mustDeclareBlocks) toggleMyBlockerCandidate(instanceId);
-    } else if (mustDeclareBlocks && playerId === pending.AttackerID) {
+    } else if (
+      mustDeclareBlocks &&
+      playerId === pending.AttackerID &&
+      pending.AttackerCardIDs.includes(instanceId)
+    ) {
       assignBlockerToAttacker(instanceId);
     }
   }
@@ -339,6 +343,7 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
   // Per-player interaction maps consumed by the 3D scene.
   const boardSelectable = {};
   const boardSelectedIds = {};
+  const boardSelectableIds = {};
   const boardBadges = {};
   if (pendingCardPlay) {
     for (const id of turnOrder) {
@@ -357,10 +362,8 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
   if (mustDeclareBlocks) {
     boardSelectable[user.id] = true;
     boardSelectable[pending.AttackerID] = true;
+    boardSelectableIds[pending.AttackerID] = pending.AttackerCardIDs;
     boardSelectedIds[user.id] = stagedBlocker != null ? [stagedBlocker] : [];
-    // Badges surface the in-progress pairing on both boards while defending:
-    // the attacker shows which of my creatures would block it, mine shows
-    // which attacker it's assigned to.
     const attacker = state.Players[pending.AttackerID];
     boardBadges[pending.AttackerID] = {};
     boardBadges[user.id] = {};
@@ -389,6 +392,7 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
           onPlayCard={handleCardDropped}
           boardSelectable={boardSelectable}
           boardSelectedIds={boardSelectedIds}
+          boardSelectableIds={boardSelectableIds}
           boardBadges={boardBadges}
           onToggleBoardCard={onToggleBoardCard}
           targetablePlayerIds={targetablePlayerIds}
