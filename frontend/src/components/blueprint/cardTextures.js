@@ -2,6 +2,7 @@ import * as THREE from "three";
 const TEX_W = 480;
 const TEX_H = 660;
 const CORNER_RADIUS = 24;
+const CARD_FONT = "Verdana, Tahoma, 'Segoe UI', sans-serif";
 
 function roundedPath(ctx, x, y, w, h, r) {
   if (typeof ctx.roundRect === "function") {
@@ -85,7 +86,7 @@ function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxY) {
 // Draws a round stat badge (attack/defense/mana)
 function drawBadge(ctx, image, cx, cy, r, value) {
   ctx.drawImage(image, cx - r, cy - r, r * 2, r * 2);
-  ctx.font = `800 ${Math.round(r * 0.8)}px system-ui, sans-serif`;
+  ctx.font = `800 ${Math.round(r * 0.8)}px ${CARD_FONT}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#ffffff";
@@ -96,46 +97,64 @@ function drawBadge(ctx, image, cx, cy, r, value) {
   ctx.shadowBlur = 0;
 }
 
-// Card description - bigger than the keyword/effect text since it's the
-// main flavor/rules text read on the card. Change the font-size (20px) and
-// line-height (25) together to resize it.
-function drawDescription(ctx, card, x, y, maxWidth, maxY) {
+// Card description
+function drawDescription(ctx, card, centerX, y, maxWidth, maxY) {
   if (!card.description) return y;
-  ctx.font = "italic 20px system-ui, sans-serif";
-  ctx.fillStyle = "#2a2018";
-  ctx.textAlign = "left";
+  ctx.font = `700 30px ${CARD_FONT}`;
+  ctx.fillStyle = "#1b130c";
+  ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
-  return wrapText(ctx, card.description, x, y, maxWidth, 25, maxY);
+  ctx.shadowColor = "rgba(255, 250, 240, 0.9)";
+  ctx.shadowBlur = 5;
+  const endY = wrapText(ctx, card.description, centerX, y, maxWidth, 37, maxY);
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+  return endY;
 }
 
-// Keyword pills only - effects are explained in the description text
-// instead of being listed separately here.
+// Keyword pills only - effects are explained in the description text instead of
+// being listed separately here. Rows are centered in the body box.
 function drawAbilities(ctx, card, boxX, y, boxW) {
   const keywords = card.keywords || [];
   if (keywords.length === 0) return y;
 
-  const maxX = boxX + boxW;
+  const centerX = boxX + boxW / 2;
+  const gap = 6;
+  const padX = 20;
 
-  ctx.font = "700 16px system-ui, sans-serif";
+  ctx.font = `800 18px ${CARD_FONT}`;
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  let x = boxX;
+  const lines = [];
+  let line = [];
+  let lineW = 0;
   for (const keyword of keywords) {
     const label = keyword.name.toUpperCase();
-    const w = ctx.measureText(label).width + 16;
-    if (x !== boxX && x + w > maxX) {
-      x = boxX;
-      y += 24;
+    const w = ctx.measureText(label).width + padX;
+    if (line.length && lineW + gap + w > boxW) {
+      lines.push({ items: line, width: lineW });
+      line = [];
+      lineW = 0;
     }
-    ctx.beginPath();
-    roundedPath(ctx, x, y - 11, w, 22, 11);
-    ctx.fillStyle = "#4ade80";
-    ctx.fill();
-    ctx.fillStyle = "#0a2a0a";
-    ctx.fillText(label, x + 8, y + 1);
-    x += w + 6;
+    lineW += (line.length ? gap : 0) + w;
+    line.push({ label, w });
   }
-  return y + 24;
+  if (line.length) lines.push({ items: line, width: lineW });
+
+  for (const l of lines) {
+    let x = centerX - l.width / 2;
+    for (const { label, w } of l.items) {
+      ctx.beginPath();
+      roundedPath(ctx, x, y - 13, w, 26, 13);
+      ctx.fillStyle = "#4ade80";
+      ctx.fill();
+      ctx.fillStyle = "#0a2a0a";
+      ctx.fillText(label, x + padX / 2, y + 1);
+      x += w + gap;
+    }
+    y += 30;
+  }
+  return y;
 }
 
 const frontCache = new Map();
@@ -167,7 +186,7 @@ export function getCardFrontTexture(card, images) {
   ctx.drawImage(images.frame, 0, 0, TEX_W, TEX_H);
 
   // Name over the illustration.
-  ctx.font = "700 30px system-ui, sans-serif";
+  ctx.font = `800 32px ${CARD_FONT}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#ffffff";
@@ -186,9 +205,9 @@ export function getCardFrontTexture(card, images) {
   const bodyX = TEX_W * 0.08;
   const bodyW = TEX_W * 0.84;
   const bodyMaxY = isCreature ? TEX_H * 0.83 : TEX_H * 0.93;
-  const y = illustrationBottom + 34;
+  const y = illustrationBottom + 24;
   const afterAbilities = drawAbilities(ctx, card, bodyX, y, bodyW);
-  drawDescription(ctx, card, bodyX, afterAbilities + 16, bodyW, bodyMaxY);
+  drawDescription(ctx, card, TEX_W / 2, afterAbilities + 18, bodyW, bodyMaxY);
 
   if (isCreature) {
     const statR = TEX_W * 0.115;
