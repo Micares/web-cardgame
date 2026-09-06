@@ -205,6 +205,12 @@ func (r *Room) handleMessage(sender *Client, msg Message) {
 		return
 	}
 
+	if p := r.state.Players[sender.userID]; p != nil && len(p.Overflow) > 0 &&
+		msg.Type != MsgResolveOverflow && msg.Type != MsgForfeit {
+		r.sendError(sender, "resolve your overflow draw first")
+		return
+	}
+
 	switch msg.Type {
 	case MsgJoinGame:
 		// No-op: REST JoinGame + hub.Connect/room.Join already handle joining the room.
@@ -220,6 +226,7 @@ func (r *Room) handleMessage(sender *Client, msg Message) {
 			return
 		}
 		r.broadcastState()
+		r.checkGameOver()
 
 	case MsgChangePhase:
 		if r.state.CurrentPlayer != sender.userID {
@@ -227,6 +234,19 @@ func (r *Room) handleMessage(sender *Client, msg Message) {
 			return
 		}
 		r.state.NextPhase()
+		r.broadcastState()
+		r.checkGameOver()
+
+	case MsgResolveOverflow:
+		var payload ResolveOverflowPayload
+		if err := json.Unmarshal(msg.Payload, &payload); err != nil {
+			r.sendError(sender, "invalid resolve_overflow payload")
+			return
+		}
+		if !r.state.ResolveOverflow(sender.userID, payload.Keep, payload.DiscardCardID) {
+			r.sendError(sender, "cannot resolve overflow draw")
+			return
+		}
 		r.broadcastState()
 
 	case MsgDeclareAttack:
@@ -264,6 +284,7 @@ func (r *Room) handleMessage(sender *Client, msg Message) {
 			return
 		}
 		r.broadcastState()
+		r.checkGameOver()
 
 	case MsgForfeit:
 		if !r.state.Forfeit(sender.userID) {

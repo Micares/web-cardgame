@@ -178,6 +178,35 @@ func (s *State) EndTurn(playerID int64) bool {
 	return true
 }
 
+func (s *State) ResolveOverflow(playerID int64, keep bool, discardCardID int64) bool {
+	player := s.Players[playerID]
+	if player == nil || len(player.Overflow) == 0 {
+		return false
+	}
+	drawn := player.Overflow[0]
+
+	if keep {
+		idx := -1
+		for i, card := range player.Hand {
+			if card.ID == discardCardID {
+				idx = i
+				break
+			}
+		}
+		if idx == -1 {
+			return false
+		}
+		player.Graveyard = append(player.Graveyard, player.Hand[idx])
+		player.Hand = append(player.Hand[:idx], player.Hand[idx+1:]...)
+		player.Hand = append(player.Hand, drawn)
+	} else {
+		player.Graveyard = append(player.Graveyard, drawn)
+	}
+
+	player.Overflow = player.Overflow[1:]
+	return true
+}
+
 func (s *State) Forfeit(playerID int64) bool {
 	player := s.Players[playerID]
 	if player == nil || player.isDefeated() {

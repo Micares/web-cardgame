@@ -6,17 +6,18 @@ type MessageType string
 
 const (
 	//Join is also in the rest api
-	MsgJoinGame      MessageType = "join_game"
-	MsgPlayCard      MessageType = "play_card"
-	MsgDeclareAttack MessageType = "declare_attack"
-	MsgDeclareBlock  MessageType = "declare_block"
-	MsgEndTurn       MessageType = "end_turn"
-	MsgGameState     MessageType = "game_state"
-	MsgError         MessageType = "error"
-	MsgGameOver      MessageType = "game_over"
-	MsgChangePhase   MessageType = "change_phase"
-	MsgForfeit       MessageType = "forfeit"
-	MsgChatMessage   MessageType = "chat_message"
+	MsgJoinGame        MessageType = "join_game"
+	MsgPlayCard        MessageType = "play_card"
+	MsgDeclareAttack   MessageType = "declare_attack"
+	MsgDeclareBlock    MessageType = "declare_block"
+	MsgEndTurn         MessageType = "end_turn"
+	MsgGameState       MessageType = "game_state"
+	MsgError           MessageType = "error"
+	MsgGameOver        MessageType = "game_over"
+	MsgChangePhase     MessageType = "change_phase"
+	MsgForfeit         MessageType = "forfeit"
+	MsgChatMessage     MessageType = "chat_message"
+	MsgResolveOverflow MessageType = "resolve_overflow"
 )
 
 type Message struct {
@@ -48,6 +49,11 @@ type DeclareBlockPayload struct {
 type BlockPair struct {
 	AttackerCardID int64 `json:"attacker_card_id"`
 	BlockerCardID  int64 `json:"blocker_card_id"`
+}
+
+type ResolveOverflowPayload struct {
+	Keep          bool  `json:"keep"`
+	DiscardCardID int64 `json:"discard_card_id"`
 }
 
 type ChatMessagePayload struct {

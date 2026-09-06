@@ -80,6 +80,10 @@ func (s *State) beginTurn() {
 		mana = s.Rules.MaxMana
 	}
 	player.startTurn(mana)
+	//the first turn of the game doesn't draw a card
+	if s.TurnNumber > 0 {
+		player.drawCard()
+	}
 	for i := range player.Board {
 		card := &player.Board[i]
 		card.SummoningSick = false

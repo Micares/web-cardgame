@@ -4,8 +4,8 @@ import (
 	"github.com/Micares/web-cardgame/internal/models"
 )
 
-// startingHandSize is how many cards each player draws before turn 1.
 const startingHandSize = 5
+const maxHandSize = 10
 
 type Player struct {
 	ID int64
@@ -14,9 +14,14 @@ type Player struct {
 	Hand      []models.Card
 	Board     []models.Card
 	Graveyard []models.Card
+	Overflow  []models.Card
 
 	Life int
 	Mana int
+
+	// fatigue counts how many times this player has drawn from an empty deck;
+	// each such draw deals that many points of damage instead of a card.
+	fatigue int
 
 	// Modifiers holds player-level temporary effects (currently only
 	// prevent_damage shields on the player's own life total).
@@ -32,22 +37,33 @@ func NewPlayer(id int64, deck []models.Card, life int, mana int) *Player {
 		Mana: mana,
 	}
 	for i := 0; i < startingHandSize; i++ {
-		p.drawCard()
+		p.draw(false)
 	}
 	return p
 }
 
 func (p *Player) startTurn(mana int) {
 	p.Mana = mana
-	p.drawCard()
 }
 
 func (p *Player) drawCard() {
+	p.draw(true)
+}
+
+func (p *Player) draw(applyFatigue bool) {
 	if len(p.Deck) == 0 {
+		if applyFatigue {
+			p.fatigue++
+			p.takeDamage(p.fatigue)
+		}
 		return
 	}
 	card := p.Deck[0]
 	p.Deck = p.Deck[1:]
+	if len(p.Hand) >= maxHandSize {
+		p.Overflow = append(p.Overflow, card)
+		return
+	}
 	p.Hand = append(p.Hand, card)
 }
 

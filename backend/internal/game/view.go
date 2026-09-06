@@ -19,6 +19,7 @@ func (s *State) ViewFor(viewerID int64) State {
 		} else {
 			copyP.Deck = blankCards(len(p.Deck))
 			copyP.Hand = blankCards(len(p.Hand))
+			copyP.Overflow = blankCards(len(p.Overflow))
 		}
 		players[id] = &copyP
 	}
