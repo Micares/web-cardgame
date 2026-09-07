@@ -6,11 +6,80 @@ import ParallaxBackground from "../components/ParallaxBackground";
 const MODE_LABELS = { duel: "Duel", assembly: "Assembly" };
 const POLL_INTERVAL_MS = 2000;
 
+const AVATAR_COLORS = [
+  "#e11d48", "#db2777", "#9333ea", "#6366f1", "#2563eb",
+  "#0891b2", "#059669", "#16a34a", "#ca8a04", "#ea580c",
+];
+
+function avatarColor(name) {
+  let hash = 0;
+  for (let i = 0; i < (name || "").length; i += 1) {
+    hash = (hash * 31 + name.charCodeAt(i)) | 0;
+  }
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+}
+
+//TODO: change with real profile picture when we have one
+function Avatar({ name, title, ring }) {
+  return (
+    <span
+      title={title ?? name}
+      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white ${
+        ring ? "ring-2 ring-white/90" : "ring-2 ring-black/20"
+      }`}
+      style={{ backgroundColor: avatarColor(name) }}
+    >
+      {name?.[0]?.toUpperCase() ?? "?"}
+    </span>
+  );
+}
+
+function MatchHistory({ entries }) {
+  return (
+    <div className="w-full text-left">
+      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-white/50">
+        Dernières parties
+      </h2>
+      <ul className="flex flex-col gap-1.5">
+        {entries.map((entry) => (
+          <li
+            key={entry.game_id}
+            className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 ${
+              entry.won
+                ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-200"
+                : "border-red-400/30 bg-red-500/15 text-red-200"
+            }`}
+            title={entry.won ? "Victoire" : "Défaite"}
+          >
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/10 text-xs font-bold">
+              {entry.won ? "V" : "D"}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-sm font-medium" title={entry.deck}>
+              {entry.deck}
+            </span>
+            <span className="flex shrink-0 -space-x-2">
+              {entry.players.map((p) => (
+                <Avatar
+                  key={p.user_id}
+                  name={p.username}
+                  title={`${p.username}${p.is_self ? " (vous)" : ""}${p.won ? " — vainqueur" : ""}`}
+                  ring={p.won}
+                />
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function MatchmakingPage({ token, mode, onMatchFound, onCancel }) {
   const [decks, setDecks] = useState(null); // null = loading
   const [selectedDeckId, setSelectedDeckId] = useState(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
+  const [history, setHistory] = useState([]);
   const onMatchFoundRef = useRef(onMatchFound);
   useEffect(() => {
     onMatchFoundRef.current = onMatchFound;
@@ -26,6 +95,13 @@ export default function MatchmakingPage({ token, mode, onMatchFound, onCancel })
       })
       .catch((err) => setError(err.message));
   }, [token, mode]);
+
+  useEffect(() => {
+    api
+      .getMatchHistory(token)
+      .then((data) => setHistory(data || []))
+      .catch(() => setHistory([])); // history is a nice-to-have - don't block matchmaking
+  }, [token]);
 
   useEffect(() => {
     if (!searching) return undefined;
@@ -126,6 +202,8 @@ export default function MatchmakingPage({ token, mode, onMatchFound, onCancel })
             </p>
           </div>
         )}
+
+        {!searching && history.length > 0 && <MatchHistory entries={history} />}
 
         <button
           type="button"

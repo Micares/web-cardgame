@@ -120,6 +120,7 @@ export const api = {
     request("/matchmaking/join", { method: "POST", token, body: { mode, deck_id: deckId } }),
   leaveMatchmaking: (token) => request("/matchmaking/leave", { method: "POST", token }),
   getMatchmakingStatus: (token) => request("/matchmaking/status", { token }),
+  getMatchHistory: (token) => request("/matchmaking/history", { token }),
 
   listFriends: (token) => request("/friends", { token }),
   listFriendRequests: (token) => request("/friends/requests", { token }),

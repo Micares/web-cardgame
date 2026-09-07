@@ -219,6 +219,89 @@ func (h *GameHandler) MatchmakingStatus(w http.ResponseWriter, r *http.Request) 
 	json.NewEncoder(w).Encode(resp)
 }
 
+type matchHistoryPlayer struct {
+	UserID   int64  `json:"user_id"`
+	Username string `json:"username"`
+	IsSelf   bool   `json:"is_self"`
+	Won      bool   `json:"won"`
+}
+
+type matchHistoryEntry struct {
+	GameID  int64                `json:"game_id"`
+	EndedAt *time.Time           `json:"ended_at,omitempty"`
+	Mode    string               `json:"mode"`
+	Deck    string               `json:"deck"`
+	Won     bool                 `json:"won"`
+	Players []matchHistoryPlayer `json:"players"`
+}
+
+const matchHistoryLimit = 10
+
+func (h *GameHandler) MatchHistory(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	games, err := h.repo.ListGamesByUser(userID)
+	if err != nil {
+		http.Error(w, "server error", http.StatusInternalServerError)
+		return
+	}
+	decks, err := h.repo.ListDecksByUser(userID)
+	if err != nil {
+		http.Error(w, "server error", http.StatusInternalServerError)
+		return
+	}
+	deckName := make(map[int64]string, len(decks))
+	for _, d := range decks {
+		deckName[d.ID] = d.Name
+	}
+	entries := make([]matchHistoryEntry, 0, matchHistoryLimit)
+	for _, g := range games {
+		if g.Status != "finished" {
+			continue
+		}
+		players, err := h.repo.GetPlayersByGame(g.ID)
+		if err != nil {
+			continue
+		}
+		entry := matchHistoryEntry{
+			GameID: g.ID,
+			Mode:   "duel",
+			Deck:   "Deck supprimé",
+			Won:    g.WinnerID.Valid && g.WinnerID.Int64 == userID,
+		}
+		if g.NumberOfPlayers > 2 {
+			entry.Mode = "assembly"
+		}
+		if g.EndedAt.Valid {
+			ended := g.EndedAt.Time
+			entry.EndedAt = &ended
+		}
+		for _, p := range players {
+			if p.UserID == userID && p.DeckID.Valid {
+				if n, ok := deckName[p.DeckID.Int64]; ok {
+					entry.Deck = n
+				}
+			}
+			entry.Players = append(entry.Players, matchHistoryPlayer{
+				UserID:   p.UserID,
+				Username: p.Username,
+				IsSelf:   p.UserID == userID,
+				Won:      g.WinnerID.Valid && g.WinnerID.Int64 == p.UserID,
+			})
+		}
+		entries = append(entries, entry)
+		if len(entries) >= matchHistoryLimit {
+			break
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(entries)
+}
+
 func (h *GameHandler) tryMatch(mode MatchmakingMode) {
 	settings := matchmakingSettings[mode]
 	for {
