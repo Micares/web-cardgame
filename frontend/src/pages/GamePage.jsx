@@ -6,6 +6,7 @@ import { useAudio } from "../audio/AudioProvider";
 import GameScene from "../components/game3d/GameScene";
 import ParallaxBackground from "../components/ParallaxBackground";
 import Drawer from "../components/Drawer";
+import PhaseTimer from "../components/PhaseTimer";
 import { CardZoomModal, CardListModal } from "../components/CardModals";
 import Card2D from "../components/Card2D";
 import { buildSeats } from "../components/game3d/layout";
@@ -122,6 +123,10 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
   const [state, setState] = useState(null);
   const [error, setError] = useState("");
   const [gameOver, setGameOver] = useState(null);
+  // Wall-clock instant the current phase auto-advances, anchored to this
+  // client's clock from the seconds-remaining the server sends. null = the
+  // phase still has more than the fuse window left (or no timer running).
+  const [phaseEndsAt, setPhaseEndsAt] = useState(null);
   const [selectedAttackers, setSelectedAttackers] = useState([]);
   const [stagedBlocker, setStagedBlocker] = useState(null);
   const [blockAssignments, setBlockAssignments] = useState({});
@@ -142,9 +147,19 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
     const socket = connectToGame(gameId, token);
     socketRef.current = socket;
 
-    socket.on("game_state", (payload) => setState(payload));
+    socket.on("game_state", (payload) => {
+      setState(payload);
+      setPhaseEndsAt(
+        payload.PhaseSecondsRemaining > 0
+          ? Date.now() + payload.PhaseSecondsRemaining * 1000
+          : null,
+      );
+    });
     socket.on("error", (_payload, err) => setError(err || "Unknown error"));
-    socket.on("game_over", (payload) => setGameOver(payload));
+    socket.on("game_over", (payload) => {
+      setGameOver(payload);
+      setPhaseEndsAt(null);
+    });
 
     return () => socket.close();
   }, [gameId, token]);
@@ -441,6 +456,8 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
           {isMyTurn ? "à vous" : (sceneNames[state.CurrentPlayer] ?? "adversaire")}
         </span>
       </div>
+
+      {phaseEndsAt && <PhaseTimer endsAt={phaseEndsAt} />}
 
       <button
         type="button"
