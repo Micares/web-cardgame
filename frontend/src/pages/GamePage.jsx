@@ -268,6 +268,11 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
     onExit();
   }
 
+  function skipCombat() {
+    send("change_phase");
+    send("change_phase");
+  }
+
   function toggleAttacker(instanceId) {
     setSelectedAttackers((prev) =>
       prev.includes(instanceId) ? prev.filter((id) => id !== instanceId) : [...prev, instanceId]
@@ -566,18 +571,40 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
             Confirmer les défenses
           </button>
         )}
-        {isMyTurn && state.Phase !== "end" && state.Phase !== "main2" && (
+        {isMyTurn && state.Phase === "main" && (
+          <>
+            <button
+              type="button"
+              onClick={() => send("change_phase")}
+              disabled={!!pendingCardPlay || !!overflowCard}
+              className="flex appearance-none items-center gap-1.5 rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Swords className="h-4 w-4" />
+              Attaquer
+            </button>
+            <button
+              type="button"
+              onClick={skipCombat}
+              disabled={!!pendingCardPlay || !!overflowCard}
+              className="flex appearance-none items-center gap-1.5 rounded-lg border border-white/10 bg-neutral-950/60 px-4 py-2 text-sm font-medium text-white/80 backdrop-blur-md transition hover:border-indigo-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <ChevronRight className="h-4 w-4" />
+              Ne pas attaquer
+            </button>
+          </>
+        )}
+        {isMyTurn && state.Phase === "combat" && !pending && (
           <button
             type="button"
             onClick={() => send("change_phase")}
-            disabled={!!pending || !!pendingCardPlay || !!overflowCard}
+            disabled={!!pendingCardPlay || !!overflowCard}
             className="flex appearance-none items-center gap-1.5 rounded-lg border border-white/10 bg-neutral-950/60 px-4 py-2 text-sm font-medium text-white/80 backdrop-blur-md transition hover:border-indigo-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <ChevronRight className="h-4 w-4" />
-            Phase suivante
+            <SkipForward className="h-4 w-4" />
+            Annuler l'attaque
           </button>
         )}
-        {isMyTurn && (
+        {isMyTurn && state.Phase === "main2" && (
           <button
             type="button"
             onClick={() => send("end_turn")}
