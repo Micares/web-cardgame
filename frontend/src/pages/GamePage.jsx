@@ -549,7 +549,7 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
             Confirmer les défenses
           </button>
         )}
-        {isMyTurn && state.Phase !== "end" && (
+        {isMyTurn && state.Phase !== "end" && state.Phase !== "main2" && (
           <button
             type="button"
             onClick={() => send("change_phase")}

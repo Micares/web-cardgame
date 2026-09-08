@@ -64,7 +64,9 @@ func (s *State) NextPhase() {
 		s.Phase = PhaseAfterMain
 
 	case PhaseAfterMain:
+		// The end phase holds no player actions and no end-of-turn effects hook into it yet
 		s.Phase = PhaseEnd
+		s.endTurn()
 
 	case PhaseEnd:
 		s.endTurn()
