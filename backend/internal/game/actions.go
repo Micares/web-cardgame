@@ -76,7 +76,20 @@ func (s *State) DeclareAttack(playerAttackerID int64, playerDefenderID int64, at
 	s.PendingDefenderID = playerDefenderID
 	s.PendingAttackerCardIDs = confirmed
 	s.fireTrigger(models.TriggerOnAttack, sources)
+
+	if !hasBlocker(defender) {
+		return s.resolveBlocks(playerDefenderID, nil)
+	}
 	return true
+}
+
+func hasBlocker(p *Player) bool {
+	for _, card := range p.Board {
+		if canBlock(card) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *State) DeclareBlock(playerDefenderID int64, blocks map[int64]int64) bool {
