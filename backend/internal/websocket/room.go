@@ -2,9 +2,12 @@ package websocket
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
+	"math"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Micares/web-cardgame/internal/elo"
 	"github.com/Micares/web-cardgame/internal/game"
@@ -23,29 +26,37 @@ type connectionQuery struct {
 }
 
 type Room struct {
-	ID         string
-	clients    map[*Client]bool
-	register   chan *Client
-	unregister chan *Client
-	broadcast  chan []byte
-	actions    chan actionMessage
-	setState   chan *game.State
-	queryConn  chan connectionQuery
-	repo       repository.Repository
-	state      *game.State
+	ID             string
+	clients        map[*Client]bool
+	register       chan *Client
+	unregister     chan *Client
+	broadcast      chan []byte
+	actions        chan actionMessage
+	setState       chan *game.State
+	queryConn      chan connectionQuery
+	repo           repository.Repository
+	state          *game.State
+	phaseTimer     *time.Timer
+	phaseDeadline  time.Time
+	phaseTimeoutID uint64
+	phaseSig       string
+	phaseExpired   chan uint64
 }
+
+const phaseDuration = 60 * time.Second
 
 func NewRoom(id string, repo repository.Repository) *Room {
 	return &Room{
-		ID:         id,
-		clients:    make(map[*Client]bool),
-		register:   make(chan *Client),
-		unregister: make(chan *Client),
-		broadcast:  make(chan []byte),
-		actions:    make(chan actionMessage),
-		setState:   make(chan *game.State),
-		queryConn:  make(chan connectionQuery),
-		repo:       repo,
+		ID:           id,
+		clients:      make(map[*Client]bool),
+		register:     make(chan *Client),
+		unregister:   make(chan *Client),
+		broadcast:    make(chan []byte),
+		actions:      make(chan actionMessage),
+		setState:     make(chan *game.State),
+		queryConn:    make(chan connectionQuery),
+		repo:         repo,
+		phaseExpired: make(chan uint64, 1),
 	}
 }
 
@@ -85,6 +96,7 @@ func (r *Room) Run() {
 			// only a client that (re)registers *after* this point would ever
 			// see it, via the register case above.
 			r.broadcastState()
+			r.PhaseTimer()
 
 		case q := <-r.queryConn:
 			connected := false
@@ -98,6 +110,10 @@ func (r *Room) Run() {
 
 		case am := <-r.actions:
 			r.handleRaw(am.sender, am.raw)
+			r.PhaseTimer()
+
+		case id := <-r.phaseExpired:
+			r.handlePhaseTimeout(id)
 		}
 	}
 }
@@ -391,6 +407,75 @@ func (r *Room) applyEloChanges(winnerID int64) {
 	}
 }
 
+func (r *Room) PhaseTimer() {
+	if r.state == nil || r.state.Finished {
+		if r.phaseTimer != nil {
+			r.phaseTimer.Stop()
+		}
+		r.phaseSig = ""
+		r.phaseDeadline = time.Time{}
+		return
+	}
+
+	sig := fmt.Sprintf("%d/%s/%v/%d",
+		r.state.CurrentPlayer, r.state.Phase, r.state.PendingAttack, r.state.PendingDefenderID)
+	if sig == r.phaseSig && r.phaseTimer != nil {
+		return
+	}
+
+	if r.phaseTimer != nil {
+		r.phaseTimer.Stop()
+	}
+	r.phaseSig = sig
+	r.phaseTimeoutID++
+	id := r.phaseTimeoutID
+	r.phaseDeadline = time.Now().Add(phaseDuration)
+	r.phaseTimer = time.AfterFunc(phaseDuration, func() {
+		select {
+		case r.phaseExpired <- id:
+		default:
+		}
+	})
+}
+
+// handlePhaseTimeout runs when a phase clock elapsed with no action.
+func (r *Room) handlePhaseTimeout(id uint64) {
+	if id != r.phaseTimeoutID || r.state == nil || r.state.Finished {
+		return
+	}
+	if time.Now().Before(r.phaseDeadline) {
+		return // stale signal from a timer that was already superseded
+	}
+
+	if r.state.PendingAttack {
+		r.state.ResolveBlockTimeout(r.state.PendingDefenderID)
+	} else if r.state.Phase == game.PhaseEnd {
+		r.state.EndTurn(r.state.CurrentPlayer)
+	} else {
+		r.state.NextPhase()
+	}
+
+	r.broadcastState()
+	r.checkGameOver()
+	r.phaseSig = ""
+	r.PhaseTimer()
+}
+
+// phaseSecondsRemaining is the countdown value handed to clients (0..60).
+func (r *Room) phaseSecondsRemaining() int {
+	if r.state == nil || r.state.Finished || r.phaseDeadline.IsZero() {
+		return 0
+	}
+	secs := int(math.Ceil(time.Until(r.phaseDeadline).Seconds()))
+	if secs < 0 {
+		return 0
+	}
+	if secs > int(phaseDuration.Seconds()) {
+		return int(phaseDuration.Seconds())
+	}
+	return secs
+}
+
 func (r *Room) broadcastState() {
 	for client := range r.clients {
 		if data, ok := r.marshalStateFor(client.userID); ok {
@@ -401,7 +486,11 @@ func (r *Room) broadcastState() {
 
 func (r *Room) marshalStateFor(viewerID int64) ([]byte, bool) {
 	view := r.state.ViewFor(viewerID)
-	resp := Response{Type: MsgGameState, Payload: view}
+	payload := struct {
+		game.State
+		PhaseSecondsRemaining int `json:"PhaseSecondsRemaining"`
+	}{view, r.phaseSecondsRemaining()}
+	resp := Response{Type: MsgGameState, Payload: payload}
 	data, err := json.Marshal(resp)
 	if err != nil {
 		log.Printf("[room %s] failed to marshal game_state: %v", r.ID, err)

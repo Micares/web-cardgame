@@ -83,14 +83,29 @@ func (s *State) DeclareBlock(playerDefenderID int64, blocks map[int64]int64) boo
 	if !s.PendingAttack || s.PendingDefenderID != playerDefenderID || s.Phase != PhaseCombat {
 		return false
 	}
-	attacker := s.Players[s.PendingAttackerID]
 	defender := s.Players[playerDefenderID]
-	if attacker == nil || defender == nil {
+	if defender == nil || s.Players[s.PendingAttackerID] == nil {
 		return false
 	}
 	if !validTauntAssignment(defender, blocks) {
 		return false // an available taunt creature was left out of the block assignment
 	}
+	return s.resolveBlocks(playerDefenderID, blocks)
+}
+
+func (s *State) ResolveBlockTimeout(playerDefenderID int64) bool {
+	if !s.PendingAttack || s.PendingDefenderID != playerDefenderID || s.Phase != PhaseCombat {
+		return false
+	}
+	if s.Players[playerDefenderID] == nil || s.Players[s.PendingAttackerID] == nil {
+		return false
+	}
+	return s.resolveBlocks(playerDefenderID, nil)
+}
+
+func (s *State) resolveBlocks(playerDefenderID int64, blocks map[int64]int64) bool {
+	attacker := s.Players[s.PendingAttackerID]
+	defender := s.Players[playerDefenderID]
 
 	attackedIDs := s.PendingAttackerCardIDs
 
