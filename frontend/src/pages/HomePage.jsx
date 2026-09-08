@@ -3,7 +3,7 @@ import Drawer from "../components/Drawer";
 import ParallaxBackground from "../components/ParallaxBackground";
 import GuildPoster from "../components/GuildPoster";
 import GameLogo3D from "../components/GameLogo3D";
-import { Layers, Megaphone, ShieldCheck, Swords, Users } from "lucide-react";
+import { ArrowLeft, Layers, ShieldCheck, Swords, Users } from "lucide-react";
 
 export default function HomePage({
   user,
@@ -17,6 +17,7 @@ export default function HomePage({
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [joinId, setJoinId] = useState("");
+  const [playMode, setPlayMode] = useState(null); // null | "private" | "matchmaking"
 
   function handleJoin(e) {
     e.preventDefault();
@@ -54,65 +55,106 @@ export default function HomePage({
       </header>
 
       <main className="relative z-10 mx-auto max-w-5xl px-4 py-8 sm:py-10">
-        <div className="mb-8 grid gap-4 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={() => onStartMatchmaking("duel")}
-            className="flex appearance-none items-center gap-3 rounded-2xl border border-indigo-400/30 bg-gradient-to-br from-indigo-500/20 to-indigo-500/5 px-6 py-5 text-left transition hover:border-indigo-400 hover:from-indigo-500/30"
-          >
-            <Swords className="h-8 w-8 flex-shrink-0 text-indigo-300" />
-            <div>
-              <p className="text-base font-bold text-white">Duel</p>
-              <p className="text-xs text-white/60">Matchmaking 1v1 — trouve un adversaire de ton niveau</p>
-            </div>
-          </button>
-          <button
-            type="button"
-            onClick={() => onStartMatchmaking("assembly")}
-            className="flex appearance-none items-center gap-3 rounded-2xl border border-amber-400/30 bg-gradient-to-br from-amber-500/20 to-amber-500/5 px-6 py-5 text-left transition hover:border-amber-400 hover:from-amber-500/30"
-          >
-            <Users className="h-8 w-8 flex-shrink-0 text-amber-300" />
-            <div>
-              <p className="text-base font-bold text-white">Assembly</p>
-              <p className="text-xs text-white/60">Matchmaking 4 joueurs — la mêlée complète</p>
-            </div>
-          </button>
-        </div>
-
         <div className="grid gap-10 pt-2 sm:grid-cols-2">
           <GuildPoster
             title="Jouer une partie"
-            description="Crée ta propre table ou rejoins une partie déjà ouverte avec son identifiant."
+            description="Affronte tes amis dans une partie privée ou lance-toi en matchmaking."
             icon={Swords}
             accent="indigo"
             rotate="left"
           >
-            <button
-              type="button"
-              onClick={onCreateRoom}
-              className="w-full appearance-none rounded-lg bg-indigo-500 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-400"
-            >
-              Créer une partie
-            </button>
-            <div className="flex items-center gap-2 text-xs text-white/30">
-              <span className="h-px flex-1 bg-white/10" />
-              ou
-              <span className="h-px flex-1 bg-white/10" />
-            </div>
-            <form onSubmit={handleJoin} className="flex gap-2">
-              <input
-                placeholder="ID de la partie"
-                value={joinId}
-                onChange={(e) => setJoinId(e.target.value)}
-                className="w-full min-w-0 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white placeholder-white/30 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
-              />
-              <button
-                type="submit"
-                className="shrink-0 appearance-none rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-white transition hover:border-indigo-400"
-              >
-                Rejoindre
-              </button>
-            </form>
+            {playMode === null && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setPlayMode("matchmaking")}
+                  className="w-full appearance-none rounded-lg bg-indigo-500 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-400"
+                >
+                  Matchmaking
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPlayMode("private")}
+                  className="w-full appearance-none rounded-lg border border-white/15 bg-white/5 py-2.5 text-sm font-semibold text-white transition hover:border-indigo-400"
+                >
+                  Partie privée
+                </button>
+              </>
+            )}
+
+            {playMode === "private" && (
+              <>
+                <button
+                  type="button"
+                  onClick={onCreateRoom}
+                  className="w-full appearance-none rounded-lg bg-indigo-500 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-400"
+                >
+                  Créer une partie
+                </button>
+                <div className="flex items-center gap-2 text-xs text-white/30">
+                  <span className="h-px flex-1 bg-white/10" />
+                  ou
+                  <span className="h-px flex-1 bg-white/10" />
+                </div>
+                <form onSubmit={handleJoin} className="flex gap-2">
+                  <input
+                    placeholder="ID de la partie"
+                    value={joinId}
+                    onChange={(e) => setJoinId(e.target.value)}
+                    className="w-full min-w-0 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white placeholder-white/30 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
+                  />
+                  <button
+                    type="submit"
+                    className="shrink-0 appearance-none rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-white transition hover:border-indigo-400"
+                  >
+                    Rejoindre
+                  </button>
+                </form>
+                <button
+                  type="button"
+                  onClick={() => setPlayMode(null)}
+                  className="flex items-center gap-1.5 self-start text-xs font-medium text-white/50 transition hover:text-white"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Retour
+                </button>
+              </>
+            )}
+
+            {playMode === "matchmaking" && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onStartMatchmaking("duel")}
+                  className="flex w-full appearance-none items-center gap-3 rounded-lg bg-indigo-500 px-4 py-2.5 text-left text-white transition hover:bg-indigo-400"
+                >
+                  <Swords className="h-6 w-6 flex-shrink-0" />
+                  <span>
+                    <span className="block text-sm font-semibold">Duel</span>
+                    <span className="block text-xs text-white/70">1v1 — adversaire de ton niveau</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onStartMatchmaking("assembly")}
+                  className="flex w-full appearance-none items-center gap-3 rounded-lg bg-amber-500 px-4 py-2.5 text-left text-neutral-950 transition hover:bg-amber-400"
+                >
+                  <Users className="h-6 w-6 flex-shrink-0" />
+                  <span>
+                    <span className="block text-sm font-semibold">Assembly</span>
+                    <span className="block text-xs text-neutral-900/70">4 joueurs — la mêlée complète</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPlayMode(null)}
+                  className="flex items-center gap-1.5 self-start text-xs font-medium text-white/50 transition hover:text-white"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Retour
+                </button>
+              </>
+            )}
           </GuildPoster>
 
           <GuildPoster
