@@ -455,10 +455,9 @@ func (r *Room) handlePhaseTimeout(id uint64) {
 		r.state.NextPhase()
 	}
 
+	r.phaseSig = ""
 	r.broadcastState()
 	r.checkGameOver()
-	r.phaseSig = ""
-	r.PhaseTimer()
 }
 
 // phaseSecondsRemaining is the countdown value handed to clients (0..60).
@@ -477,6 +476,7 @@ func (r *Room) phaseSecondsRemaining() int {
 }
 
 func (r *Room) broadcastState() {
+	r.PhaseTimer()
 	for client := range r.clients {
 		if data, ok := r.marshalStateFor(client.userID); ok {
 			r.sendRaw(client, data)
