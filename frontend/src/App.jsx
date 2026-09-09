@@ -47,6 +47,11 @@ function App() {
     setUser(newUser);
   }
 
+  function handleUpdateUser(updatedUser) {
+    localStorage.setItem("user", JSON.stringify(updatedUser));
+    setUser(updatedUser);
+  }
+
   function handleLogout() {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
@@ -126,6 +131,7 @@ function App() {
           setPage("home");
         }}
         onLogout={handleLogout}
+        onUpdateUser={handleUpdateUser}
       />
     );
   }
@@ -135,6 +141,7 @@ function App() {
       user={user}
       token={token}
       onLogout={handleLogout}
+      onUpdateUser={handleUpdateUser}
       onOpenDeckBuilder={() => setPage("deckbuilder")}
       onOpenAdmin={user.role === "admin" ? () => setPage("admin") : undefined}
       onCreateRoom={() => {
