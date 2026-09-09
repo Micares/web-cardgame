@@ -2,6 +2,11 @@
 //  auth headers, and error handling.
 export const API_BASE_URL = import.meta.env.VITE_API_URL || "";
 
+let onAuthExpired = null;
+export function setAuthExpiredHandler(fn) {
+  onAuthExpired = fn;
+}
+
 async function request(path, { method = "GET", token, body } = {}) {
   const isFormData = body instanceof FormData;
   const headers = {};
@@ -16,6 +21,8 @@ async function request(path, { method = "GET", token, body } = {}) {
 
   if (!res.ok) {
     const text = await res.text();
+    //drop the session so the app redirects to the auth page.
+    if (res.status === 401 && token) onAuthExpired?.();
     throw new Error(text || `Request failed with status ${res.status}`);
   }
   if (res.status === 204) return null;

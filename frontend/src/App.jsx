@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "./api/client";
+import { api, setAuthExpiredHandler } from "./api/client";
 import AuthPage from "./pages/AuthPage";
 import HomePage from "./pages/HomePage";
 import DeckBuilderPage from "./pages/DeckBuilderPage";
@@ -7,6 +7,15 @@ import RoomPage from "./pages/RoomPage";
 import GamePage from "./pages/GamePage";
 import AdminPage from "./pages/AdminPage";
 import MatchmakingPage from "./pages/MatchmakingPage";
+
+function tokenExpiryMs(token) {
+  try {
+    const { exp } = JSON.parse(atob(token.split(".")[1]));
+    return typeof exp === "number" ? exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
 
 function App() {
   const [token, setToken] = useState(() => localStorage.getItem("token"));
@@ -19,6 +28,23 @@ function App() {
   const [joinGameId, setJoinGameId] = useState(null);
   const [matchmakingMode, setMatchmakingMode] = useState(null);
   const [checkingActiveGame, setCheckingActiveGame] = useState(true);
+
+  function handleLogout() {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    setToken(null);
+    setUser(null);
+    setPage("home");
+  }
+
+  useEffect(() => {
+    setAuthExpiredHandler(handleLogout);
+    if (!token) return;
+    const expiry = tokenExpiryMs(token);
+    if (expiry === null) return;
+    const timer = setTimeout(handleLogout, Math.max(0, expiry - Date.now()));
+    return () => clearTimeout(timer);
+  }, [token]);
 
   useEffect(() => {
     if (!token || !user) return;
@@ -50,14 +76,6 @@ function App() {
   function handleUpdateUser(updatedUser) {
     localStorage.setItem("user", JSON.stringify(updatedUser));
     setUser(updatedUser);
-  }
-
-  function handleLogout() {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    setToken(null);
-    setUser(null);
-    setPage("home");
   }
 
   if (!token || !user) {
