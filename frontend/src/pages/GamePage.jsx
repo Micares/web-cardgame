@@ -7,6 +7,7 @@ import GameScene from "../components/game3d/GameScene";
 import ParallaxBackground from "../components/ParallaxBackground";
 import Drawer from "../components/Drawer";
 import PhaseTimer from "../components/PhaseTimer";
+import ProfileModal from "../components/ProfileModal";
 import { CardZoomModal, CardListModal } from "../components/CardModals";
 import Card2D from "../components/Card2D";
 import { buildSeats } from "../components/game3d/layout";
@@ -64,6 +65,7 @@ function PlayerPlate({
   avatarUrl,
   targetable,
   onTarget,
+  onOpenProfile,
   style,
 }) {
   return (
@@ -75,8 +77,11 @@ function PlayerPlate({
           gradient="linear-gradient(90deg,#b91c1c,#f87171)"
           side="left"
         />
-        <div
-          className={`relative flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-gradient-to-br from-indigo-500 to-indigo-700 ${
+        <button
+          type="button"
+          onClick={onOpenProfile}
+          title="Voir le profil"
+          className={`pointer-events-auto relative flex h-14 w-14 flex-shrink-0 appearance-none items-center justify-center overflow-hidden rounded-full border-2 bg-gradient-to-br from-indigo-500 to-indigo-700 transition hover:brightness-110 ${
             eliminated
               ? "border-white/20 grayscale"
               : isTurnPlayer
@@ -94,7 +99,7 @@ function PlayerPlate({
               💀
             </span>
           )}
-        </div>
+        </button>
         <StatBar
           value={mana}
           max={maxMana}
@@ -119,10 +124,11 @@ function PlayerPlate({
   );
 }
 
-export default function GamePage({ token, user, gameId, onExit, onLogout }) {
+export default function GamePage({ token, user, gameId, onExit, onLogout, onUpdateUser }) {
   const [state, setState] = useState(null);
   const [error, setError] = useState("");
   const [gameOver, setGameOver] = useState(null);
+  const [profileUserId, setProfileUserId] = useState(null);
   // Wall-clock instant the current phase auto-advances, anchored to this
   // client's clock from the seconds-remaining the server sends. null = the
   // phase still has more than the fuse window left (or no timer running).
@@ -132,6 +138,7 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
   const [blockAssignments, setBlockAssignments] = useState({});
   const [pendingCardPlay, setPendingCardPlay] = useState(null); // { card, pool: "any"|"ally"|"enemy" }
   const [names, setNames] = useState({});
+  const [avatars, setAvatars] = useState({}); // user_id -> avatar_url
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [zoomedCard, setZoomedCard] = useState(null);
   const [viewingPile, setViewingPile] = useState(null); // { title, cards }
@@ -168,11 +175,14 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
     api
       .getPlayers(token, gameId)
       .then((players) => {
-        const map = {};
+        const nameMap = {};
+        const avatarMap = {};
         (players || []).forEach((p) => {
-          map[p.user_id] = p.username;
+          nameMap[p.user_id] = p.username;
+          if (p.avatar_url) avatarMap[p.user_id] = p.avatar_url;
         });
-        setNames(map);
+        setNames(nameMap);
+        setAvatars(avatarMap);
       })
       .catch(() => {});
   }, [token, gameId]);
@@ -490,8 +500,10 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
               maxMana={state.Rules?.MaxMana || 10}
               isTurnPlayer={state.CurrentPlayer === seat.id}
               eliminated={(player.Life ?? 0) <= 0}
+              avatarUrl={avatars[seat.id]}
               targetable={targetablePlayerIds.includes(seat.id)}
               onTarget={() => declareAttack(seat.id)}
+              onOpenProfile={() => setProfileUserId(seat.id)}
               style={{ left: `${(seat.zone.x + seat.zone.w / 2) * 100}%`, top: 10 }}
             />
           );
@@ -730,11 +742,21 @@ export default function GamePage({ token, user, gameId, onExit, onLogout }) {
         user={user}
         token={token}
         onLogout={onLogout}
+        onUpdateUser={onUpdateUser}
         onLeaveGame={() => {
           setDrawerOpen(false);
           setShowLeaveConfirm(true);
         }}
       />
+
+      {profileUserId && (
+        <ProfileModal
+          token={token}
+          userId={profileUserId}
+          currentUserId={user.id}
+          onClose={() => setProfileUserId(null)}
+        />
+      )}
     </div>
   );
 }
