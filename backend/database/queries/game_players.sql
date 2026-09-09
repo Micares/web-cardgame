@@ -4,7 +4,7 @@ VALUES ($1, $2, $3)
 RETURNING *;
 
 -- name: GetPlayersByGame :many
-SELECT gp.*, u.username
+SELECT gp.*, u.username, u.avatar_url, u.elo
 FROM game_players gp
 JOIN users u ON u.id = gp.user_id
 WHERE gp.game_id = $1

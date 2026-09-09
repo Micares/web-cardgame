@@ -1,10 +1,20 @@
 package models
 
 type User struct {
-	ID       int64  `json:"id"`
-	Username string `json:"username"`
-	Email    string `json:"email"`
-	Role     string `json:"role"`
+	ID        int64   `json:"id"`
+	Username  string  `json:"username"`
+	Email     string  `json:"email"`
+	Role      string  `json:"role"`
+	Elo       int32   `json:"elo"`
+	AvatarURL *string `json:"avatar_url,omitempty"`
+}
+
+type UserProfile struct {
+	ID         int64   `json:"id"`
+	Username   string  `json:"username"`
+	Elo        int32   `json:"elo"`
+	AvatarURL  *string `json:"avatar_url,omitempty"`
+	Friendship string  `json:"friendship"`
 }
 
 type RegisterRequest struct {

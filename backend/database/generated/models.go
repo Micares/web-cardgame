@@ -160,6 +160,7 @@ type User struct {
 	Role         string
 	Elo          int32
 	Money        int32
+	AvatarUrl    sql.NullString
 }
 
 type UserCard struct {

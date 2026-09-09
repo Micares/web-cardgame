@@ -7,12 +7,13 @@ package db
 
 import (
 	"context"
+	"database/sql"
 )
 
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (username, email, password_hash)
 VALUES ($1, $2, $3)
-RETURNING id, username, email, password_hash, created_at, role, elo, money
+RETURNING id, username, email, password_hash, created_at, role, elo, money, avatar_url
 `
 
 type CreateUserParams struct {
@@ -33,6 +34,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Role,
 		&i.Elo,
 		&i.Money,
+		&i.AvatarUrl,
 	)
 	return i, err
 }
@@ -48,7 +50,7 @@ func (q *Queries) DeleteUser(ctx context.Context, id int64) error {
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, username, email, password_hash, created_at, role, elo, money FROM users
+SELECT id, username, email, password_hash, created_at, role, elo, money, avatar_url FROM users
 WHERE email = $1
 `
 
@@ -64,12 +66,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.Role,
 		&i.Elo,
 		&i.Money,
+		&i.AvatarUrl,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, username, email, password_hash, created_at, role, elo, money FROM users
+SELECT id, username, email, password_hash, created_at, role, elo, money, avatar_url FROM users
 WHERE id = $1
 `
 
@@ -85,12 +88,13 @@ func (q *Queries) GetUserByID(ctx context.Context, id int64) (User, error) {
 		&i.Role,
 		&i.Elo,
 		&i.Money,
+		&i.AvatarUrl,
 	)
 	return i, err
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, username, email, password_hash, created_at, role, elo, money FROM users
+SELECT id, username, email, password_hash, created_at, role, elo, money, avatar_url FROM users
 WHERE username = $1
 `
 
@@ -106,6 +110,7 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 		&i.Role,
 		&i.Elo,
 		&i.Money,
+		&i.AvatarUrl,
 	)
 	return i, err
 }
@@ -154,7 +159,7 @@ const updateUser = `-- name: UpdateUser :one
 UPDATE users
 SET username = $2, email = $3
 WHERE id = $1
-RETURNING id, username, email, password_hash, created_at, role, elo, money
+RETURNING id, username, email, password_hash, created_at, role, elo, money, avatar_url
 `
 
 type UpdateUserParams struct {
@@ -175,6 +180,36 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (User, e
 		&i.Role,
 		&i.Elo,
 		&i.Money,
+		&i.AvatarUrl,
+	)
+	return i, err
+}
+
+const updateUserAvatar = `-- name: UpdateUserAvatar :one
+UPDATE users
+SET avatar_url = $2
+WHERE id = $1
+RETURNING id, username, email, password_hash, created_at, role, elo, money, avatar_url
+`
+
+type UpdateUserAvatarParams struct {
+	ID        int64
+	AvatarUrl sql.NullString
+}
+
+func (q *Queries) UpdateUserAvatar(ctx context.Context, arg UpdateUserAvatarParams) (User, error) {
+	row := q.db.QueryRowContext(ctx, updateUserAvatar, arg.ID, arg.AvatarUrl)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.Email,
+		&i.PasswordHash,
+		&i.CreatedAt,
+		&i.Role,
+		&i.Elo,
+		&i.Money,
+		&i.AvatarUrl,
 	)
 	return i, err
 }
@@ -183,7 +218,7 @@ const updateUserElo = `-- name: UpdateUserElo :one
 UPDATE users
 SET elo = $2
 WHERE id = $1
-RETURNING id, username, email, password_hash, created_at, role, elo, money
+RETURNING id, username, email, password_hash, created_at, role, elo, money, avatar_url
 `
 
 type UpdateUserEloParams struct {
@@ -203,6 +238,7 @@ func (q *Queries) UpdateUserElo(ctx context.Context, arg UpdateUserEloParams) (U
 		&i.Role,
 		&i.Elo,
 		&i.Money,
+		&i.AvatarUrl,
 	)
 	return i, err
 }

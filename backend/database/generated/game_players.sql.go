@@ -35,7 +35,7 @@ func (q *Queries) AddPlayerToGame(ctx context.Context, arg AddPlayerToGameParams
 }
 
 const getPlayersByGame = `-- name: GetPlayersByGame :many
-SELECT gp.game_id, gp.user_id, gp.deck_id, gp.position, u.username
+SELECT gp.game_id, gp.user_id, gp.deck_id, gp.position, u.username, u.avatar_url, u.elo
 FROM game_players gp
 JOIN users u ON u.id = gp.user_id
 WHERE gp.game_id = $1
@@ -43,11 +43,13 @@ ORDER BY gp.position
 `
 
 type GetPlayersByGameRow struct {
-	GameID   int64
-	UserID   int64
-	DeckID   sql.NullInt64
-	Position int32
-	Username string
+	GameID    int64
+	UserID    int64
+	DeckID    sql.NullInt64
+	Position  int32
+	Username  string
+	AvatarUrl sql.NullString
+	Elo       int32
 }
 
 func (q *Queries) GetPlayersByGame(ctx context.Context, gameID int64) ([]GetPlayersByGameRow, error) {
@@ -65,6 +67,8 @@ func (q *Queries) GetPlayersByGame(ctx context.Context, gameID int64) ([]GetPlay
 			&i.DeckID,
 			&i.Position,
 			&i.Username,
+			&i.AvatarUrl,
+			&i.Elo,
 		); err != nil {
 			return nil, err
 		}

@@ -33,6 +33,12 @@ SET elo = $2
 WHERE id = $1
 RETURNING *;
 
+-- name: UpdateUserAvatar :one
+UPDATE users
+SET avatar_url = $2
+WHERE id = $1
+RETURNING *;
+
 -- name: DeleteUser :exec
 DELETE FROM users
 WHERE id = $1;
