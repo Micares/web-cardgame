@@ -158,19 +158,25 @@ function drawAbilities(ctx, card, boxX, y, boxW) {
 }
 
 const frontCache = new Map();
+const frontCanvasCache = new Map();
+const glowFrontCache = new Map();
 let backTexture = null;
 let glowTexture = null;
 
-export function getCardFrontTexture(card, images) {
-  const isCreature = card.card_type === "creature";
+function frontCacheKey(card, images) {
   const abilityKey = [
     ...(card.keywords || []).map((k) => k.name),
     ...(card.effects || []).map((e) => `${e.trigger}:${e.name}`),
   ].join(",");
-  const key = `${card.id}:${card.name}:${card.attack}/${card.defense}:${card.mana_cost}:${card.description}:${abilityKey}:${images.illustration?.src ?? ""}`;
-  const cached = frontCache.get(key);
-  if (cached) return cached;
+  return `${card.id}:${card.name}:${card.attack}/${card.defense}:${card.mana_cost}:${card.description}:${abilityKey}:${images.illustration?.src ?? ""}`;
+}
 
+function getCardFrontCanvas(card, images) {
+  const key = frontCacheKey(card, images);
+  const cachedCanvas = frontCanvasCache.get(key);
+  if (cachedCanvas) return { key, canvas: cachedCanvas };
+
+  const isCreature = card.card_type === "creature";
   const canvas = document.createElement("canvas");
   canvas.width = TEX_W;
   canvas.height = TEX_H;
@@ -218,8 +224,50 @@ export function getCardFrontTexture(card, images) {
   // Mana badge, top-right (partially clipped by the card edge, like the CSS).
   drawBadge(ctx, images.manaBadge, TEX_W * 0.95, TEX_H * 0.08, TEX_W * 0.11, card.mana_cost);
 
+  frontCanvasCache.set(key, canvas);
+  return { key, canvas };
+}
+
+export function getCardFrontTexture(card, images) {
+  const { key, canvas } = getCardFrontCanvas(card, images);
+  const cached = frontCache.get(key);
+  if (cached) return cached;
   const texture = makeTexture(canvas);
   frontCache.set(key, texture);
+  return texture;
+}
+
+export function getCardFrontTextureGlow(card, images, glowColor) {
+  const { key, canvas } = getCardFrontCanvas(card, images);
+  const glowKey = `${key}|${glowColor}`;
+  const cached = glowFrontCache.get(glowKey);
+  if (cached) return cached;
+
+  const out = document.createElement("canvas");
+  out.width = TEX_W;
+  out.height = TEX_H;
+  const ctx = out.getContext("2d");
+  ctx.drawImage(canvas, 0, 0);
+
+  ctx.beginPath();
+  roundedPath(ctx, 0, 0, TEX_W, TEX_H, CORNER_RADIUS);
+  ctx.clip();
+  ctx.beginPath();
+  const inset = 5;
+  roundedPath(ctx, inset, inset, TEX_W - inset * 2, TEX_H - inset * 2, CORNER_RADIUS);
+  ctx.strokeStyle = glowColor;
+  ctx.shadowColor = glowColor;
+  ctx.lineWidth = 6;
+  ctx.shadowBlur = 10;
+  ctx.globalAlpha = 0.85;
+  ctx.stroke();
+  ctx.shadowBlur = 22;
+  ctx.globalAlpha = 0.4;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  const texture = makeTexture(out);
+  glowFrontCache.set(glowKey, texture);
   return texture;
 }
 

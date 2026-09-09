@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { CARD_W, CARD_H } from "./layout";
-import {getCardFrontTexture,getCardBackTexture,getGlowTexture,loadIllustration,} from "../blueprint/cardTextures";
+import {getCardFrontTexture,getCardFrontTextureGlow,getCardBackTexture,loadIllustration,} from "../blueprint/cardTextures";
 
 const POS_LAMBDA = 11;
 const ROT_LAMBDA = 13;
@@ -20,7 +20,6 @@ export default function Card3D({
   rotation = [0, 0, 0],
   scale = 1,
   glowColor = null,
-  glowScale = 1.28,
   dimmed = false,
   instant = false,
   onClick,
@@ -30,8 +29,11 @@ export default function Card3D({
 }) {
   const group = useRef(null);
 
+  const frontFor = (imgs) =>
+    glowColor ? getCardFrontTextureGlow(card, imgs, glowColor) : getCardFrontTexture(card, imgs);
+
   const [frontTexture, setFrontTexture] = useState(() =>
-    faceDown || !card ? getCardBackTexture(images) : getCardFrontTexture(card, images)
+    faceDown || !card ? getCardBackTexture(images) : frontFor(images)
   );
   useEffect(() => {
     let cancelled = false;
@@ -39,12 +41,12 @@ export default function Card3D({
       setFrontTexture(getCardBackTexture(images));
       return undefined;
     }
-    setFrontTexture(getCardFrontTexture(card, images));
+    setFrontTexture(frontFor(images));
     if (!card.illustration_url) return undefined;
     loadIllustration(card.illustration_url)
       .then((illustration) => {
         if (cancelled) return;
-        setFrontTexture(getCardFrontTexture(card, { ...images, illustration }));
+        setFrontTexture(frontFor({ ...images, illustration }));
       })
       .catch(() => {
         // Ignore illustration load errors; the card will just keep rendering with the placeholder.
@@ -52,10 +54,10 @@ export default function Card3D({
     return () => {
       cancelled = true;
     };
-  }, [card, faceDown, images]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- frontFor is derived from these
+  }, [card, faceDown, images, glowColor]);
 
   const backTexture = useMemo(() => getCardBackTexture(images), [images]);
-  const glowTexture = useMemo(() => getGlowTexture(), []);
 
   // Spawn slightly above and smaller than the target so newly drawn/played
   // cards pop into place instead of appearing frozen.
@@ -97,19 +99,6 @@ export default function Card3D({
       onPointerOver={onPointerOver}
       onPointerOut={onPointerOut}
     >
-      {glowColor && (
-        <mesh position={[0, 0, -0.02]} scale={[glowScale * 1.12, glowScale, 1]}>
-          <planeGeometry args={[CARD_W * 1.45, CARD_H * 1.32]} />
-          <meshBasicMaterial
-            map={glowTexture}
-            color={glowColor}
-            transparent
-            opacity={0.95}
-            blending={THREE.AdditiveBlending}
-            depthWrite={false}
-          />
-        </mesh>
-      )}
       <mesh>
         <planeGeometry args={[CARD_W, CARD_H]} />
         <meshBasicMaterial map={frontTexture} color={tint} transparent alphaTest={0.08} />
