@@ -60,6 +60,13 @@ func (r *PostgresRepository) UpdateUserElo(id int64, elo int32) (db.User, error)
 	})
 }
 
+func (r *PostgresRepository) UpdateUserAvatar(id int64, avatarURL string) (db.User, error) {
+	return r.queries.UpdateUserAvatar(context.Background(), db.UpdateUserAvatarParams{
+		ID:        id,
+		AvatarUrl: sql.NullString{String: avatarURL, Valid: avatarURL != ""},
+	})
+}
+
 func (r *PostgresRepository) DeleteUser(id int64) error {
 	return r.queries.DeleteUser(context.Background(), id)
 }

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -23,7 +24,22 @@ func NewAuthHandler(repo repository.Repository, auth *services.AuthService) *Aut
 }
 
 func toModelUser(u db.User) models.User {
-	return models.User{ID: u.ID, Username: u.Username, Email: u.Email, Role: u.Role}
+	return models.User{
+		ID:        u.ID,
+		Username:  u.Username,
+		Email:     u.Email,
+		Role:      u.Role,
+		Elo:       u.Elo,
+		AvatarURL: nullStringPtr(u.AvatarUrl),
+	}
+}
+
+// nullStringPtr turns a nullable DB string into an omit-when-absent *string.
+func nullStringPtr(ns sql.NullString) *string {
+	if !ns.Valid {
+		return nil
+	}
+	return &ns.String
 }
 
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {

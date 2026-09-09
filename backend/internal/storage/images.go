@@ -109,6 +109,12 @@ func (s *ImageStore) UploadCardSound(
 	return s.uploadCardAsset(ctx, "card-sounds", cardID, filename, contentType, size, reader)
 }
 
+func (s *ImageStore) UploadUserAvatar(
+	ctx context.Context, userID int64, filename, contentType string, size int64, reader io.Reader,
+) (string, error) {
+	return s.uploadCardAsset(ctx, "avatars", userID, filename, contentType, size, reader)
+}
+
 func (s *ImageStore) uploadCardAsset(
 	ctx context.Context, prefix string, cardID int64, filename, contentType string, size int64, reader io.Reader,
 ) (string, error) {

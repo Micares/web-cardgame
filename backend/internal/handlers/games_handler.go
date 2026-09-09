@@ -86,11 +86,13 @@ func toModelGamePlayer(p db.GamePlayer) models.GamePlayer {
 }
 
 type playerWithUsername struct {
-	GameID   int64  `json:"game_id"`
-	UserID   int64  `json:"user_id"`
-	Username string `json:"username"`
-	Position int32  `json:"position"`
-	DeckID   *int64 `json:"deck_id,omitempty"`
+	GameID    int64   `json:"game_id"`
+	UserID    int64   `json:"user_id"`
+	Username  string  `json:"username"`
+	AvatarURL *string `json:"avatar_url,omitempty"`
+	Elo       int32   `json:"elo"`
+	Position  int32   `json:"position"`
+	DeckID    *int64  `json:"deck_id,omitempty"`
 }
 
 func toPlayerWithUsername(p db.GetPlayersByGameRow) playerWithUsername {
@@ -98,7 +100,11 @@ func toPlayerWithUsername(p db.GetPlayersByGameRow) playerWithUsername {
 		GameID:   p.GameID,
 		UserID:   p.UserID,
 		Username: p.Username,
+		Elo:      p.Elo,
 		Position: p.Position,
+	}
+	if p.AvatarUrl.Valid {
+		player.AvatarURL = &p.AvatarUrl.String
 	}
 	if p.DeckID.Valid {
 		player.DeckID = &p.DeckID.Int64

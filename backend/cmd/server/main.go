@@ -44,6 +44,7 @@ func main() {
 		log.Println("storage: could not initialize image storage:", err)
 	}
 	cardHandler := handlers.NewCardHandler(repo, cfg.AdminUserIDs, imageStore)
+	userHandler := handlers.NewUserHandler(repo, imageStore)
 	deckHandler := handlers.NewDeckHandler(repo)
 	keywordHandler := handlers.NewKeywordHandler(repo)
 	effectHandler := handlers.NewEffectHandler(repo)
@@ -173,6 +174,12 @@ func main() {
 	))
 	http.Handle("GET /users/search", middleware.Chain(
 		http.HandlerFunc(friendHandler.SearchUsers), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("GET /users/{id}", middleware.Chain(
+		http.HandlerFunc(userHandler.GetUserProfile), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("POST /users/me/avatar", middleware.Chain(
+		http.HandlerFunc(userHandler.UploadAvatar), cors, middleware.AuthMiddleware,
 	))
 
 	http.Handle("GET /messages/{user_id}", middleware.Chain(
