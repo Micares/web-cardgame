@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  Camera,
   Check,
   ChevronDown,
   Flag,
@@ -7,6 +8,7 @@ import {
   Music,
   Search,
   Settings,
+  Trophy,
   UserPlus,
   Users,
   Volume2,
@@ -20,8 +22,11 @@ import ChatPanel from "./ChatPanel";
 const SEARCH_DEBOUNCE_MS = 300;
 
 // Side drawer for user profile, settings, friends and logout. Can be toggled open/closed.
-export default function Drawer({ open, onClose, user, token, onLogout, onLeaveGame }) {
+export default function Drawer({ open, onClose, user, token, onLogout, onUpdateUser, onLeaveGame }) {
   const [showProfile, setShowProfile] = useState(false);
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const [avatarError, setAvatarError] = useState("");
+  const avatarInputRef = useRef(null);
   const [showSound, setShowSound] = useState(false);
   const [showFriends, setShowFriends] = useState(false);
   const { musicVolume, sfxVolume, muted, setMusicVolume, setSfxVolume, setMuted } = useAudio();
@@ -100,6 +105,22 @@ export default function Drawer({ open, onClose, user, token, onLogout, onLeaveGa
     }
   }
 
+  async function handleAvatarChange(e) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // allow re-picking the same file later
+    if (!file) return;
+    setAvatarError("");
+    setAvatarUploading(true);
+    try {
+      const updated = await api.uploadAvatar(token, file);
+      onUpdateUser?.(updated);
+    } catch (err) {
+      setAvatarError(err.message);
+    } finally {
+      setAvatarUploading(false);
+    }
+  }
+
   const incomingRequests = requests.filter((r) => r.direction === "incoming");
   const outgoingRequests = requests.filter((r) => r.direction === "outgoing");
 
@@ -122,8 +143,12 @@ export default function Drawer({ open, onClose, user, token, onLogout, onLeaveGa
         }`}
       >
         <div className="flex items-center gap-3 border-b border-white/10 px-5 py-5">
-          <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400 to-indigo-600 text-sm font-bold text-white shadow-md shadow-indigo-900/40">
-            {user.username?.[0]?.toUpperCase()}
+          <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-indigo-400 to-indigo-600 text-sm font-bold text-white shadow-md shadow-indigo-900/40">
+            {user.avatar_url ? (
+              <img src={user.avatar_url} alt={user.username} className="h-full w-full object-cover" />
+            ) : (
+              user.username?.[0]?.toUpperCase()
+            )}
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-white">{user.username}</p>
@@ -156,6 +181,40 @@ export default function Drawer({ open, onClose, user, token, onLogout, onLeaveGa
 
           {showProfile && (
             <div className="mb-1 flex flex-col gap-3 rounded-lg bg-white/5 px-3 py-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-indigo-400 to-indigo-600 text-base font-bold text-white">
+                  {user.avatar_url ? (
+                    <img src={user.avatar_url} alt={user.username} className="h-full w-full object-cover" />
+                  ) : (
+                    user.username?.[0]?.toUpperCase()
+                  )}
+                </div>
+                <div className="flex flex-col items-start gap-1">
+                  <button
+                    type="button"
+                    onClick={() => avatarInputRef.current?.click()}
+                    disabled={avatarUploading}
+                    className="flex appearance-none items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-white/80 transition hover:border-indigo-400 hover:text-white disabled:opacity-50"
+                  >
+                    <Camera className="h-3.5 w-3.5" />
+                    {avatarUploading ? "Envoi…" : "Changer la photo"}
+                  </button>
+                  {avatarError && <p className="text-[0.65rem] text-red-300">{avatarError}</p>}
+                </div>
+                <input
+                  ref={avatarInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleAvatarChange}
+                  className="hidden"
+                />
+              </div>
+
+              <p className="flex items-center gap-1.5 text-xs text-white/50">
+                <Trophy className="h-3.5 w-3.5 text-amber-300" />
+                ELO : <span className="font-semibold text-white/80">{user.elo ?? "—"}</span>
+              </p>
+
               <label className="flex flex-col gap-1 text-xs text-white/50">
                 Nom d'utilisateur
                 <input

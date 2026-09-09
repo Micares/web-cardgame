@@ -132,4 +132,11 @@ export const api = {
   searchUsers: (token, query) => request(`/users/search?q=${encodeURIComponent(query)}`, { token }),
 
   listMessages: (token, userId) => request(`/messages/${userId}`, { token }),
+
+  getUserProfile: (token, userId) => request(`/users/${userId}`, { token }),
+  uploadAvatar: (token, file) => {
+    const formData = new FormData();
+    formData.append("avatar", file);
+    return request("/users/me/avatar", { method: "POST", token, body: formData });
+  },
 };
