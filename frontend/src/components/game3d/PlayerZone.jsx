@@ -32,7 +32,6 @@ export default function PlayerZone({
   selectedIds = [],
   selectableIds = null,
   selectionColor = "#4ade80",
-  badges,
   onToggleCard,
   onCardPointerDown,
   onHoverCard,
@@ -169,53 +168,40 @@ export default function PlayerZone({
           selectable && (selectableIds == null || selectableIds.includes(card.instance_id));
         const hovered = hoveredCard === card.instance_id && (selectable || seat.isMe);
         return (
-          <group key={card.instance_id}>
-            <Card3D
-              card={card}
-              images={images}
-              position={[pos.x, pos.y, pos.z + (hovered ? 0.5 : 0)]}
-              rotation={[0, 0, card.engaged === false ? ENGAGED_TILT : 0]}
-              scale={hovered ? scale * 1.05 : scale}
-              glowColor={selected ? selectionColor : null}
-              dimmed={card.engaged === false}
-              onPointerDown={
-                seat.isMe
-                  ? (e) => {
-                      e.stopPropagation();
-                      onCardPointerDown?.(card, e);
-                    }
-                  : undefined
-              }
-              onClick={
-                !seat.isMe
-                  ? (e) => {
-                      e.stopPropagation();
-                      if (cardSelectable) onToggleCard?.(card.instance_id);
-                      else onCardClick?.(card);
-                    }
-                  : undefined
-              }
-              onPointerOver={(e) => {
-                e.stopPropagation();
-                setHoveredCard(card.instance_id);
-              }}
-              onPointerOut={() =>
-                setHoveredCard((prev) => (prev === card.instance_id ? null : prev))
-              }
-            />
-            {badges?.[card.instance_id] && (
-              <Html
-                center
-                position={[pos.x, pos.y + cardH / 2 + 12, 5]}
-                zIndexRange={[16, 0]}
-                style={{ pointerEvents: "none" }}
-              >
-                <span className="max-w-[150px] truncate whitespace-nowrap rounded-full border border-indigo-400/40 bg-indigo-500/20 px-2 py-0.5 text-[0.68rem] text-indigo-100 backdrop-blur-sm">
-                  {badges[card.instance_id]}
-                </span>
-              </Html>
-            )}
-          </group>
+          <Card3D
+            key={card.instance_id}
+            card={card}
+            images={images}
+            position={[pos.x, pos.y, pos.z + (hovered ? 0.5 : 0)]}
+            rotation={[0, 0, card.engaged === false ? ENGAGED_TILT : 0]}
+            scale={hovered ? scale * 1.05 : scale}
+            glowColor={selected ? selectionColor : null}
+            dimmed={card.engaged === false}
+            onPointerDown={
+              seat.isMe
+                ? (e) => {
+                    e.stopPropagation();
+                    onCardPointerDown?.(card, e);
+                  }
+                : undefined
+            }
+            onClick={
+              !seat.isMe
+                ? (e) => {
+                    e.stopPropagation();
+                    if (cardSelectable) onToggleCard?.(card.instance_id);
+                    else onCardClick?.(card);
+                  }
+                : undefined
+            }
+            onPointerOver={(e) => {
+              e.stopPropagation();
+              setHoveredCard(card.instance_id);
+            }}
+            onPointerOut={() =>
+              setHoveredCard((prev) => (prev === card.instance_id ? null : prev))
+            }
+          />
         );
       })}
 
@@ -224,7 +210,7 @@ export default function PlayerZone({
           and the DOM action buttons in the bottom-right corner. Own deck can
           be inspected (it's your own information); an opponent's deck
           order/contents must stay hidden, so it gets no onClick and the pile
-          just sits there showing only its count. */}
+          just sits there. */}
       {!eliminated && (
         <>
           <PileStack

@@ -375,10 +375,6 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
     send("declare_block", { blocks });
   }
 
-  function cardName(player, instanceId) {
-    return player?.Board?.find((c) => c.instance_id === instanceId)?.name ?? "?";
-  }
-
   function onToggleBoardCard(playerId, instanceId) {
     if (pendingCardPlay) {
       if (isValidTarget(pendingCardPlay.pool, playerId, user.id)) {
@@ -406,7 +402,6 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
   const boardSelectable = {};
   const boardSelectedIds = {};
   const boardSelectableIds = {};
-  const boardBadges = {};
   if (pendingCardPlay) {
     for (const id of turnOrder) {
       if (isValidTarget(pendingCardPlay.pool, id, user.id)) {
@@ -426,13 +421,6 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
     boardSelectable[pending.AttackerID] = true;
     boardSelectableIds[pending.AttackerID] = pending.AttackerCardIDs;
     boardSelectedIds[user.id] = stagedBlocker != null ? [stagedBlocker] : [];
-    const attacker = state.Players[pending.AttackerID];
-    boardBadges[pending.AttackerID] = {};
-    boardBadges[user.id] = {};
-    for (const [attackerId, blockerId] of Object.entries(blockAssignments)) {
-      boardBadges[pending.AttackerID][attackerId] = `⚔ ${cardName(me, blockerId)}`;
-      boardBadges[user.id][blockerId] = `→ ${cardName(attacker, Number(attackerId))}`;
-    }
   }
 
   // With several living opponents the attacker picks the defender by clicking
@@ -455,7 +443,6 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
           boardSelectable={boardSelectable}
           boardSelectedIds={boardSelectedIds}
           boardSelectableIds={boardSelectableIds}
-          boardBadges={boardBadges}
           onToggleBoardCard={onToggleBoardCard}
           targetablePlayerIds={targetablePlayerIds}
           onTargetPlayer={declareAttack}

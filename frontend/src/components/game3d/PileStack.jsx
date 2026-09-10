@@ -5,9 +5,7 @@ import { getCardFrontTexture, getCardBackTexture } from "../blueprint/cardTextur
 
 // A pile of cards (pioche / défausse) drawn flat, screen-aligned: a couple of
 // offset dark planes fake the stack depth, the top face shows a card back for
-// the deck or the last discarded card for the graveyard. The count sits in a
-// chip under the pile. When onClick is given (own deck, either graveyard —
-// never the opponent's deck) the whole pile opens a list of its contents.
+// the deck or the last discarded card for the graveyard.
 export default function PileStack({
   count = 0,
   topCard = null,
@@ -73,12 +71,7 @@ export default function PileStack({
         zIndexRange={[14, 0]}
         style={{ pointerEvents: "none" }}
       >
-        <div className="flex items-center gap-1.5 whitespace-nowrap">
-          <span className="rounded-full border border-neutral-950 bg-indigo-500 px-1.5 py-0.5 text-[0.65rem] font-bold leading-none text-white">
-            {count}
-          </span>
-          <p className="text-[0.66rem] text-white/55">{label}</p>
-        </div>
+        <p className="whitespace-nowrap text-[0.66rem] text-white/55">{label}</p>
       </Html>
     </group>
   );
