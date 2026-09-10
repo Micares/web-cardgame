@@ -38,7 +38,9 @@ func (s *State) PlayCard(playerID int64, cardID int64, targetInstanceID int64) b
 	card.SummoningSick = !HasKeyword(card, KeywordCharge)
 
 	if card.CardType == "spell" {
+		s.beginSpellCast()
 		s.fireTrigger(models.TriggerOnCast, []triggerSource{{card: card, controller: playerID, chosenTarget: targetInstanceID}})
+		s.endSpellCast(playerID, card)
 		player.Graveyard = append(player.Graveyard, card)
 		return true
 	}

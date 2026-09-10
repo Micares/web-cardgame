@@ -121,7 +121,7 @@ func (s *State) resolveCreatureTargets(controller int64, selector models.TargetS
 		}
 		for pid, p := range s.Players {
 			if card, ok := p.findBoardCard(chosenTarget); ok {
-				return []creatureRef{{pid, card}}
+				return s.watchCreatures([]creatureRef{{pid, card}})
 			}
 		}
 		return nil
@@ -157,14 +157,14 @@ func (s *State) resolveCreatureTargets(controller int64, selector models.TargetS
 			appendBoard(pid)
 		}
 	}
-	return refs
+	return s.watchCreatures(refs)
 }
 
 // resolvePlayerTargets expands a target_selector into concrete players.
 func (s *State) resolvePlayerTargets(controller int64, selector models.TargetSelector) []int64 {
 	switch selector {
 	case models.TargetSelf:
-		return []int64{controller}
+		return s.watchPlayers([]int64{controller})
 	case models.TargetOpponent, models.TargetEnemies:
 		var ids []int64
 		for pid := range s.Players {
@@ -172,13 +172,13 @@ func (s *State) resolvePlayerTargets(controller int64, selector models.TargetSel
 				ids = append(ids, pid)
 			}
 		}
-		return ids
+		return s.watchPlayers(ids)
 	case models.TargetAll, models.TargetAllies:
 		var ids []int64
 		for pid := range s.Players {
 			ids = append(ids, pid)
 		}
-		return ids
+		return s.watchPlayers(ids)
 	}
 	return nil
 }
@@ -498,6 +498,9 @@ func (s *State) resolveSummon(item pendingEffect, params map[string]any) {
 			instance.BaseDefense = instance.Defense
 			instance.SummoningSick = !HasKeyword(instance, KeywordCharge)
 			owner.Board = append(owner.Board, instance)
+			if s.spellWatch != nil {
+				s.spellWatch.creatures[instance.InstanceID] = struct{}{}
+			}
 			s.enterPlay(instance, pid, 0)
 		}
 	}
