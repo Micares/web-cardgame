@@ -42,6 +42,7 @@ export default function PlayerZone({
   onTarget,
   onCardClick,
   onViewPile,
+  hideGraveyardId = null,
 }) {
   const viewport = useThree((s) => s.viewport);
   const [hoveredCard, setHoveredCard] = useState(null);
@@ -87,7 +88,10 @@ export default function PlayerZone({
   });
 
   const cards = player.Board ?? [];
-  const graveyard = player.Graveyard ?? [];
+  const graveyard =
+    hideGraveyardId != null
+      ? (player.Graveyard ?? []).filter((c) => c.instance_id !== hideGraveyardId)
+      : player.Graveyard ?? [];
   const rowSpacing =
     cards.length > 1 ? Math.min(cardW + 12, (rect.w - cardW - 24) / (cards.length - 1)) : 0;
 

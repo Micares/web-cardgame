@@ -91,6 +91,35 @@ function DragGhost({ card, images, scale, pointRef }) {
   );
 }
 
+const SPELL_FX_MS = 1100;
+const SPELL_FX_CENTER = [0, 0, 8];
+
+function SpellCastFx({ spell, images, scale, boardPositions, seats, viewport }) {
+  const targets = [];
+  for (const id of spell.TargetCreatureIDs ?? []) {
+    const to = boardPositions[id];
+    if (to) targets.push({ key: `c${id}`, to });
+  }
+  for (const pid of spell.TargetPlayerIDs ?? []) {
+    const seat = seats.find((s) => s.id === pid);
+    if (!seat) continue;
+    const r = zoneToWorld(seat.zone, viewport);
+    targets.push({ key: `p${pid}`, to: [r.cx, r.cy, SPELL_FX_CENTER[2]] });
+  }
+  return (
+    <>
+      <mesh position={[0, 0, SPELL_FX_CENTER[2] - 0.5]}>
+        <planeGeometry args={[viewport.width, viewport.height]} />
+        <meshBasicMaterial color="#0a0812" transparent opacity={0.35} depthWrite={false} />
+      </mesh>
+      <Card3D card={spell.Card} images={images} scale={scale} position={SPELL_FX_CENTER} />
+      {targets.map((t) => (
+        <Arrow3D key={t.key} from={SPELL_FX_CENTER} to={t.to} color="#c4b5fd" />
+      ))}
+    </>
+  );
+}
+
 function SceneContent({
   state,
   meId,
@@ -151,6 +180,18 @@ function SceneContent({
   const [dropHover, setDropHover] = useState(false);
   const [hoveredTargetId, setHoveredTargetId] = useState(null);
   const pointRef = useRef(new THREE.Vector3());
+  const [spellFx, setSpellFx] = useState(null);
+  const spellSeq = state.LastSpell?.Seq ?? null;
+  const [seenSpellSeq, setSeenSpellSeq] = useState(spellSeq);
+  if (spellSeq !== seenSpellSeq) {
+    setSeenSpellSeq(spellSeq);
+    if (spellSeq !== null) setSpellFx(state.LastSpell);
+  }
+  useEffect(() => {
+    if (!spellFx) return undefined;
+    const t = setTimeout(() => setSpellFx(null), SPELL_FX_MS);
+    return () => clearTimeout(t);
+  }, [spellFx]);
 
   // World position of every board card so
   // arrows (which span two different zones) know where to start/end.
@@ -303,9 +344,24 @@ function SceneContent({
             onTarget={() => onTargetPlayer(seat.id)}
             onCardClick={onCardClick}
             onViewPile={onViewPile}
+            hideGraveyardId={
+              spellFx && spellFx.CasterID === seat.id ? spellFx.Card?.instance_id : null
+            }
           />
         );
       })}
+
+      {spellFx && (
+        <SpellCastFx
+          key={spellFx.Seq}
+          spell={spellFx}
+          images={images}
+          scale={boardScale * 1.5}
+          boardPositions={boardPositions}
+          seats={seats}
+          viewport={viewport}
+        />
+      )}
 
       {/* Block assignments: an arrow from each attacker to the creature
           currently assigned to block it. */}
