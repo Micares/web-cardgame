@@ -371,13 +371,17 @@ func (r *Room) checkGameOver() {
 		return
 	}
 	r.state.Finished = true
+	var eloChanges map[int64]int32
 	if r.repo != nil {
 		if _, err := r.repo.SetGameWinner(r.state.GameID, winnerID); err != nil {
 			log.Printf("[room %s] failed to record winner: %v", r.ID, err)
 		}
-		r.applyEloChanges(winnerID)
+		eloChanges = r.applyEloChanges(winnerID)
 	}
-	resp := Response{Type: MsgGameOver, Payload: map[string]int64{"winner_id": winnerID}}
+	resp := Response{Type: MsgGameOver, Payload: struct {
+		WinnerID   int64           `json:"winner_id"`
+		EloChanges map[int64]int32 `json:"elo_changes,omitempty"`
+	}{winnerID, eloChanges}}
 	data, err := json.Marshal(resp)
 	if err != nil {
 		log.Printf("[room %s] failed to marshal game_over: %v", r.ID, err)
@@ -386,19 +390,23 @@ func (r *Room) checkGameOver() {
 	r.broadcastRaw(data)
 }
 
-// applyEloChanges updates every player's rating once the match ends - see
-// the elo package for the formula.
-func (r *Room) applyEloChanges(winnerID int64) {
+// applyEloChanges updates every player's rating once the match ends and
+// returns the per-player rating delta (new - old) so the game_over message
+// can tell each player what they gained or lost - see the elo package for
+// the formula.
+func (r *Room) applyEloChanges(winnerID int64) map[int64]int32 {
 	ratings := make(map[int64]int32, len(r.state.Players))
 	for id := range r.state.Players {
 		user, err := r.repo.GetUserByID(id)
 		if err != nil {
 			log.Printf("[room %s] elo: could not load user %d: %v", r.ID, id, err)
-			return
+			return nil
 		}
 		ratings[id] = user.Elo
 	}
+	deltas := make(map[int64]int32, len(ratings))
 	for id, newRating := range elo.ApplyGameResult(ratings, winnerID) {
+		deltas[id] = newRating - ratings[id]
 		if newRating == ratings[id] {
 			continue
 		}
@@ -406,6 +414,7 @@ func (r *Room) applyEloChanges(winnerID int64) {
 			log.Printf("[room %s] elo: could not update user %d: %v", r.ID, id, err)
 		}
 	}
+	return deltas
 }
 
 func (r *Room) PhaseTimer() {

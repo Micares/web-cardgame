@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Shield, SkipForward, Swords, Trophy } from "lucide-react";
+import { ChevronLeft, ChevronRight, Shield, SkipForward, Skull, Swords, Trophy } from "lucide-react";
 import { connectToGame } from "../api/socket";
 import { api } from "../api/client";
 import { useAudio } from "../audio/AudioProvider";
@@ -204,6 +204,19 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
     if (heardCardsRef.current) fresh.forEach((card) => playCardSound(card));
     heardCardsRef.current = seen;
   }, [state, user.id, playCardSound]);
+
+  // Once the match ends, fold this player's Elo delta into the local user so
+  // the drawer/profile don't show a stale rating. Guarded so the follow-up
+  // re-render (with the new user object) doesn't apply it again.
+  const eloSyncedRef = useRef(false);
+  useEffect(() => {
+    if (!gameOver || eloSyncedRef.current) return;
+    const delta = gameOver.elo_changes?.[user.id];
+    if (typeof delta === "number" && delta !== 0 && typeof user.elo === "number") {
+      eloSyncedRef.current = true;
+      onUpdateUser?.({ ...user, elo: user.elo + delta });
+    }
+  }, [gameOver, user, onUpdateUser]);
 
   // The server only broadcasts a bool (state.PendingAttack) plus flat
   // Pending*/attacker/defender/card-id fields — reshape into the nested
@@ -655,25 +668,55 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
         </div>
       )}
 
-      {gameOver && (
-        <div className="absolute inset-0 z-30 flex items-center justify-center bg-neutral-950/70 backdrop-blur-sm">
-          <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-amber-400/40 bg-amber-950/30 px-10 py-8 text-center">
-            <Trophy className="h-10 w-10 text-amber-300" />
-            <h2 className="text-2xl font-bold text-white">
-              {gameOver.winner_id === user.id
-                ? "Victoire !"
-                : `Défaite. ${sceneNames[gameOver.winner_id] ?? "Un adversaire"} l'emporte.`}
-            </h2>
-            <button
-              type="button"
-              onClick={onExit}
-              className="mt-2 appearance-none rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-400"
+      {gameOver &&
+        (() => {
+          const won = gameOver.winner_id === user.id;
+          const eloDelta = gameOver.elo_changes?.[user.id];
+          const hasDelta = typeof eloDelta === "number" && eloDelta !== 0;
+          return (
+            <div
+              className={`absolute inset-0 z-30 flex items-center justify-center backdrop-blur-sm ${
+                won ? "bg-neutral-950/70" : "bg-red-950/85"
+              }`}
             >
-              Retour à l'accueil
-            </button>
-          </div>
-        </div>
-      )}
+              <div
+                className={`flex flex-col items-center gap-3 rounded-2xl border-2 px-10 py-8 text-center ${
+                  won ? "border-amber-400/40 bg-amber-950/30" : "border-red-500/40 bg-red-950/60"
+                }`}
+              >
+                {won ? (
+                  <Trophy className="h-10 w-10 text-amber-300" />
+                ) : (
+                  <Skull className="h-10 w-10 text-red-300" />
+                )}
+                <h2 className="text-2xl font-bold text-white">
+                  {won ? "Victoire !" : "Défaite"}
+                </h2>
+                {!won && (
+                  <p className="text-sm text-white/55">
+                    {sceneNames[gameOver.winner_id] ?? "Un adversaire"} l'emporte.
+                  </p>
+                )}
+                {hasDelta && (
+                  <p
+                    className={`text-lg font-bold tabular-nums ${
+                      eloDelta > 0 ? "text-emerald-400" : "text-red-300"
+                    }`}
+                  >
+                    {eloDelta > 0 ? `+${eloDelta}` : eloDelta} ELO
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={onExit}
+                  className="mt-2 appearance-none rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-400"
+                >
+                  Retour à l'accueil
+                </button>
+              </div>
+            </div>
+          );
+        })()}
 
       {viewingPile && (
         <CardListModal
