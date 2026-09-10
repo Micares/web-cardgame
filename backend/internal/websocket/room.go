@@ -249,6 +249,7 @@ func (r *Room) handleMessage(sender *Client, msg Message) {
 			r.sendError(sender, "not your turn")
 			return
 		}
+		r.state.MarkActed()
 		r.state.NextPhase()
 		r.broadcastState()
 		r.checkGameOver()
@@ -449,9 +450,10 @@ func (r *Room) handlePhaseTimeout(id uint64) {
 
 	if r.state.PendingAttack {
 		r.state.ResolveBlockTimeout(r.state.PendingDefenderID)
-	} else if r.state.Phase == game.PhaseEnd {
-		r.state.EndTurn(r.state.CurrentPlayer)
 	} else {
+		// Just advance one phase (NextPhase ends the turn from the end phase).
+		// Going through the public EndTurn would count as a player action and
+		// reset the inactivity tracker, which a timeout must not do.
 		r.state.NextPhase()
 	}
 

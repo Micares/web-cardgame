@@ -11,6 +11,10 @@ const (
 	PhaseEnd       Phase = "end"
 )
 
+// maxIdleTimeouts is how many turns a player may have skipped for inactivity
+// back-to-back before they forfeit.
+const maxIdleTimeouts = 3
+
 type Rules struct {
 	StartingLife int
 	StartingMana int
@@ -33,6 +37,8 @@ type State struct {
 	PendingDefenderID      int64
 	PendingAttackerCardIDs []int64
 	Rules                  Rules
+	turnActed              bool
+	idleTimeouts           map[int64]int
 
 	instanceCounter int64
 	catalog         CatalogCardProvider
@@ -50,6 +56,11 @@ func NewState(gameID int64, players map[int64]*Player, turnOrder []int64, catalo
 	}
 	s.beginTurn()
 	return s
+}
+
+func (s *State) MarkActed() {
+	s.turnActed = true
+	delete(s.idleTimeouts, s.CurrentPlayer)
 }
 
 func (s *State) NextPhase() {
@@ -94,6 +105,7 @@ func (s *State) beginTurn() {
 		card.AttacksUsed = 0
 	}
 	s.Phase = PhaseMain
+	s.turnActed = false
 	s.fireTrigger(models.TriggerOnTurnStart, boardTriggerSources(player, s.CurrentPlayer))
 }
 
@@ -101,6 +113,7 @@ func (s *State) beginTurn() {
 // their temporary modifiers tick down one turn, then advances to the next player.
 func (s *State) endTurn() {
 	player := s.Players[s.CurrentPlayer]
+	s.tallyInactivity(s.CurrentPlayer)
 	s.fireTrigger(models.TriggerOnTurnEnd, boardTriggerSources(player, s.CurrentPlayer))
 	s.tickModifiers(player)
 
@@ -108,6 +121,19 @@ func (s *State) endTurn() {
 	s.CurrentPlayer = s.TurnOrder[s.currentIdx]
 	s.TurnNumber++
 	s.beginTurn()
+}
+
+func (s *State) tallyInactivity(playerID int64) {
+	if s.turnActed {
+		return
+	}
+	if s.idleTimeouts == nil {
+		s.idleTimeouts = make(map[int64]int)
+	}
+	s.idleTimeouts[playerID]++
+	if s.idleTimeouts[playerID] >= maxIdleTimeouts {
+		s.Forfeit(playerID)
+	}
 }
 
 func (s *State) nextCardInstanceID() int64 {

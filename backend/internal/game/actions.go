@@ -31,6 +31,7 @@ func (s *State) PlayCard(playerID int64, cardID int64, targetInstanceID int64) b
 	if !ok {
 		return false
 	}
+	s.MarkActed()
 	card.InstanceID = s.nextCardInstanceID()
 	card.BaseAttack = card.Attack
 	card.BaseDefense = card.Defense
@@ -71,6 +72,7 @@ func (s *State) DeclareAttack(playerAttackerID int64, playerDefenderID int64, at
 		return false
 	}
 
+	s.MarkActed()
 	s.PendingAttack = true
 	s.PendingAttackerID = playerAttackerID
 	s.PendingDefenderID = playerDefenderID
@@ -103,6 +105,9 @@ func (s *State) DeclareBlock(playerDefenderID int64, blocks map[int64]int64) boo
 	if !validTauntAssignment(defender, blocks) {
 		return false // an available taunt creature was left out of the block assignment
 	}
+	// Declaring blocks is a deliberate action: it keeps an otherwise idle
+	// defender off the inactivity-forfeit track.
+	delete(s.idleTimeouts, playerDefenderID)
 	return s.resolveBlocks(playerDefenderID, blocks)
 }
 
@@ -201,6 +206,7 @@ func (s *State) EndTurn(playerID int64) bool {
 	if s.CurrentPlayer != playerID || s.PendingAttack {
 		return false // Not player's turn, or combat still needs blocks declared
 	}
+	s.MarkActed()
 	s.Phase = PhaseEnd
 	s.endTurn()
 	return true
@@ -232,6 +238,9 @@ func (s *State) ResolveOverflow(playerID int64, keep bool, discardCardID int64) 
 	}
 
 	player.Overflow = player.Overflow[1:]
+	if playerID == s.CurrentPlayer {
+		s.MarkActed()
+	}
 	return true
 }
 
