@@ -19,30 +19,18 @@ import {
   buildSeats,
   cardScale,
   zoneToWorld,
-  zoneFractionToWorld,
   pointInWorldRect,
-  worldToZoneFraction,
+  computeBoardPositions,
 } from "./layout";
-import { cardTargetPool } from "./targeting";
 
 // World distance (= pixels at ortho zoom 1) the pointer must travel from the
-// press point before a press on a board card becomes a move-drag instead of a
+// press point before a hand-card press becomes a play-drag instead of a
 // click.
 const MOVE_THRESHOLD = 8;
 
-// Next stacking-order value: the most recently placed/moved card renders on
-// top of the others.
-function nextOrder(positions) {
-  let max = 0;
-  for (const p of Object.values(positions)) {
-    if (p.order > max) max = p.order;
-  }
-  return max + 1;
-}
-
-// Tracks the pointer in world coords every frame, promotes a pressed board
-// card to a move-drag once it travels past the threshold, and reports whether
-// a play-drag currently hovers the local player's zone.
+// Tracks the pointer in world coords every frame, promotes a pressed hand
+// card to a play-drag once it travels past the threshold, and reports
+// whether a play-drag currently hovers the local player's zone.
 function DragController({ drag, moveCandidate, onPromoteMove, pointRef, myZoneRect, onZoneChange }) {
   const inZone = useRef(false);
   useFrame(({ pointer, viewport }) => {
@@ -68,8 +56,9 @@ function DragController({ drag, moveCandidate, onPromoteMove, pointRef, myZoneRe
   return null;
 }
 
-// The dragged card, gliding after the pointer. Kept straight — free-placed
-// cards never rotate.
+// The dragged card, gliding after the pointer while a hand card is being
+// dragged toward the board to be played. Kept straight — board cards never
+// rotate (only the engaged/summoning-sick tilt does that, once placed).
 function DragGhost({ card, images, scale, pointRef }) {
   const group = useRef(null);
   const initialized = useRef(false);
@@ -170,12 +159,7 @@ function SceneContent({
   const boardCardW = boardScale * CARD_W;
   const boardCardH = boardScale * CARD_H;
 
-  // Free placement: where the local player dropped each of their board cards,
-  // as fractions of their zone (client-side only — the server doesn't store
-  // card positions). `order` keeps the last-touched card on top.
-  const [positions, setPositions] = useState({});
-  const [pendingDrop, setPendingDrop] = useState(null); // { cardId, fx, fy }
-  const [drag, setDrag] = useState(null); // { type: 'play'|'move', card, handIndex? }
+  const [drag, setDrag] = useState(null); // { type: 'play', card, handIndex }
   const [moveCandidate, setMoveCandidate] = useState(null); // press not yet a drag
   const [dropHover, setDropHover] = useState(false);
   const [hoveredTargetId, setHoveredTargetId] = useState(null);
@@ -192,63 +176,10 @@ function SceneContent({
     const t = setTimeout(() => setSpellFx(null), SPELL_FX_MS);
     return () => clearTimeout(t);
   }, [spellFx]);
-
-  // World position of every board card so
-  // arrows (which span two different zones) know where to start/end.
-  const boardPositions = useMemo(() => {
-    const map = {};
-    for (const seat of seats) {
-      const player = state.Players[seat.id];
-      if (!player) continue;
-      const rect = zoneToWorld(seat.zone, viewport);
-      const cards = player.Board ?? [];
-      const rowSpacing =
-        cards.length > 1 ? Math.min(boardCardW + 12, (rect.w - boardCardW - 24) / (cards.length - 1)) : 0;
-      cards.forEach((card, index) => {
-        if (seat.isMe) {
-          const stored = positions[card.instance_id];
-          const fx = stored?.fx ?? 0.5;
-          const fy = stored?.fy ?? 0.72;
-          const { x, y } = zoneFractionToWorld(fx, fy, rect);
-          map[card.instance_id] = [x, y, 6];
-        } else {
-          map[card.instance_id] = [
-            rect.cx + (index - (cards.length - 1) / 2) * rowSpacing,
-            rect.cy - boardCardH * 0.1,
-            6,
-          ];
-        }
-      });
-    }
-    return map;
-  }, [seats, state.Players, viewport, positions, boardCardW, boardCardH]);
-
-  // Render-phase adjustment (not an effect): any of my board cards without a
-  // stored position gets one — the pending drop claims the newest matching
-  // card (the server assigns instance ids, so the drop can only be matched
-  // once the confirming broadcast lands), anything else (reconnect, cards
-  // played before this feature) falls back to a staggered spot.
-  const myBoard = me?.Board ?? [];
-  const unpositioned = myBoard.filter((c) => !positions[c.instance_id]);
-  if (unpositioned.length > 0) {
-    const claim = pendingDrop;
-    setPositions((prev) => {
-      const next = { ...prev };
-      let order = nextOrder(prev);
-      let claimed = false;
-      for (const card of unpositioned) {
-        if (next[card.instance_id]) continue;
-        if (claim && !claimed && card.id === claim.cardId) {
-          next[card.instance_id] = { fx: claim.fx, fy: claim.fy, order: order++ };
-          claimed = true;
-        } else {
-          next[card.instance_id] = { fx: 0.3 + ((order * 7) % 30) / 100, fy: 0.45, order: order++ };
-        }
-      }
-      return next;
-    });
-    if (claim) setPendingDrop(null);
-  }
+  const boardPositions = useMemo(
+    () => computeBoardPositions(seats, state.Players, viewport, boardCardW, boardCardH),
+    [seats, state.Players, viewport, boardCardW, boardCardH]
+  );
 
   // The play window can close mid-drag (turn/phase change) — cancel then.
   if (drag?.type === "play" && !canPlayCards) {
@@ -264,22 +195,8 @@ function SceneContent({
       const p = pointRef.current;
       if (drag?.type === "play") {
         if (canPlayCards && pointInWorldRect(p.x, p.y, myZoneRect)) {
-          if (cardTargetPool(drag.card)) {
-            // Needs a chosen target: don't place it yet - GamePage enters
-            // target-picking mode and sends play_card once one is clicked.
-            onPlayCard(drag.card);
-          } else {
-            const { fx, fy } = worldToZoneFraction(p.x, p.y, myZoneRect, boardCardW, boardCardH);
-            setPendingDrop({ cardId: drag.card.id, fx, fy });
-            onPlayCard(drag.card);
-          }
+          onPlayCard(drag.card);
         }
-      } else if (drag?.type === "move") {
-        const { fx, fy } = worldToZoneFraction(p.x, p.y, myZoneRect, boardCardW, boardCardH);
-        setPositions((prev) => ({
-          ...prev,
-          [drag.card.instance_id]: { fx, fy, order: nextOrder(prev) },
-        }));
       } else if (moveCandidate?.kind === "board" && boardSelectable[meId]) {
         // Press without movement = a click: toggle attacker/blocker selection.
         onToggleBoardCard(Number(meId), moveCandidate.card.instance_id);
@@ -309,8 +226,6 @@ function SceneContent({
     onHandCardClick,
     meId,
     myZoneRect,
-    boardCardW,
-    boardCardH,
   ]);
 
   return (
@@ -337,8 +252,7 @@ function SceneContent({
                     setMoveCandidate({ kind: "board", card, startX: e.point.x, startY: e.point.y })
                 : undefined
             }
-            positions={seat.isMe ? positions : undefined}
-            movingCardId={seat.isMe && drag?.type === "move" ? drag.card.instance_id : null}
+            cardPositions={boardPositions}
             dropState={seat.isMe && drag?.type === "play" ? (dropHover ? "hover" : "ready") : "none"}
             targetable={targetablePlayerIds.includes(seat.id)}
             onTarget={() => onTargetPlayer(seat.id)}
@@ -406,15 +320,12 @@ function SceneContent({
         moveCandidate={moveCandidate}
         onPromoteMove={(candidate) => {
           setMoveCandidate(null);
-          if (candidate.kind === "hand") {
-            // Dragging an unplayable card (can't afford it / not your turn)
-            // does nothing, same as before this card had no drag handler at
-            // all - only a plain click (handled on release) enlarges it.
-            if (candidate.playable) {
-              setDrag({ type: "play", card: candidate.card, handIndex: candidate.handIndex });
-            }
-          } else {
-            setDrag({ type: "move", card: candidate.card });
+          // Only a hand card can become a drag (to play it) - dragging a
+          // board card does nothing, board placement is automatic now.
+          // Dragging an unplayable hand card (can't afford it / not your
+          // turn) also does nothing, same as a plain click on release.
+          if (candidate.kind === "hand" && candidate.playable) {
+            setDrag({ type: "play", card: candidate.card, handIndex: candidate.handIndex });
           }
         }}
         pointRef={pointRef}

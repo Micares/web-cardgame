@@ -5,24 +5,18 @@ import * as THREE from "three";
 import Card3D from "./Card3D";
 import PileStack from "./PileStack";
 import { OpponentHand } from "./HandFan";
-import {
-  CARD_W,
-  CARD_H,
-  BOARD_CARD_H,
-  PILE_CARD_H,
-  cardScale,
-  zoneToWorld,
-  zoneFractionToWorld,
-} from "./layout";
+import { CARD_W, CARD_H, BOARD_CARD_H, PILE_CARD_H, cardScale, zoneToWorld } from "./layout";
 import { getGlowTexture } from "../blueprint/cardTextures";
 
 const ENGAGED_TILT = -Math.PI / 15;
 
 // One player's screen zone (their playmat): a full-bleed tinted rectangle
 // with their board cards, deck/graveyard piles and — for opponents — their
-// face-down hand. The local player's cards sit wherever they were dropped
-// (free placement, stored as zone fractions); opponents' cards auto-flow in a
-// centered row since the server doesn't sync positions.
+// face-down hand. Every board card's on-screen position comes from
+// cardPositions (computed once, for everyone, by GameScene's
+// computeBoardPositions) - creatures/buildings auto-flow into a centered
+// row and equipment nests under its host, the same for the local player as
+// for opponents.
 export default function PlayerZone({
   seat,
   player,
@@ -35,8 +29,7 @@ export default function PlayerZone({
   onToggleCard,
   onCardPointerDown,
   onHoverCard,
-  positions = {},
-  movingCardId = null,
+  cardPositions = {},
   dropState = "none", // none | ready | hover
   targetable = false,
   onTarget,
@@ -53,8 +46,6 @@ export default function PlayerZone({
   const eliminated = (player.Life ?? 0) <= 0;
   const rect = zoneToWorld(seat.zone, viewport);
   const scale = cardScale(viewport.height, BOARD_CARD_H);
-  const cardW = scale * CARD_W;
-  const cardH = scale * CARD_H;
   const pileScale = cardScale(viewport.height, PILE_CARD_H);
   const pileW = pileScale * CARD_W;
   const pileH = pileScale * CARD_H;
@@ -92,26 +83,17 @@ export default function PlayerZone({
     hideGraveyardId != null
       ? (player.Graveyard ?? []).filter((c) => c.instance_id !== hideGraveyardId)
       : player.Graveyard ?? [];
-  const rowSpacing =
-    cards.length > 1 ? Math.min(cardW + 12, (rect.w - cardW - 24) / (cards.length - 1)) : 0;
-
   const bgColor = eliminated ? "#3a3a3a" : seat.isMe ? "#6366f1" : "#f43f5e";
   const borderColor = isTurnPlayer && !eliminated ? "#818cf8" : "#ffffff";
   const borderOpacity = isTurnPlayer && !eliminated ? 0.35 : 0.1;
 
-  function cardWorldPosition(card, index) {
-    if (seat.isMe) {
-      const stored = positions[card.instance_id];
-      const fx = stored?.fx ?? 0.5;
-      const fy = stored?.fy ?? 0.72;
-      const { x, y } = zoneFractionToWorld(fx, fy, rect);
-      return { x, y, z: 2 + (stored?.order ?? 0) * 0.01 };
-    }
-    return {
-      x: rect.cx + (index - (cards.length - 1) / 2) * rowSpacing,
-      y: rect.cy - cardH * 0.1,
-      z: 2 + index * 0.01,
-    };
+  // Falls back to the zone's center if a card is somehow missing from the
+  // shared position map (shouldn't happen - computeBoardPositions covers
+  // every board card - but better than crashing on a stale/racy frame).
+  function cardWorldPosition(card) {
+    const stored = cardPositions[card.instance_id];
+    if (stored) return { x: stored[0], y: stored[1], z: stored[2] };
+    return { x: rect.cx, y: rect.cy, z: 6 };
   }
 
   return (
@@ -164,23 +146,27 @@ export default function PlayerZone({
         </Html>
       )}
 
-      {!eliminated && cards.map((card, i) => {
-        if (card.instance_id === movingCardId) return null;
-        const pos = cardWorldPosition(card, i);
+      {!eliminated && cards.map((card) => {
+        const pos = cardWorldPosition(card);
         const selected = selectedIds.includes(card.instance_id);
         const cardSelectable =
           selectable && (selectableIds == null || selectableIds.includes(card.instance_id));
         const hovered = hoveredCard === card.instance_id && (selectable || seat.isMe);
+        // Engaged/summoning-sickness tilt is a combat-readiness cue - only
+        // meaningful for creatures, not for equipment/buildings (which would
+        // otherwise flash it for a turn too, and it'd look broken on an
+        // equipment card peeking out from under its host).
+        const isCreature = card.card_type === "creature";
         return (
           <Card3D
             key={card.instance_id}
             card={card}
             images={images}
             position={[pos.x, pos.y, pos.z + (hovered ? 0.5 : 0)]}
-            rotation={[0, 0, card.engaged === false ? ENGAGED_TILT : 0]}
+            rotation={[0, 0, isCreature && card.engaged === false ? ENGAGED_TILT : 0]}
             scale={hovered ? scale * 1.05 : scale}
             glowColor={selected ? selectionColor : null}
-            dimmed={card.engaged === false}
+            dimmed={isCreature && card.engaged === false}
             onPointerDown={
               seat.isMe
                 ? (e) => {

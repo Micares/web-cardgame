@@ -66,21 +66,54 @@ export function pointInWorldRect(x, y, rect) {
   return x >= rect.minX && x <= rect.maxX && y >= rect.minY && y <= rect.maxY;
 }
 
-function clamp(v, min, max) {
-  return Math.min(Math.max(v, min), max);
-}
+export function computeBoardPositions(seats, players, viewport, cardW, cardH) {
+  const map = {};
+  const attachedByHost = {};
+  const liveInstanceIds = new Set();
+  for (const seat of seats) {
+    for (const card of players[seat.id]?.Board ?? []) {
+      liveInstanceIds.add(card.instance_id);
+    }
+  }
 
-// Clamp a card center into a zone (with a small margin so the card never
-// bleeds outside), then store it as fractions of the zone so free-placed
-// cards survive window resizes.
-export function worldToZoneFraction(x, y, rect, cardW, cardH) {
-  const hx = cardW / 2 + 4;
-  const hy = cardH / 2 + 4;
-  const cx = clamp(x, rect.minX + hx, rect.maxX - hx);
-  const cy = clamp(y, rect.minY + hy, rect.maxY - hy);
-  return { fx: (cx - rect.minX) / rect.w, fy: (cy - rect.minY) / rect.h };
-}
+  for (const seat of seats) {
+    const player = players[seat.id];
+    if (!player) continue;
+    const rect = zoneToWorld(seat.zone, viewport);
+    const mainCards = [];
+    for (const card of player.Board ?? []) {
+      if (card.equipped_to && liveInstanceIds.has(card.equipped_to)) {
+        (attachedByHost[card.equipped_to] ??= []).push(card);
+      } else {
+        mainCards.push(card);
+      }
+    }
+    const rowSpacing =
+      mainCards.length > 1
+        ? Math.min(cardW + 12, (rect.w - cardW - 24) / (mainCards.length - 1))
+        : 0;
 
-export function zoneFractionToWorld(fx, fy, rect) {
-  return { x: rect.minX + fx * rect.w, y: rect.minY + fy * rect.h };
+    const rowY = seat.isMe ? rect.cy + rect.h * 0.22 - cardH * 0.1 : rect.cy - cardH * 0.1;
+    mainCards.forEach((card, index) => {
+      map[card.instance_id] = [
+        rect.cx + (index - (mainCards.length - 1) / 2) * rowSpacing,
+        rowY,
+        6 + index * 0.01,
+      ];
+    });
+  }
+
+  for (const [hostId, items] of Object.entries(attachedByHost)) {
+    const hostPos = map[hostId];
+    if (!hostPos) continue; // host card vanished from view this frame - drop the ride-along too
+    items.forEach((card, i) => {
+      map[card.instance_id] = [
+        hostPos[0],
+        hostPos[1] - cardH * (0.16 + i * 0.05),
+        hostPos[2] - 0.5 - i * 0.01,
+      ];
+    });
+  }
+
+  return map;
 }
