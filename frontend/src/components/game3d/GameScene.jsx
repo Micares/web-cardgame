@@ -82,6 +82,63 @@ function DragGhost({ card, images, scale, pointRef }) {
 
 const SPELL_FX_MS = 1100;
 const SPELL_FX_CENTER = [0, 0, 8];
+const COMBAT_EVENT_MS = 1000;
+
+function lungeT(elapsedMs, phaseStartMs) {
+  const half = COMBAT_EVENT_MS / 2;
+  const local = elapsedMs - phaseStartMs;
+  if (local <= 0 || local >= half) return 0;
+  const mid = half / 2;
+  return local <= mid ? local / mid : 1 - (local - mid) / mid;
+}
+function findCombatCard(playerMaps, seats, instanceId) {
+  if (!instanceId) return null;
+  for (const players of playerMaps) {
+    if (!players) continue;
+    for (const seat of seats) {
+      const card = (players[seat.id]?.Board ?? []).find((c) => c.instance_id === instanceId);
+      if (card) return card;
+    }
+  }
+  return null;
+}
+
+function CombatEventFx({ event, images, scale, attackerCard, blockerCard, attackerPos, blockerPos, targetPos }) {
+  const attackerGroup = useRef(null);
+  const blockerGroup = useRef(null);
+  const start = useRef(null);
+
+  useFrame(() => {
+    if (start.current == null) start.current = performance.now();
+    const elapsed = performance.now() - start.current;
+
+    if (attackerGroup.current) {
+      const t = lungeT(elapsed, 0);
+      attackerGroup.current.position.x = THREE.MathUtils.lerp(attackerPos[0], targetPos[0], t);
+      attackerGroup.current.position.y = THREE.MathUtils.lerp(attackerPos[1], targetPos[1], t);
+      attackerGroup.current.position.z = attackerPos[2] + 3;
+    }
+    if (blockerGroup.current && blockerPos) {
+      const t = lungeT(elapsed, COMBAT_EVENT_MS / 2);
+      blockerGroup.current.position.x = THREE.MathUtils.lerp(blockerPos[0], attackerPos[0], t);
+      blockerGroup.current.position.y = THREE.MathUtils.lerp(blockerPos[1], attackerPos[1], t);
+      blockerGroup.current.position.z = blockerPos[2] + 3;
+    }
+  });
+
+  return (
+    <>
+      <group ref={attackerGroup} position={attackerPos}>
+        <Card3D card={attackerCard} images={images} instant scale={scale} />
+      </group>
+      {blockerPos && event.BlockerDamage > 0 && (
+        <group ref={blockerGroup} position={blockerPos}>
+          <Card3D card={blockerCard} images={images} instant scale={scale} />
+        </group>
+      )}
+    </>
+  );
+}
 
 function SpellCastFx({ spell, images, scale, boardPositions, seats, viewport }) {
   const targets = [];
@@ -176,10 +233,80 @@ function SceneContent({
     const t = setTimeout(() => setSpellFx(null), SPELL_FX_MS);
     return () => clearTimeout(t);
   }, [spellFx]);
+
+  const [combatFx, setCombatFx] = useState(null); // { combat, index }
+  const combatSeq = state.LastCombat?.Seq ?? null;
+  const [seenCombatSeq, setSeenCombatSeq] = useState(combatSeq);
+  if (combatSeq !== seenCombatSeq) {
+    setSeenCombatSeq(combatSeq);
+    if (combatSeq !== null) setCombatFx({ combat: state.LastCombat, index: 0 });
+  }
+  useEffect(() => {
+    if (!combatFx) return undefined;
+    const t = setTimeout(() => {
+      setCombatFx((prev) => {
+        if (!prev) return null;
+        const next = prev.index + 1;
+        return next < prev.combat.Events.length ? { ...prev, index: next } : null;
+      });
+    }, COMBAT_EVENT_MS);
+    return () => clearTimeout(t);
+  }, [combatFx]);
+
   const boardPositions = useMemo(
     () => computeBoardPositions(seats, state.Players, viewport, boardCardW, boardCardH),
     [seats, state.Players, viewport, boardCardW, boardCardH]
   );
+
+  const [prevPlayers, setPrevPlayers] = useState(state.Players);
+  if (state.Players !== prevPlayers) {
+    setPrevPlayers(state.Players);
+  }
+
+  let combatEventFx = null;
+  let hiddenCombatIds = null;
+  const currentCombatEvent = combatFx ? combatFx.combat.Events[combatFx.index] : null;
+  if (currentCombatEvent) {
+    const playerMaps = [state.Players, prevPlayers];
+    let prevPositions = null;
+    const posOf = (instanceId) => {
+      if (!instanceId) return null;
+      if (boardPositions[instanceId]) return boardPositions[instanceId];
+      if (!prevPositions) {
+        prevPositions = computeBoardPositions(seats, prevPlayers, viewport, boardCardW, boardCardH);
+      }
+      return prevPositions[instanceId] ?? null;
+    };
+
+    const attackerCard = findCombatCard(playerMaps, seats, currentCombatEvent.AttackerInstanceID);
+    const attackerPos = posOf(currentCombatEvent.AttackerInstanceID);
+    if (attackerCard && attackerPos) {
+      const blockerCard = findCombatCard(playerMaps, seats, currentCombatEvent.BlockerInstanceID);
+      const blockerPos = blockerCard ? posOf(currentCombatEvent.BlockerInstanceID) : null;
+      let targetPos = blockerPos;
+      if (!targetPos) {
+        const defenderSeat = seats.find((s) => s.id === currentCombatEvent.DefenderID);
+        if (defenderSeat) {
+          const r = zoneToWorld(defenderSeat.zone, viewport);
+          targetPos = [r.cx, r.cy, 6];
+        }
+      }
+      if (targetPos) {
+        combatEventFx = {
+          event: currentCombatEvent,
+          attackerCard,
+          blockerCard,
+          attackerPos,
+          blockerPos,
+          targetPos,
+        };
+        hiddenCombatIds = new Set([currentCombatEvent.AttackerInstanceID]);
+        if (blockerCard && currentCombatEvent.BlockerDamage > 0) {
+          hiddenCombatIds.add(currentCombatEvent.BlockerInstanceID);
+        }
+      }
+    }
+  }
 
   // The play window can close mid-drag (turn/phase change) — cancel then.
   if (drag?.type === "play" && !canPlayCards) {
@@ -253,6 +380,7 @@ function SceneContent({
                 : undefined
             }
             cardPositions={boardPositions}
+            hiddenCardIds={hiddenCombatIds}
             dropState={seat.isMe && drag?.type === "play" ? (dropHover ? "hover" : "ready") : "none"}
             targetable={targetablePlayerIds.includes(seat.id)}
             onTarget={() => onTargetPlayer(seat.id)}
@@ -274,6 +402,20 @@ function SceneContent({
           boardPositions={boardPositions}
           seats={seats}
           viewport={viewport}
+        />
+      )}
+
+      {combatEventFx && (
+        <CombatEventFx
+          key={`${combatFx.combat.Seq}-${combatFx.index}`}
+          event={combatEventFx.event}
+          images={images}
+          scale={boardScale * 1.1}
+          attackerCard={combatEventFx.attackerCard}
+          blockerCard={combatEventFx.blockerCard}
+          attackerPos={combatEventFx.attackerPos}
+          blockerPos={combatEventFx.blockerPos}
+          targetPos={combatEventFx.targetPos}
         />
       )}
 

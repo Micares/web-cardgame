@@ -30,6 +30,7 @@ export default function PlayerZone({
   onCardPointerDown,
   onHoverCard,
   cardPositions = {},
+  hiddenCardIds = null,
   dropState = "none", // none | ready | hover
   targetable = false,
   onTarget,
@@ -147,6 +148,7 @@ export default function PlayerZone({
       )}
 
       {!eliminated && cards.map((card) => {
+        if (hiddenCardIds?.has(card.instance_id)) return null;
         const pos = cardWorldPosition(card);
         const selected = selectedIds.includes(card.instance_id);
         const cardSelectable =
