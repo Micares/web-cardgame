@@ -87,6 +87,7 @@ func (s *State) destroyBoardCard(ownerID int64, instanceID int64) {
 		return
 	}
 	owner.destroyCard(instanceID)
+	s.detachEquipmentOf(instanceID)
 	s.stripModifiersFrom(instanceID)
 	s.fireTrigger(models.TriggerOnDeath, []triggerSource{{card: card, controller: ownerID}})
 }
@@ -96,18 +97,27 @@ func (s *State) destroyBoardCard(ownerID int64, instanceID int64) {
 // silenced, so its static auras and grants stop applying.
 func (s *State) stripModifiersFrom(sourceInstanceID int64) {
 	for _, p := range s.Players {
-		p.Modifiers = filterModifiers(p.Modifiers, sourceInstanceID)
+		p.Modifiers = filterModifiers(p.Modifiers, sourceInstanceID, nil)
 		for i := range p.Board {
-			p.Board[i].Modifiers = filterModifiers(p.Board[i].Modifiers, sourceInstanceID)
+			p.Board[i].Modifiers = filterModifiers(p.Board[i].Modifiers, sourceInstanceID, &p.Board[i])
 		}
 	}
 }
 
-func filterModifiers(modifiers []models.TemporaryModifier, sourceInstanceID int64) []models.TemporaryModifier {
+func filterModifiers(modifiers []models.TemporaryModifier, sourceInstanceID int64, card *models.Card) []models.TemporaryModifier {
 	kept := modifiers[:0]
 	for _, m := range modifiers {
 		if m.SourceInstanceID != sourceInstanceID {
 			kept = append(kept, m)
+			continue
+		}
+		if m.Kind == models.ModifierBuffStat && card != nil {
+			switch m.Stat {
+			case "defense":
+				card.Defense -= m.Amount
+			default:
+				card.Attack -= m.Amount
+			}
 		}
 	}
 	return kept

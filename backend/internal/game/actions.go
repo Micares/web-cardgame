@@ -45,6 +45,9 @@ func (s *State) PlayCard(playerID int64, cardID int64, targetInstanceID int64) b
 		return true
 	}
 
+	if card.CardType == "equipment" {
+		card.EquippedTo = targetInstanceID
+	}
 	player.Board = append(player.Board, card)
 	s.enterPlay(card, playerID, targetInstanceID)
 	return true

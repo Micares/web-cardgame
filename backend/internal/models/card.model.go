@@ -24,6 +24,7 @@ type Card struct {
 	AttacksUsed   int32 `json:"-"`
 	BaseAttack    int32 `json:"-"`
 	BaseDefense   int32 `json:"-"`
+	EquippedTo    int64 `json:"equipped_to,omitempty"`
 
 	Modifiers []TemporaryModifier `json:"-"`
 }

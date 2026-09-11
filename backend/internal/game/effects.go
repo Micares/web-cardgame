@@ -358,6 +358,7 @@ func (s *State) resolveEffect(item pendingEffect) {
 			if !ok {
 				continue
 			}
+			s.detachEquipmentOf(card.InstanceID)
 			s.stripModifiersFrom(card.InstanceID)
 			card.InstanceID = 0
 			card.SummoningSick = false
@@ -450,6 +451,10 @@ func (s *State) resolveEffect(item pendingEffect) {
 			if !ok {
 				continue
 			}
+			// Equipment is tied to the board it was played on, not the
+			// creature itself - it falls off (and is destroyed) rather
+			// than following the creature to its new controller.
+			s.detachEquipmentOf(card.InstanceID)
 			newController.Board = append(newController.Board, card)
 		}
 
