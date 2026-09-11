@@ -40,11 +40,13 @@ type State struct {
 	turnActed              bool
 	idleTimeouts           map[int64]int
 	LastSpell              *SpellCast
+	LastCombat             *CombatResolution
 
 	instanceCounter int64
 	catalog         CatalogCardProvider
 	spellSeq        int64
 	spellWatch      *spellWatch
+	combatSeq       int64
 }
 
 func NewState(gameID int64, players map[int64]*Player, turnOrder []int64, catalog CatalogCardProvider, rules Rules) *State {

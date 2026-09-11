@@ -142,6 +142,7 @@ func (s *State) resolveBlocks(playerDefenderID int64, blocks map[int64]int64) bo
 
 	usedBlockers := make(map[int64]bool, len(blocks))
 	damage := int32(0)
+	events := make([]CombatEvent, 0, len(attackedIDs))
 	for _, attackerCardID := range attackedIDs {
 		attackerCard, ok := attacker.findBoardCard(attackerCardID)
 		if !ok {
@@ -151,26 +152,51 @@ func (s *State) resolveBlocks(playerDefenderID int64, blocks map[int64]int64) bo
 		blockerCardID, blocked := blocks[attackerCardID]
 		if !blocked || usedBlockers[blockerCardID] {
 			damage += attackerCard.Attack
+			events = append(events, CombatEvent{
+				AttackerInstanceID: attackerCard.InstanceID,
+				DefenderID:         playerDefenderID,
+				AttackerDamage:     attackerCard.Attack,
+			})
 			continue
 		}
 
 		blockerCard, ok := defender.findBoardCard(blockerCardID)
 		if !ok || !canBlock(blockerCard) {
 			damage += attackerCard.Attack // blocker not found or unable to block, treat as unblocked
+			events = append(events, CombatEvent{
+				AttackerInstanceID: attackerCard.InstanceID,
+				DefenderID:         playerDefenderID,
+				AttackerDamage:     attackerCard.Attack,
+			})
 			continue
 		}
 		usedBlockers[blockerCardID] = true // a creature can only block once
 		s.fireTrigger(models.TriggerOnBlock, []triggerSource{{card: blockerCard, controller: playerDefenderID}})
 
+		event := CombatEvent{
+			AttackerInstanceID: attackerCard.InstanceID,
+			BlockerInstanceID:  blockerCard.InstanceID,
+			DefenderID:         playerDefenderID,
+			AttackerDamage:     attackerCard.Attack,
+		}
 		if attackerCard.Attack > 0 {
 			s.damageCreature(playerDefenderID, blockerCard.InstanceID, attackerCard.Attack, HasKeyword(attackerCard, KeywordPoisonous))
 		}
-		if blockerCard.Attack > 0 && defender.hasBoardCard(blockerCard.InstanceID) {
+		event.BlockerDied = !defender.hasBoardCard(blockerCard.InstanceID)
+		if blockerCard.Attack > 0 && !event.BlockerDied {
+			event.BlockerDamage = blockerCard.Attack
 			s.damageCreature(s.PendingAttackerID, attackerCard.InstanceID, blockerCard.Attack, HasKeyword(blockerCard, KeywordPoisonous))
+			event.AttackerDied = !attacker.hasBoardCard(attackerCard.InstanceID)
 		}
+		events = append(events, event)
 	}
 
 	s.damagePlayer(playerDefenderID, damage)
+
+	if len(events) > 0 {
+		s.combatSeq++
+		s.LastCombat = &CombatResolution{Seq: s.combatSeq, AttackerID: s.PendingAttackerID, Events: events}
+	}
 
 	moreAttacksAvailable := false
 	for _, id := range attackedIDs {
