@@ -22,8 +22,8 @@ type Card struct {
 	SummoningSick bool  `json:"-"`
 	HasAttacked   bool  `json:"-"`
 	AttacksUsed   int32 `json:"-"`
-	BaseAttack    int32 `json:"-"`
-	BaseDefense   int32 `json:"-"`
+	BaseAttack    int32 `json:"base_attack"`
+	BaseDefense   int32 `json:"base_defense"`
 	EquippedTo    int64 `json:"equipped_to,omitempty"`
 
 	Modifiers []TemporaryModifier `json:"-"`

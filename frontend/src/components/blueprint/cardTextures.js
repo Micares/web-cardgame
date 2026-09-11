@@ -84,17 +84,42 @@ function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxY) {
 }
 
 // Draws a round stat badge (attack/defense/mana)
-function drawBadge(ctx, image, cx, cy, r, value) {
+function drawBadge(ctx, image, cx, cy, r, value, baseValue = null) {
   ctx.drawImage(image, cx - r, cy - r, r * 2, r * 2);
   ctx.font = `800 ${Math.round(r * 0.8)}px ${CARD_FONT}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = "#ffffff";
+
+  const delta = baseValue != null ? (value ?? 0) - baseValue : 0;
+  ctx.fillStyle = delta > 0 ? "#4ade80" : delta < 0 ? "#f87171" : "#ffffff";
   ctx.shadowColor = "rgba(0, 0, 0, 0.7)";
   ctx.shadowBlur = 5;
   ctx.fillText(String(value ?? 0), cx, cy + r * 0.03);
   ctx.shadowColor = "transparent";
   ctx.shadowBlur = 0;
+
+  if (delta !== 0) {
+    drawStatArrow(ctx, cx + r * 0.68, cy - r * 0.68, r * 0.34, delta > 0);
+  }
+}
+
+function drawStatArrow(ctx, cx, cy, size, up) {
+  ctx.beginPath();
+  if (up) {
+    ctx.moveTo(cx, cy - size);
+    ctx.lineTo(cx + size, cy + size);
+    ctx.lineTo(cx - size, cy + size);
+  } else {
+    ctx.moveTo(cx, cy + size);
+    ctx.lineTo(cx + size, cy - size);
+    ctx.lineTo(cx - size, cy - size);
+  }
+  ctx.closePath();
+  ctx.fillStyle = up ? "#4ade80" : "#f87171";
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.6)";
+  ctx.lineWidth = 2;
+  ctx.fill();
+  ctx.stroke();
 }
 
 // Card description
@@ -163,16 +188,20 @@ const glowFrontCache = new Map();
 let backTexture = null;
 let glowTexture = null;
 
-function frontCacheKey(card, images) {
+function frontCacheKey(card, images, baseAttack, baseDefense) {
   const abilityKey = [
     ...(card.keywords || []).map((k) => k.name),
     ...(card.effects || []).map((e) => `${e.trigger}:${e.name}`),
   ].join(",");
-  return `${card.id}:${card.name}:${card.attack}/${card.defense}:${card.mana_cost}:${card.description}:${abilityKey}:${images.illustration?.src ?? ""}`;
+  return `${card.id}:${card.name}:${card.attack}/${card.defense}:${baseAttack}/${baseDefense}:${card.mana_cost}:${card.description}:${abilityKey}:${images.illustration?.src ?? ""}`;
 }
 
 function getCardFrontCanvas(card, images) {
-  const key = frontCacheKey(card, images);
+  const inPlay = card.instance_id != null;
+  const baseAttack = inPlay ? (card.base_attack ?? card.attack) : card.attack;
+  const baseDefense = inPlay ? (card.base_defense ?? card.defense) : card.defense;
+
+  const key = frontCacheKey(card, images, baseAttack, baseDefense);
   const cachedCanvas = frontCanvasCache.get(key);
   if (cachedCanvas) return { key, canvas: cachedCanvas };
 
@@ -217,8 +246,8 @@ function getCardFrontCanvas(card, images) {
 
   if (isCreature) {
     const statR = TEX_W * 0.115;
-    drawBadge(ctx, images.attackBadge, TEX_W * 0.12, TEX_H * 0.92, statR, card.attack);
-    drawBadge(ctx, images.defenseBadge, TEX_W * 0.88, TEX_H * 0.92, statR, card.defense);
+    drawBadge(ctx, images.attackBadge, TEX_W * 0.12, TEX_H * 0.92, statR, card.attack, baseAttack);
+    drawBadge(ctx, images.defenseBadge, TEX_W * 0.88, TEX_H * 0.92, statR, card.defense, baseDefense);
   }
 
   // Mana badge, top-right (partially clipped by the card edge, like the CSS).
