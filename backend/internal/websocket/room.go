@@ -41,11 +41,12 @@ type Room struct {
 	phaseTimeoutID uint64
 	phaseSig       string
 	phaseExpired   chan uint64
+	ranked         bool
 }
 
 const phaseDuration = 60 * time.Second
 
-func NewRoom(id string, repo repository.Repository) *Room {
+func NewRoom(id string, repo repository.Repository, ranked bool) *Room {
 	return &Room{
 		ID:           id,
 		clients:      make(map[*Client]bool),
@@ -57,6 +58,7 @@ func NewRoom(id string, repo repository.Repository) *Room {
 		queryConn:    make(chan connectionQuery),
 		repo:         repo,
 		phaseExpired: make(chan uint64, 1),
+		ranked:       ranked,
 	}
 }
 
@@ -376,7 +378,9 @@ func (r *Room) checkGameOver() {
 		if _, err := r.repo.SetGameWinner(r.state.GameID, winnerID); err != nil {
 			log.Printf("[room %s] failed to record winner: %v", r.ID, err)
 		}
-		eloChanges = r.applyEloChanges(winnerID)
+		if r.ranked {
+			eloChanges = r.applyEloChanges(winnerID)
+		}
 	}
 	resp := Response{Type: MsgGameOver, Payload: struct {
 		WinnerID   int64           `json:"winner_id"`

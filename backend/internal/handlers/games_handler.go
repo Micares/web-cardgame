@@ -154,7 +154,7 @@ func (h *GameHandler) CreateGame(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not create game", http.StatusInternalServerError)
 		return
 	}
-	h.hub.CreateRoom(strconv.FormatInt(game.ID, 10))
+	h.hub.CreateRoom(strconv.FormatInt(game.ID, 10), false)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(toModelGame(game))

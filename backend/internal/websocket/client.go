@@ -90,14 +90,14 @@ func (h *Hub) Connect(conn *websocket.Conn, userID int64, roomID string) {
 
 // CreateRoom creates a new Room, registers it in the Hub, and starts its run loop.
 // Returns the existing room if the ID is already taken.
-func (h *Hub) CreateRoom(id string) *Room {
+func (h *Hub) CreateRoom(id string, ranked bool) *Room {
 	h.roomsMu.Lock()
 	defer h.roomsMu.Unlock()
 
 	if room, exists := h.rooms[id]; exists {
 		return room
 	}
-	room := NewRoom(id, h.repo)
+	room := NewRoom(id, h.repo, ranked)
 	h.rooms[id] = room
 	go room.Run()
 	return room

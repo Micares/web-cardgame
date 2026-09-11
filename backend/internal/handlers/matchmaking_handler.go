@@ -323,7 +323,7 @@ func (h *GameHandler) createMatchedGame(mode MatchmakingMode, settings matchmaki
 	if err != nil {
 		return 0, fmt.Errorf("create game: %w", err)
 	}
-	h.hub.CreateRoom(strconv.FormatInt(game.ID, 10))
+	h.hub.CreateRoom(strconv.FormatInt(game.ID, 10), true)
 
 	for i, e := range group {
 		if _, err := h.repo.AddPlayerToGame(game.ID, e.userID, int32(i+1)); err != nil {

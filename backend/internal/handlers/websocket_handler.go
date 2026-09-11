@@ -79,7 +79,7 @@ func (h *WebSocketHandler) ServeChatWS(w http.ResponseWriter, r *http.Request) {
 	}
 
 	roomID := ws.PersonalRoomID(userID)
-	h.hub.CreateRoom(roomID)
+	h.hub.CreateRoom(roomID, false)
 
 	conn, err := h.upgrader.Upgrade(w, r, nil)
 	if err != nil {
