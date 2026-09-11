@@ -24,6 +24,21 @@ func (s *State) damageCreature(ownerID int64, instanceID int64, amount int32, le
 	}
 }
 
+func (s *State) resetCombatDamage() {
+	for _, p := range s.Players {
+		for i := range p.Board {
+			card := &p.Board[i]
+			defense := card.BaseDefense
+			for _, m := range card.Modifiers {
+				if m.Kind == models.ModifierBuffStat && m.Stat == "defense" {
+					defense += m.Amount
+				}
+			}
+			card.Defense = defense
+		}
+	}
+}
+
 // healCreature restores defense on a board creature, capped at its base
 // (printed) defense.
 func (s *State) healCreature(ownerID int64, instanceID int64, amount int32) {

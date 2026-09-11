@@ -165,7 +165,7 @@ func (s *State) resolveBlocks(playerDefenderID int64, blocks map[int64]int64) bo
 		if attackerCard.Attack > 0 {
 			s.damageCreature(playerDefenderID, blockerCard.InstanceID, attackerCard.Attack, HasKeyword(attackerCard, KeywordPoisonous))
 		}
-		if blockerCard.Attack > 0 {
+		if blockerCard.Attack > 0 && defender.hasBoardCard(blockerCard.InstanceID) {
 			s.damageCreature(s.PendingAttackerID, attackerCard.InstanceID, blockerCard.Attack, HasKeyword(blockerCard, KeywordPoisonous))
 		}
 	}

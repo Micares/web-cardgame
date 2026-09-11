@@ -75,6 +75,7 @@ func (s *State) NextPhase() {
 		if s.PendingAttack == true {
 			return // the defender still owes blocks on the pending attack
 		}
+		s.resetCombatDamage()
 		s.Phase = PhaseAfterMain
 
 	case PhaseAfterMain:
