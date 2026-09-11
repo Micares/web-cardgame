@@ -5,13 +5,29 @@ import Card2D from "./Card2D";
 // text — opened by clicking any visible Card3D on the board/in hand.
 export function CardZoomModal({ card, onClose }) {
   if (!card) return null;
+  const keywords = card.keywords ?? [];
   return (
     <div
       className="absolute inset-0 z-40 flex items-center justify-center bg-neutral-950/80 p-6 backdrop-blur-sm"
       onClick={onClose}
     >
-      <div className="relative" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="flex max-h-full flex-col items-center gap-3"
+        onClick={(e) => e.stopPropagation()}
+      >
         <Card2D card={card} size="large" className="shadow-2xl" />
+        {keywords.length > 0 && (
+          <div className="w-80 rounded-xl border border-white/10 bg-neutral-900/95 p-3 shadow-xl">
+            <ul className="space-y-1.5">
+              {keywords.map((k) => (
+                <li key={k.id ?? k.name} className="text-sm leading-snug">
+                  <span className="font-semibold capitalize text-white">{k.name}</span>
+                  {k.description && <span className="text-white/70"> — {k.description}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
     </div>
   );
