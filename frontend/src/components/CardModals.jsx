@@ -5,6 +5,7 @@ import Card2D from "./Card2D";
 // text — opened by clicking any visible Card3D on the board/in hand.
 export function CardZoomModal({ card, onClose }) {
   if (!card) return null;
+  const hidden = !!card.hidden;
   const keywords = card.keywords ?? [];
   return (
     <div
@@ -15,8 +16,13 @@ export function CardZoomModal({ card, onClose }) {
         className="flex max-h-full flex-col items-center gap-3"
         onClick={(e) => e.stopPropagation()}
       >
-        <Card2D card={card} size="large" className="shadow-2xl" />
-        {keywords.length > 0 && (
+        <Card2D card={card} size="large" className="shadow-2xl" faceDown={hidden} />
+        {hidden && (
+          <p className="w-80 text-center text-sm text-white/60">
+            Carte cachée — cette carte a la discrétion et n'a pas encore été révélée.
+          </p>
+        )}
+        {!hidden && keywords.length > 0 && (
           <div className="w-80 rounded-xl border border-white/10 bg-neutral-900/95 p-3 shadow-xl">
             <ul className="space-y-1.5">
               {keywords.map((k) => (

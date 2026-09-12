@@ -129,11 +129,23 @@ function CombatEventFx({ event, images, scale, attackerCard, blockerCard, attack
   return (
     <>
       <group ref={attackerGroup} position={attackerPos}>
-        <Card3D card={attackerCard} images={images} instant scale={scale} />
+        <Card3D
+          card={attackerCard}
+          images={images}
+          faceDown={!!attackerCard?.hidden}
+          instant
+          scale={scale}
+        />
       </group>
       {blockerPos && event.BlockerDamage > 0 && (
         <group ref={blockerGroup} position={blockerPos}>
-          <Card3D card={blockerCard} images={images} instant scale={scale} />
+          <Card3D
+            card={blockerCard}
+            images={images}
+            faceDown={!!blockerCard?.hidden}
+            instant
+            scale={scale}
+          />
         </group>
       )}
     </>

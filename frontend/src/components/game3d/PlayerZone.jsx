@@ -164,6 +164,7 @@ export default function PlayerZone({
             key={card.instance_id}
             card={card}
             images={images}
+            faceDown={!!card.hidden}
             position={[pos.x, pos.y, pos.z + (hovered ? 0.5 : 0)]}
             rotation={[0, 0, isCreature && card.engaged === false ? ENGAGED_TILT : 0]}
             scale={hovered ? scale * 1.05 : scale}
