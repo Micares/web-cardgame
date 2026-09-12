@@ -149,6 +149,7 @@ func (s *State) resolveBlocks(playerDefenderID int64, blocks map[int64]int64) bo
 		if card := attacker.boardCardPtr(id); card != nil {
 			card.AttacksUsed++
 			card.HasAttacked = true
+			card.Revealed = true // a stealth creature gives itself away by attacking
 		}
 	}
 
@@ -183,6 +184,9 @@ func (s *State) resolveBlocks(playerDefenderID int64, blocks map[int64]int64) bo
 			continue
 		}
 		usedBlockers[blockerCardID] = true // a creature can only block once
+		if bp := defender.boardCardPtr(blockerCardID); bp != nil {
+			bp.Revealed = true // a stealth creature gives itself away by blocking
+		}
 		s.fireTrigger(models.TriggerOnBlock, []triggerSource{{card: blockerCard, controller: playerDefenderID}})
 
 		event := CombatEvent{

@@ -13,7 +13,7 @@ func (s *State) ViewFor(viewerID int64) State {
 	players := make(map[int64]*Player, len(s.Players))
 	for id, p := range s.Players {
 		copyP := *p
-		copyP.Board = gameBoard(p.Board)
+		copyP.Board = gameBoard(p.Board, id == viewerID)
 		if id == viewerID {
 			copyP.Deck = shuffledCopy(p.Deck)
 		} else {
@@ -27,13 +27,26 @@ func (s *State) ViewFor(viewerID int64) State {
 	return view
 }
 
-func gameBoard(cards []models.Card) []models.Card {
+func gameBoard(cards []models.Card, isOwner bool) []models.Card {
 	out := make([]models.Card, len(cards))
 	for i, c := range cards {
 		c.Engaged = engaged(c)
+		if !isOwner && stealthHidden(c) {
+			c = maskStealthCard(c)
+		}
 		out[i] = c
 	}
 	return out
+}
+
+func maskStealthCard(c models.Card) models.Card {
+	return models.Card{
+		InstanceID: c.InstanceID,
+		CardType:   c.CardType,
+		Engaged:    c.Engaged,
+		EquippedTo: c.EquippedTo,
+		Hidden:     true,
+	}
 }
 
 func shuffledCopy(cards []models.Card) []models.Card {

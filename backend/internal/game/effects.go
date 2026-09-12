@@ -67,10 +67,15 @@ func (s *EffectStack) Empty() bool {
 func (s *State) fireTrigger(trigger models.EffectTrigger, sources []triggerSource) {
 	var stack EffectStack
 	for _, src := range sources {
+		fired := false
 		for _, ce := range src.card.Effects {
 			if ce.Trigger == trigger {
 				stack.Push(ce, src.card, src.controller, src.chosenTarget)
+				fired = true
 			}
+		}
+		if fired && trigger != models.TriggerOnEnterPlay && trigger != models.TriggerStatic {
+			s.revealCard(src.controller, src.card.InstanceID)
 		}
 	}
 	for {
@@ -79,6 +84,18 @@ func (s *State) fireTrigger(trigger models.EffectTrigger, sources []triggerSourc
 			return
 		}
 		s.resolveEffect(item)
+	}
+}
+
+// revealCard marks the controller's board card as no longer hidden - see
+// models.Card.Revealed and stealthHidden.
+func (s *State) revealCard(controller int64, instanceID int64) {
+	owner := s.Players[controller]
+	if owner == nil {
+		return
+	}
+	if card := owner.boardCardPtr(instanceID); card != nil {
+		card.Revealed = true
 	}
 }
 

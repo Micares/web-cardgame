@@ -66,3 +66,7 @@ func mustAttack(player *Player) bool {
 	}
 	return false
 }
+
+func stealthHidden(card models.Card) bool {
+	return HasKeyword(card, KeywordStealth) && !card.Revealed
+}
