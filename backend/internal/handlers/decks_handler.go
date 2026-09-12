@@ -142,6 +142,7 @@ func (h *DeckHandler) GetDeck(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "server error", http.StatusInternalServerError)
 			return
 		}
+		modelDeck.CardCount += row.Quantity
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(modelDeck)
@@ -161,6 +162,14 @@ func (h *DeckHandler) ListDecks(w http.ResponseWriter, r *http.Request) {
 	modelDecks := make([]models.Deck, len(decks))
 	for i, d := range decks {
 		modelDecks[i] = toModelDeck(d)
+		cardRows, err := h.repo.ListCardsByDeck(d.ID)
+		if err != nil {
+			http.Error(w, "server error", http.StatusInternalServerError)
+			return
+		}
+		for _, row := range cardRows {
+			modelDecks[i].CardCount += row.Quantity
+		}
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(modelDecks)

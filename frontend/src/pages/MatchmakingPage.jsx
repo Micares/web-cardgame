@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Loader2, Search, Swords } from "lucide-react";
+import { ArrowLeft, Layers, Loader2, Search, Swords } from "lucide-react";
 import { api } from "../api/client";
 import ParallaxBackground from "../components/ParallaxBackground";
 import ProfileModal from "../components/ProfileModal";
 
 const MODE_LABELS = { duel: "Duel", assembly: "Assembly" };
+const MODE_DECK_SIZE = { duel: 40, assembly: 60 };
 const POLL_INTERVAL_MS = 2000;
 
 const AVATAR_COLORS = [
@@ -82,7 +83,14 @@ function MatchHistory({ entries, onSelectPlayer }) {
   );
 }
 
-export default function MatchmakingPage({ token, user, mode, onMatchFound, onCancel }) {
+export default function MatchmakingPage({
+  token,
+  user,
+  mode,
+  onMatchFound,
+  onCancel,
+  onOpenDeckBuilder,
+}) {
   const [decks, setDecks] = useState(null); // null = loading
   const [selectedDeckId, setSelectedDeckId] = useState(null);
   const [searching, setSearching] = useState(false);
@@ -98,7 +106,10 @@ export default function MatchmakingPage({ token, user, mode, onMatchFound, onCan
     api
       .listDecks(token)
       .then((data) => {
-        const matching = (data || []).filter((d) => d.type === mode);
+        const requiredSize = MODE_DECK_SIZE[mode];
+        const matching = (data || []).filter(
+          (d) => d.type === mode && d.card_count === requiredSize
+        );
         setDecks(matching);
         if (matching.length > 0) setSelectedDeckId(matching[0].id);
       })
@@ -169,10 +180,20 @@ export default function MatchmakingPage({ token, user, mode, onMatchFound, onCan
         {decks === null && <p className="text-sm text-white/60">Chargement de vos decks…</p>}
 
         {decks !== null && decks.length === 0 && (
-          <p className="text-sm text-white/60">
-            Vous n'avez aucun deck de type {modeLabel}. Créez-en un dans le deck builder avant de
-            chercher une partie.
-          </p>
+          <div className="flex flex-col items-center gap-3">
+            <p className="text-sm text-white/60">
+              Vous n'avez aucun deck valide pour le mode {modeLabel} (il doit être de type{" "}
+              {modeLabel} et contenir exactement {MODE_DECK_SIZE[mode]} cartes).
+            </p>
+            <button
+              type="button"
+              onClick={onOpenDeckBuilder}
+              className="flex w-full appearance-none items-center justify-center gap-2 rounded-lg bg-indigo-500 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-400"
+            >
+              <Layers className="h-4 w-4" />
+              Aller au deck builder
+            </button>
+          </div>
         )}
 
         {decks !== null && decks.length > 0 && !searching && (

@@ -135,6 +135,10 @@ function App() {
           setMatchmakingMode(null);
           setPage("home");
         }}
+        onOpenDeckBuilder={() => {
+          setMatchmakingMode(null);
+          setPage("deckbuilder");
+        }}
       />
     );
   }

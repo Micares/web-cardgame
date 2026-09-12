@@ -198,6 +198,7 @@ export default function RoomPage({ token, user, joinGameId, onStart, onExit }) {
   const slots = Array.from({ length: game.number_of_players }, (_, i) =>
     players.find((p) => p.position === i + 1)
   );
+  const validDecks = myDecks.filter((deck) => deck.card_count === game.deck_size);
   const roomFull = players.length === game.number_of_players;
   const everyoneReady = roomFull && players.every((p) => p.deck_id != null);
 
@@ -246,22 +247,28 @@ export default function RoomPage({ token, user, joinGameId, onStart, onExit }) {
                   >
                     {player.deck_id != null ? "Deck sélectionné ✓" : "Choix du deck en cours…"}
                   </p>
-                  {player.user_id === user.id && player.deck_id == null && (
-                    <select
-                      defaultValue=""
-                      onChange={(e) => e.target.value && handleSelectDeck(e.target.value)}
-                      className={`w-full ${inputClass}`}
-                    >
-                      <option value="" disabled>
-                        Choisir un deck
-                      </option>
-                      {myDecks.map((deck) => (
-                        <option key={deck.id} value={deck.id}>
-                          {deck.name}
+                  {player.user_id === user.id &&
+                    player.deck_id == null &&
+                    (validDecks.length > 0 ? (
+                      <select
+                        defaultValue=""
+                        onChange={(e) => e.target.value && handleSelectDeck(e.target.value)}
+                        className={`w-full ${inputClass}`}
+                      >
+                        <option value="" disabled>
+                          Choisir un deck
                         </option>
-                      ))}
-                    </select>
-                  )}
+                        {validDecks.map((deck) => (
+                          <option key={deck.id} value={deck.id}>
+                            {deck.name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <p className="text-xs text-white/40">
+                        Aucun deck valide ({game.deck_size} cartes requises)
+                      </p>
+                    ))}
                 </>
               ) : (
                 <p className="py-6 text-sm text-white/40">En attente d'un joueur…</p>
