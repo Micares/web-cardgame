@@ -220,10 +220,11 @@ func (h *GameHandler) MatchmakingStatus(w http.ResponseWriter, r *http.Request) 
 }
 
 type matchHistoryPlayer struct {
-	UserID   int64  `json:"user_id"`
-	Username string `json:"username"`
-	IsSelf   bool   `json:"is_self"`
-	Won      bool   `json:"won"`
+	UserID    int64   `json:"user_id"`
+	Username  string  `json:"username"`
+	AvatarURL *string `json:"avatar_url,omitempty"`
+	IsSelf    bool    `json:"is_self"`
+	Won       bool    `json:"won"`
 }
 
 type matchHistoryEntry struct {
@@ -285,12 +286,16 @@ func (h *GameHandler) MatchHistory(w http.ResponseWriter, r *http.Request) {
 					entry.Deck = n
 				}
 			}
-			entry.Players = append(entry.Players, matchHistoryPlayer{
+			player := matchHistoryPlayer{
 				UserID:   p.UserID,
 				Username: p.Username,
 				IsSelf:   p.UserID == userID,
 				Won:      g.WinnerID.Valid && g.WinnerID.Int64 == p.UserID,
-			})
+			}
+			if p.AvatarUrl.Valid {
+				player.AvatarURL = &p.AvatarUrl.String
+			}
+			entry.Players = append(entry.Players, player)
 		}
 		entries = append(entries, entry)
 		if len(entries) >= matchHistoryLimit {

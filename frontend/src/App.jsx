@@ -124,6 +124,7 @@ function App() {
     return (
       <MatchmakingPage
         token={token}
+        user={user}
         mode={matchmakingMode}
         onMatchFound={(id) => {
           setMatchmakingMode(null);

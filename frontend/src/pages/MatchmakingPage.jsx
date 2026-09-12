@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Loader2, Search, Swords } from "lucide-react";
 import { api } from "../api/client";
 import ParallaxBackground from "../components/ParallaxBackground";
+import ProfileModal from "../components/ProfileModal";
 
 const MODE_LABELS = { duel: "Duel", assembly: "Assembly" };
 const POLL_INTERVAL_MS = 2000;
@@ -19,22 +20,27 @@ function avatarColor(name) {
   return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
 }
 
-//TODO: change with real profile picture when we have one
-function Avatar({ name, title, ring }) {
+function Avatar({ name, avatarUrl, title, ring, onClick }) {
   return (
-    <span
+    <button
+      type="button"
+      onClick={onClick}
       title={title ?? name}
-      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white ${
+      className={`flex h-6 w-6 shrink-0 appearance-none items-center justify-center overflow-hidden rounded-full text-[10px] font-bold text-white transition hover:scale-110 ${
         ring ? "ring-2 ring-white/90" : "ring-2 ring-black/20"
       }`}
-      style={{ backgroundColor: avatarColor(name) }}
+      style={avatarUrl ? undefined : { backgroundColor: avatarColor(name) }}
     >
-      {name?.[0]?.toUpperCase() ?? "?"}
-    </span>
+      {avatarUrl ? (
+        <img src={avatarUrl} alt={name} className="h-full w-full object-cover" />
+      ) : (
+        name?.[0]?.toUpperCase() ?? "?"
+      )}
+    </button>
   );
 }
 
-function MatchHistory({ entries }) {
+function MatchHistory({ entries, onSelectPlayer }) {
   return (
     <div className="w-full text-left">
       <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-white/50">
@@ -62,8 +68,10 @@ function MatchHistory({ entries }) {
                 <Avatar
                   key={p.user_id}
                   name={p.username}
+                  avatarUrl={p.avatar_url}
                   title={`${p.username}${p.is_self ? " (vous)" : ""}${p.won ? " — vainqueur" : ""}`}
                   ring={p.won}
+                  onClick={() => onSelectPlayer(p.user_id)}
                 />
               ))}
             </span>
@@ -74,12 +82,13 @@ function MatchHistory({ entries }) {
   );
 }
 
-export default function MatchmakingPage({ token, mode, onMatchFound, onCancel }) {
+export default function MatchmakingPage({ token, user, mode, onMatchFound, onCancel }) {
   const [decks, setDecks] = useState(null); // null = loading
   const [selectedDeckId, setSelectedDeckId] = useState(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
   const [history, setHistory] = useState([]);
+  const [profileUserId, setProfileUserId] = useState(null);
   const onMatchFoundRef = useRef(onMatchFound);
   useEffect(() => {
     onMatchFoundRef.current = onMatchFound;
@@ -203,7 +212,9 @@ export default function MatchmakingPage({ token, mode, onMatchFound, onCancel })
           </div>
         )}
 
-        {!searching && history.length > 0 && <MatchHistory entries={history} />}
+        {!searching && history.length > 0 && (
+          <MatchHistory entries={history} onSelectPlayer={setProfileUserId} />
+        )}
 
         <button
           type="button"
@@ -214,6 +225,15 @@ export default function MatchmakingPage({ token, mode, onMatchFound, onCancel })
           {searching ? "Annuler la recherche" : "Retour"}
         </button>
       </div>
+
+      {profileUserId && (
+        <ProfileModal
+          token={token}
+          userId={profileUserId}
+          currentUserId={user?.id}
+          onClose={() => setProfileUserId(null)}
+        />
+      )}
     </div>
   );
 }
