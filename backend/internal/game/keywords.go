@@ -10,6 +10,7 @@ const (
 	KeywordStealth   = "stealth"
 	KeywordPoisonous = "poisonous"
 	KeywordFrozen    = "frozen"
+	KeywordRage      = "rage"
 )
 
 // HasKeyword reports whether card has the given keyword, either as a
@@ -48,6 +49,20 @@ func engaged(card models.Card) bool {
 	return card.AttacksUsed < maxAttacks(card)
 }
 
+// canBlock reports whether card is able to act as a blocker - rage creatures
+// are too reckless to defend and can never block, even if otherwise engaged.
 func canBlock(card models.Card) bool {
+	if HasKeyword(card, KeywordRage) {
+		return false
+	}
 	return engaged(card)
+}
+
+func mustAttack(player *Player) bool {
+	for _, card := range player.Board {
+		if HasKeyword(card, KeywordRage) && canAttack(card) {
+			return true
+		}
+	}
+	return false
 }

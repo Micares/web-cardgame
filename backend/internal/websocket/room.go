@@ -299,7 +299,7 @@ func (r *Room) handleMessage(sender *Client, msg Message) {
 
 	case MsgEndTurn:
 		if !r.state.EndTurn(sender.userID) {
-			r.sendError(sender, "not your turn")
+			r.sendError(sender, "cannot end turn: not your turn, an attack is pending, or a rage creature must attack first")
 			return
 		}
 		r.broadcastState()

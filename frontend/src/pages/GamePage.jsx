@@ -281,6 +281,12 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
   const hasReadyAttacker = (me.Board ?? []).some(
     (c) => c.card_type === "creature" && c.engaged,
   );
+  const hasForcedRageAttacker = (me.Board ?? []).some(
+    (c) =>
+      c.card_type === "creature" &&
+      c.engaged &&
+      (c.keywords ?? []).some((k) => k.name === "rage"),
+  );
   const canDeclareAttack = isMyTurn && state.Phase === "combat" && !pending;
   const mustDeclareBlocks = state.Phase === "combat" && iAmDefenderPending;
 
@@ -601,7 +607,12 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
             <button
               type="button"
               onClick={skipCombat}
-              disabled={!!pendingCardPlay || !!overflowCard}
+              disabled={!!pendingCardPlay || !!overflowCard || hasForcedRageAttacker}
+              title={
+                hasForcedRageAttacker
+                  ? "Une créature avec rage doit attaquer ce tour-ci"
+                  : undefined
+              }
               className="flex appearance-none items-center gap-1.5 rounded-lg border border-white/10 bg-neutral-950/60 px-4 py-2 text-sm font-medium text-white/80 backdrop-blur-md transition hover:border-indigo-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
             >
               <ChevronRight className="h-4 w-4" />
@@ -613,7 +624,12 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
           <button
             type="button"
             onClick={() => send("change_phase")}
-            disabled={!!pendingCardPlay || !!overflowCard}
+            disabled={!!pendingCardPlay || !!overflowCard || hasForcedRageAttacker}
+            title={
+              hasForcedRageAttacker
+                ? "Une créature avec rage doit attaquer ce tour-ci"
+                : undefined
+            }
             className="flex appearance-none items-center gap-1.5 rounded-lg border border-white/10 bg-neutral-950/60 px-4 py-2 text-sm font-medium text-white/80 backdrop-blur-md transition hover:border-indigo-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
             <SkipForward className="h-4 w-4" />
@@ -624,7 +640,7 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
           <button
             type="button"
             onClick={() => send("end_turn")}
-            disabled={!!pending || !!pendingCardPlay || !!overflowCard}
+            disabled={!!pending || !!pendingCardPlay || !!overflowCard || hasForcedRageAttacker}
             className="flex appearance-none items-center gap-1.5 rounded-lg border border-white/10 bg-neutral-950/60 px-4 py-2 text-sm font-medium text-white/80 backdrop-blur-md transition hover:border-indigo-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
             <SkipForward className="h-4 w-4" />

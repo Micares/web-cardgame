@@ -63,9 +63,21 @@ func (s *State) DeclareAttack(playerAttackerID int64, playerDefenderID int64, at
 		return false
 	}
 
-	confirmed := make([]int64, 0, len(attackerCardIDs))
+	requested := append([]int64(nil), attackerCardIDs...)
+	seen := make(map[int64]bool, len(requested))
+	for _, id := range requested {
+		seen[id] = true
+	}
+	for _, card := range attacker.Board {
+		if HasKeyword(card, KeywordRage) && canAttack(card) && !seen[card.InstanceID] {
+			requested = append(requested, card.InstanceID)
+			seen[card.InstanceID] = true
+		}
+	}
+
+	confirmed := make([]int64, 0, len(requested))
 	var sources []triggerSource
-	for _, id := range attackerCardIDs {
+	for _, id := range requested {
 		card, ok := attacker.findBoardCard(id)
 		if !ok || !canAttack(card) {
 			continue
@@ -236,6 +248,9 @@ func validTauntAssignment(defender *Player, blocks map[int64]int64) bool {
 func (s *State) EndTurn(playerID int64) bool {
 	if s.CurrentPlayer != playerID || s.PendingAttack {
 		return false // Not player's turn, or combat still needs blocks declared
+	}
+	if mustAttack(s.Players[playerID]) {
+		return false // a rage creature able to attack hasn't attacked yet
 	}
 	s.MarkActed()
 	s.Phase = PhaseEnd

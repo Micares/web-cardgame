@@ -46,7 +46,7 @@ const EMPTY_NEW_EFFECT = {
 };
 
 const STAT_OPTIONS = ["attack", "defense"];
-const FALLBACK_KEYWORDS = ["taunt", "charge", "windfury", "stealth", "poisonous", "frozen"];
+const FALLBACK_KEYWORDS = ["taunt", "charge", "windfury", "stealth", "poisonous", "frozen", "rage"];
 
 const EFFECT_PARAM_FIELDS = {
   deal_damage: [{ key: "amount", label: "Dégâts", type: "number", default: 0 }],

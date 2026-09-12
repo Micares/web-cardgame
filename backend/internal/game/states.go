@@ -77,6 +77,9 @@ func (s *State) NextPhase() {
 		if s.PendingAttack == true {
 			return // the defender still owes blocks on the pending attack
 		}
+		if mustAttack(s.Players[s.CurrentPlayer]) {
+			return // a rage creature able to attack hasn't attacked yet
+		}
 		s.resetCombatDamage()
 		s.Phase = PhaseAfterMain
 
