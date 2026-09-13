@@ -109,6 +109,80 @@ func (s *State) enterPlay(card models.Card, controller int64, chosenTarget int64
 	sources := []triggerSource{{card: card, controller: controller, chosenTarget: chosenTarget}}
 	s.fireTrigger(models.TriggerOnEnterPlay, sources)
 	s.fireTrigger(models.TriggerStatic, sources)
+	s.applyStandingAurasTo(card.InstanceID, controller)
+}
+
+func (s *State) applyStandingAurasTo(instanceID int64, ownerID int64) {
+	owner := s.Players[ownerID]
+	if owner == nil {
+		return
+	}
+	target := owner.boardCardPtr(instanceID)
+	if target == nil || target.CardType != "creature" {
+		return
+	}
+	for sourceOwnerID, sourceOwner := range s.Players {
+		for _, source := range sourceOwner.Board {
+			if source.InstanceID == instanceID {
+				continue
+			}
+			for _, ce := range source.Effects {
+				if ce.Trigger != models.TriggerStatic || !standingAuraMatches(ce.TargetSelector, sourceOwnerID, ownerID) {
+					continue
+				}
+				applyStaticModifier(target, ce, source.InstanceID)
+			}
+		}
+	}
+}
+
+func standingAuraMatches(selector models.TargetSelector, sourceOwnerID, targetOwnerID int64) bool {
+	switch selector {
+	case models.TargetAllies:
+		return sourceOwnerID == targetOwnerID
+	case models.TargetEnemies, models.TargetOpponent:
+		return sourceOwnerID != targetOwnerID
+	case models.TargetAll:
+		return true
+	default:
+		return false
+	}
+}
+
+func applyStaticModifier(card *models.Card, ce models.CardEffect, sourceInstanceID int64) {
+	params := paramsOf(ce.Params)
+	switch ce.Name {
+	case "buff_stat":
+		stat := paramString(params, "stat", "attack")
+		amount := paramInt(params, "amount", 0)
+		switch stat {
+		case "defense":
+			card.Defense += amount
+		default:
+			card.Attack += amount
+		}
+		card.Modifiers = append(card.Modifiers, models.TemporaryModifier{
+			Kind: models.ModifierBuffStat, Stat: stat, Amount: amount,
+			RemainingTurns: -1, SourceInstanceID: sourceInstanceID,
+		})
+
+	case "grant_keyword":
+		keyword := paramString(params, "keyword", "")
+		if keyword == "" {
+			return
+		}
+		card.Modifiers = append(card.Modifiers, models.TemporaryModifier{
+			Kind: models.ModifierGrantKeyword, Keyword: keyword,
+			RemainingTurns: -1, SourceInstanceID: sourceInstanceID,
+		})
+
+	case "prevent_damage":
+		amount := paramInt(params, "amount", -1)
+		card.Modifiers = append(card.Modifiers, models.TemporaryModifier{
+			Kind: models.ModifierPreventDamage, Amount: amount,
+			RemainingTurns: -1, SourceInstanceID: sourceInstanceID,
+		})
+	}
 }
 
 func boardTriggerSources(p *Player, controller int64) []triggerSource {
