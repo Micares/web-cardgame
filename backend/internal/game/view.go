@@ -31,10 +31,27 @@ func gameBoard(cards []models.Card, isOwner bool) []models.Card {
 	out := make([]models.Card, len(cards))
 	for i, c := range cards {
 		c.Engaged = engaged(c)
+		c.Keywords = effectiveKeywords(c)
 		if !isOwner && stealthHidden(c) {
 			c = maskStealthCard(c)
 		}
 		out[i] = c
+	}
+	return out
+}
+
+func effectiveKeywords(card models.Card) []models.Keyword {
+	out := make([]models.Keyword, 0, len(card.Keywords))
+	seen := make(map[string]bool, len(card.Keywords))
+	for _, k := range card.Keywords {
+		out = append(out, k)
+		seen[k.Name] = true
+	}
+	for _, m := range card.Modifiers {
+		if m.Kind == models.ModifierGrantKeyword && !seen[m.Keyword] {
+			seen[m.Keyword] = true
+			out = append(out, models.Keyword{Name: m.Keyword})
+		}
 	}
 	return out
 }
