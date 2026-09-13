@@ -279,6 +279,7 @@ func (r *Room) handleMessage(sender *Client, msg Message) {
 			return
 		}
 		r.broadcastState()
+		r.checkGameOver()
 
 	case MsgDeclareBlock:
 		var payload DeclareBlockPayload
