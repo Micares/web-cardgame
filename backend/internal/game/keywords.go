@@ -40,6 +40,9 @@ func canAttack(card models.Card) bool {
 	return engaged(card)
 }
 func engaged(card models.Card) bool {
+	if card.CardType != "creature" {
+		return false
+	}
 	if HasKeyword(card, KeywordFrozen) {
 		return false
 	}

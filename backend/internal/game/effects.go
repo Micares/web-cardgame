@@ -225,6 +225,9 @@ func (s *State) resolveCreatureTargets(controller int64, selector models.TargetS
 			return
 		}
 		for _, c := range p.Board {
+			if c.CardType != "creature" {
+				continue
+			}
 			refs = append(refs, creatureRef{pid, c})
 		}
 	}
