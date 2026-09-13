@@ -126,7 +126,12 @@ func (s *State) endTurn() {
 	s.fireTrigger(models.TriggerOnTurnEnd, boardTriggerSources(player, s.CurrentPlayer))
 	s.tickModifiers(player)
 
-	s.currentIdx = (s.currentIdx + 1) % len(s.TurnOrder)
+	for i := 0; i < len(s.TurnOrder); i++ {
+		s.currentIdx = (s.currentIdx + 1) % len(s.TurnOrder)
+		if next := s.Players[s.TurnOrder[s.currentIdx]]; next != nil && !next.isDefeated() {
+			break
+		}
+	}
 	s.CurrentPlayer = s.TurnOrder[s.currentIdx]
 	s.TurnNumber++
 	s.beginTurn()
