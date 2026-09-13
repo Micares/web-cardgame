@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"fmt"
 	"log"
 	"net/http"
@@ -15,6 +16,18 @@ import (
 	game "github.com/Micares/web-cardgame/internal/websocket"
 	"github.com/joho/godotenv"
 )
+
+// TODO: add a better way to handle stale ongoing games on server restart.
+func terminateOngoingGames(conn *sql.DB) {
+	res, err := conn.Exec(`UPDATE games SET status = 'finished', ended_at = NOW() WHERE status = 'ongoing'`)
+	if err != nil {
+		log.Println("startup: could not terminate stale ongoing games:", err)
+		return
+	}
+	if n, err := res.RowsAffected(); err == nil && n > 0 {
+		log.Printf("startup: force-finished %d game(s) left ongoing from before restart", n)
+	}
+}
 
 func main() {
 	// Charge le .env
@@ -32,6 +45,8 @@ func main() {
 		log.Println("Connexion à la base de données réussie")
 	}
 	defer db.Close()
+
+	terminateOngoingGames(db)
 
 	fmt.Printf("Serveur démarré sur le port %s\n", port)
 
