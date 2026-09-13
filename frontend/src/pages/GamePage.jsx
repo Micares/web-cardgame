@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Shield, SkipForward, Skull, Swords, Trophy } from "lucide-react";
+import {ChevronLeft,ChevronRight,Droplet,Heart,Shield,SkipForward,Skull,Swords,Trophy,} from "lucide-react";
 import { connectToGame } from "../api/socket";
 import { api } from "../api/client";
 import { useAudio } from "../audio/AudioProvider";
@@ -35,13 +35,21 @@ function StatBar({ value, max, gradient, side }) {
   );
 }
 
-// Tall vertical gauge pinned to a screen edge — used for the local player's
-// life / mana so nothing sits over the middle of their hand fan. Fills bottom-up.
-function EdgeGauge({ value, max, gradient, style }) {
+// Tall vertical gauge - used for the local player's life / mana, side by
+// side (in a shared positioned wrapper) so nothing sits over the middle of
+// their hand fan. Fills bottom-up. An icon above the bar identifies it at a
+// glance.
+function EdgeGauge({ value, max, gradient, icon: Icon, iconColor }) {
   const pct = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
   return (
-    <div className="pointer-events-none absolute z-20 flex flex-col items-center gap-1" style={style}>
-      <div className="relative h-40 w-3 overflow-hidden rounded-full border border-black/50 bg-neutral-950/70">
+    <div className="flex flex-col items-center gap-1">
+      {Icon && (
+        <Icon
+          className="h-4 w-4 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
+          style={{ color: iconColor }}
+        />
+      )}
+      <div className="relative h-40 w-5 overflow-hidden rounded-full border border-black/50 bg-neutral-950/70">
         <div
           className="absolute inset-x-0 bottom-0 rounded-full transition-[height] duration-300"
           style={{ height: `${pct * 100}%`, backgroundImage: gradient }}
@@ -421,6 +429,7 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
   const boardSelectable = {};
   const boardSelectedIds = {};
   const boardSelectableIds = {};
+  const boardAdvancingIds = {};
   if (pendingCardPlay) {
     for (const id of turnOrder) {
       if (isValidTarget(pendingCardPlay.pool, id, user.id)) {
@@ -431,15 +440,20 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
   if (canDeclareAttack) {
     boardSelectable[user.id] = true;
     boardSelectedIds[user.id] = selectedAttackers;
+    boardAdvancingIds[user.id] = selectedAttackers;
   }
   if (pending) {
-    boardSelectedIds[pending.AttackerID] = pending.AttackerCardIDs;
+    boardAdvancingIds[pending.AttackerID] = pending.AttackerCardIDs;
+    if (!(mustDeclareBlocks && stagedBlocker == null)) {
+      boardSelectedIds[pending.AttackerID] = pending.AttackerCardIDs;
+    }
   }
   if (mustDeclareBlocks) {
     boardSelectable[user.id] = true;
     boardSelectable[pending.AttackerID] = true;
     boardSelectableIds[pending.AttackerID] = pending.AttackerCardIDs;
     boardSelectedIds[user.id] = stagedBlocker != null ? [stagedBlocker] : [];
+    boardAdvancingIds[user.id] = stagedBlocker != null ? [stagedBlocker] : [];
   }
 
   // With several living opponents the attacker picks the defender by clicking
@@ -462,6 +476,7 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
           boardSelectable={boardSelectable}
           boardSelectedIds={boardSelectedIds}
           boardSelectableIds={boardSelectableIds}
+          boardAdvancingIds={boardAdvancingIds}
           onToggleBoardCard={onToggleBoardCard}
           targetablePlayerIds={targetablePlayerIds}
           onTargetPlayer={declareAttack}
@@ -515,18 +530,22 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
           );
         })}
 
-      <EdgeGauge
-        value={me.Life}
-        max={state.Rules?.StartingLife || 20}
-        gradient="linear-gradient(180deg,#f87171,#b91c1c)"
-        style={{ left: 10, bottom: 72 }}
-      />
-      <EdgeGauge
-        value={me.Mana}
-        max={state.Rules?.MaxMana || 10}
-        gradient="linear-gradient(180deg,#4ade80,#16a34a)"
-        style={{ right: 10, bottom: 72 }}
-      />
+      <div className="pointer-events-none absolute bottom-[72px] left-[10px] z-20 flex items-end gap-3">
+        <EdgeGauge
+          value={me.Life}
+          max={state.Rules?.StartingLife || 20}
+          gradient="linear-gradient(180deg,#f87171,#b91c1c)"
+          icon={Heart}
+          iconColor="#f87171"
+        />
+        <EdgeGauge
+          value={me.Mana}
+          max={state.Rules?.MaxMana || 10}
+          gradient="linear-gradient(180deg,#4ade80,#16a34a)"
+          icon={Droplet}
+          iconColor="#4ade80"
+        />
+      </div>
 
       <div className="pointer-events-none absolute inset-x-0 top-28 z-20 flex flex-col items-center gap-2 px-4">
         {error && (
@@ -538,7 +557,11 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
           <p className="flex items-center gap-2 rounded-lg border border-indigo-400/30 bg-indigo-500/10 px-3 py-2 text-center text-sm text-indigo-200 backdrop-blur-md">
             <Swords className="h-4 w-4 flex-shrink-0" />
             {iAmDefenderPending
-              ? "On vous attaque : choisissez vos défenseurs, puis validez."
+              ? stagedBlocker != null
+                ? "Cliquez maintenant sur l'attaquant que cette créature doit bloquer."
+                : Object.keys(blockAssignments).length > 0
+                  ? "Choisissez vos autres défenseurs, puis validez."
+                  : "On vous attaque : cliquez sur une de vos créatures pour la désigner comme défenseur."
               : pending.AttackerID === user.id
                 ? "En attente de la défense adverse…"
                 : `${sceneNames[pending.AttackerID] ?? "Un joueur"} attaque ${
@@ -586,7 +609,13 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
           <button
             type="button"
             onClick={confirmBlocks}
-            className="flex appearance-none items-center gap-1.5 rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-400"
+            disabled={stagedBlocker != null}
+            title={
+              stagedBlocker != null
+                ? "Choisissez d'abord l'attaquant que ce défenseur doit bloquer"
+                : undefined
+            }
+            className="flex appearance-none items-center gap-1.5 rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Shield className="h-4 w-4" />
             Confirmer les défenses

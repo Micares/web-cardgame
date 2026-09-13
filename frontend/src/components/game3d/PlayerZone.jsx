@@ -9,6 +9,7 @@ import { CARD_W, CARD_H, BOARD_CARD_H, PILE_CARD_H, cardScale, zoneToWorld } fro
 import { getGlowTexture } from "../blueprint/cardTextures";
 
 const ENGAGED_TILT = -Math.PI / 15;
+const SELECT_ADVANCE = 0.22;
 
 // One player's screen zone (their playmat): a full-bleed tinted rectangle
 // with their board cards, deck/graveyard piles and — for opponents — their
@@ -25,6 +26,7 @@ export default function PlayerZone({
   selectable = false,
   selectedIds = [],
   selectableIds = null,
+  advancingIds = [],
   selectionColor = "#4ade80",
   onToggleCard,
   onCardPointerDown,
@@ -159,13 +161,15 @@ export default function PlayerZone({
         // otherwise flash it for a turn too, and it'd look broken on an
         // equipment card peeking out from under its host).
         const isCreature = card.card_type === "creature";
+        const advancing = advancingIds.includes(card.instance_id);
+        const advance = advancing ? scale * CARD_H * SELECT_ADVANCE * (seat.isMe ? 1 : -1) : 0;
         return (
           <Card3D
             key={card.instance_id}
             card={card}
             images={images}
             faceDown={!!card.hidden}
-            position={[pos.x, pos.y, pos.z + (hovered ? 0.5 : 0)]}
+            position={[pos.x, pos.y + advance, pos.z + (hovered || advancing ? 0.5 : 0)]}
             rotation={[0, 0, isCreature && card.engaged === false ? ENGAGED_TILT : 0]}
             scale={hovered ? scale * 1.05 : scale}
             glowColor={selected ? selectionColor : null}

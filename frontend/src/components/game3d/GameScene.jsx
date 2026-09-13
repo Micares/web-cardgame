@@ -186,6 +186,7 @@ function SceneContent({
   boardSelectable,
   boardSelectedIds,
   boardSelectableIds,
+  boardAdvancingIds,
   onToggleBoardCard,
   targetablePlayerIds,
   onTargetPlayer,
@@ -382,6 +383,7 @@ function SceneContent({
             selectable={!!boardSelectable[seat.id]}
             selectedIds={boardSelectedIds[seat.id] ?? []}
             selectableIds={boardSelectableIds?.[seat.id] ?? null}
+            advancingIds={boardAdvancingIds?.[seat.id] ?? []}
             selectionColor={seat.isMe ? "#4ade80" : "#f87171"}
             onToggleCard={(instanceId) => onToggleBoardCard(seat.id, instanceId)}
             onHoverCard={setHoveredTargetId}
