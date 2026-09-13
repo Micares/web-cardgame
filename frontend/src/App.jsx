@@ -91,7 +91,7 @@ function App() {
   }
 
   if (page === "deckbuilder") {
-    return <DeckBuilderPage token={token} onBack={() => setPage("home")} />;
+    return (<DeckBuilderPage token={token} user={user} onLogout={handleLogout} onUpdateUser={handleUpdateUser} onBack={() => setPage("home")}/>);
   }
 
   if (page === "admin") {
@@ -99,7 +99,7 @@ function App() {
       setPage("home");
       return null;
     }
-    return <AdminPage token={token} onBack={() => setPage("home")} />;
+    return (<AdminPage token={token} user={user} onLogout={handleLogout} onUpdateUser={handleUpdateUser} onBack={() => setPage("home")}/>);
   }
 
   if (page === "room") {
@@ -107,6 +107,8 @@ function App() {
       <RoomPage
         token={token}
         user={user}
+        onLogout={handleLogout}
+        onUpdateUser={handleUpdateUser}
         joinGameId={joinGameId}
         onStart={(id) => {
           setGameId(id);
@@ -125,6 +127,8 @@ function App() {
       <MatchmakingPage
         token={token}
         user={user}
+        onLogout={handleLogout}
+        onUpdateUser={handleUpdateUser}
         mode={matchmakingMode}
         onMatchFound={(id) => {
           setMatchmakingMode(null);

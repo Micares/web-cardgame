@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, FilePlus2, FolderOpen, ImageUp, Music, X } from "lucide-react";
+import { FilePlus2, FolderOpen, ImageUp, Music, X } from "lucide-react";
 import { api } from "../api/client";
 import Card from "../components/Card2D";
 import ParallaxBackground from "../components/ParallaxBackground";
+import FloatingHeader from "../components/FloatingHeader";
 
 const CARD_TYPES = ["creature", "spell", "equipment", "building"];
 const RARITIES = ["common", "uncommon", "rare", "legendary"];
@@ -128,7 +129,7 @@ function Field({ label, className = "", children }) {
 const inputClass =
   "rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30";
 
-export default function AdminPage({ token, onBack }) {
+export default function AdminPage({ token, onBack, user, onLogout, onUpdateUser }) {
   const [cards, setCards] = useState([]);
   const [keywords, setKeywords] = useState([]);
   const [effects, setEffects] = useState([]);
@@ -405,23 +406,16 @@ export default function AdminPage({ token, onBack }) {
       <ParallaxBackground opacity={0.45} tint="#7c8fff" parallaxStrength={0.3} />
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,transparent_0%,rgba(10,10,14,0.55)_60%,rgba(8,6,5,0.92)_100%)]" />
 
-      <header className="sticky top-0 z-20 border-b border-white/10 bg-neutral-950/70 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
-          <button
-            type="button"
-            onClick={onBack}
-            className="flex appearance-none items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-medium text-white/80 transition hover:border-indigo-400 hover:text-white"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Retour
-          </button>
-          <h1 className="bg-gradient-to-r from-indigo-300 via-white to-indigo-300 bg-clip-text text-lg font-bold tracking-tight text-transparent">
-            Administration des cartes
-          </h1>
-        </div>
-      </header>
+      <FloatingHeader
+        title="Administration des cartes"
+        onBack={onBack}
+        user={user}
+        token={token}
+        onLogout={onLogout}
+        onUpdateUser={onUpdateUser}
+      />
 
-      <main className="relative z-10 mx-auto max-w-6xl px-4 py-8">
+      <main className="relative z-10 mx-auto max-w-6xl px-4 pb-8 pt-24">
         {error && (
           <p className="mb-4 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
             {error}

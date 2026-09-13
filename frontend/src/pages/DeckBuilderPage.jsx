@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowLeft,
   ArrowDown,
   ArrowUp,
   ChevronLeft,
@@ -13,6 +12,7 @@ import {
 import { api } from "../api/client";
 import Card from "../components/Card2D";
 import ParallaxBackground from "../components/ParallaxBackground";
+import FloatingHeader from "../components/FloatingHeader";
 import { CARD_H } from "../components/game3d/layout";
 
 const DECK_TYPE_MAX_SIZE = { duel: 40, assembly: 60 };
@@ -62,7 +62,7 @@ function compareCards(a, b, sortBy) {
   }
 }
 
-export default function DeckBuilderPage({ token, onBack }) {
+export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdateUser }) {
   const [cards, setCards] = useState([]);
   const [decks, setDecks] = useState([]);
   const [selectedDeckId, setSelectedDeckId] = useState(null);
@@ -295,23 +295,16 @@ export default function DeckBuilderPage({ token, onBack }) {
       <ParallaxBackground opacity={0.45} tint="#7c8fff" parallaxStrength={0.3} />
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,transparent_0%,rgba(10,10,14,0.55)_60%,rgba(8,6,5,0.92)_100%)]" />
 
-      <header className="sticky top-0 z-20 border-b border-white/10 bg-neutral-950/70 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
-          <button
-            type="button"
-            onClick={onBack}
-            className="flex appearance-none items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-medium text-white/80 transition hover:border-indigo-400 hover:text-white"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Retour
-          </button>
-          <h1 className="bg-gradient-to-r from-indigo-300 via-white to-indigo-300 bg-clip-text text-lg font-bold tracking-tight text-transparent">
-            Deck Builder
-          </h1>
-        </div>
-      </header>
+      <FloatingHeader
+        title="Deck Builder"
+        onBack={onBack}
+        user={user}
+        token={token}
+        onLogout={onLogout}
+        onUpdateUser={onUpdateUser}
+      />
 
-      <main className="relative z-10 mx-auto max-w-6xl px-4 py-8">
+      <main className="relative z-10 mx-auto max-w-6xl px-4 pb-8 pt-24">
         {error && (
           <p className="mb-4 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
             {error}

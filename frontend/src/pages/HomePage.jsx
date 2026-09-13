@@ -1,8 +1,7 @@
 import { useState } from "react";
-import Drawer from "../components/Drawer";
+import FloatingHeader from "../components/FloatingHeader";
 import ParallaxBackground from "../components/ParallaxBackground";
 import GuildPoster from "../components/GuildPoster";
-import GameLogo3D from "../components/GameLogo3D";
 import { ArrowLeft, Layers, ShieldCheck, Swords, Users } from "lucide-react";
 
 export default function HomePage({
@@ -16,7 +15,6 @@ export default function HomePage({
   onJoinRoom,
   onStartMatchmaking,
 }) {
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [joinId, setJoinId] = useState("");
   const [playMode, setPlayMode] = useState(null); // null | "private" | "matchmaking"
 
@@ -31,32 +29,16 @@ export default function HomePage({
       <ParallaxBackground opacity={0.6} tint="#d9a066" parallaxStrength={0.4} />
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,transparent_0%,rgba(12,9,7,0.55)_60%,rgba(8,6,5,0.92)_100%)]" />
 
-      <header className="sticky top-0 z-20 border-b border-white/10 bg-neutral-950/70 backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-3">
-            <GameLogo3D size={36} />
-            <div>
-              <h1 className="bg-gradient-to-r from-indigo-300 via-white to-indigo-300 bg-clip-text text-lg font-bold tracking-tight text-transparent">
-                Work: The Assembly
-              </h1>
-              <p className="text-xs text-white/50">Bienvenue, {user.username}</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            aria-label="Ouvrir le menu"
-            onClick={() => setDrawerOpen(true)}
-            className="flex h-10 w-10 appearance-none flex-col items-center justify-center gap-[5px] rounded-lg border border-white/10 bg-white/5 transition hover:border-indigo-400"
-          >
-            <span className="block h-0.5 w-5 bg-white/70" />
-            <span className="block h-0.5 w-5 bg-white/70" />
-            <span className="block h-0.5 w-5 bg-white/70" />
-          </button>
-        </div>
-      </header>
+      <FloatingHeader
+        title="Work: The Assembly"
+        user={user}
+        token={token}
+        onLogout={onLogout}
+        onUpdateUser={onUpdateUser}
+      />
 
-      <main className="relative z-10 mx-auto max-w-5xl px-4 py-8 sm:py-10">
-        <div className="grid gap-10 pt-2 sm:grid-cols-2">
+      <main className="relative z-10 mx-auto max-w-5xl px-4 pb-8 pt-24 sm:pb-10 sm:pt-28">
+        <div className="grid gap-10 sm:grid-cols-2">
           <GuildPoster
             title="Jouer une partie"
             description="Affronte tes amis dans une partie privée ou lance-toi en matchmaking."
@@ -193,15 +175,6 @@ export default function HomePage({
           )}
         </div>
       </main>
-
-      <Drawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        user={user}
-        token={token}
-        onLogout={onLogout}
-        onUpdateUser={onUpdateUser}
-      />
     </div>
   );
 }

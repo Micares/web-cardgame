@@ -3,6 +3,7 @@ import { ArrowLeft, Layers, Loader2, Search, Swords } from "lucide-react";
 import { api } from "../api/client";
 import ParallaxBackground from "../components/ParallaxBackground";
 import ProfileModal from "../components/ProfileModal";
+import FloatingHeader from "../components/FloatingHeader";
 
 const MODE_LABELS = { duel: "Duel", assembly: "Assembly" };
 const MODE_DECK_SIZE = { duel: 40, assembly: 60 };
@@ -90,6 +91,8 @@ export default function MatchmakingPage({
   onMatchFound,
   onCancel,
   onOpenDeckBuilder,
+  onLogout,
+  onUpdateUser,
 }) {
   const [decks, setDecks] = useState(null); // null = loading
   const [selectedDeckId, setSelectedDeckId] = useState(null);
@@ -166,11 +169,16 @@ export default function MatchmakingPage({
   return (
     <div className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-neutral-950 p-4 text-white">
       <ParallaxBackground opacity={0.5} tint="#7c8fff" parallaxStrength={0.3} />
+      <FloatingHeader
+        title={`Matchmaking — ${modeLabel}`}
+        onBack={handleCancel}
+        backLabel={searching ? "Annuler la recherche" : "Retour"}
+        user={user}
+        token={token}
+        onLogout={onLogout}
+        onUpdateUser={onUpdateUser}
+      />
       <div className="relative z-10 flex w-full max-w-sm flex-col items-center gap-5 rounded-2xl border border-white/10 bg-white/[0.04] p-8 text-center backdrop-blur-sm">
-        <h1 className="bg-gradient-to-r from-indigo-300 via-white to-indigo-300 bg-clip-text text-xl font-bold tracking-tight text-transparent">
-          Matchmaking — {modeLabel}
-        </h1>
-
         {error && (
           <p className="w-full rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
             {error}
@@ -230,21 +238,20 @@ export default function MatchmakingPage({
               <Swords className="h-4 w-4" />
               Recherche d'un adversaire de niveau similaire…
             </p>
+            <button
+              type="button"
+              onClick={handleCancel}
+              className="mt-1 flex appearance-none items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-medium text-white/80 transition hover:border-indigo-400 hover:text-white"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Annuler la recherche
+            </button>
           </div>
         )}
 
         {!searching && history.length > 0 && (
           <MatchHistory entries={history} onSelectPlayer={setProfileUserId} />
         )}
-
-        <button
-          type="button"
-          onClick={handleCancel}
-          className="mt-1 flex appearance-none items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-medium text-white/80 transition hover:border-indigo-400 hover:text-white"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {searching ? "Annuler la recherche" : "Retour"}
-        </button>
       </div>
 
       {profileUserId && (
