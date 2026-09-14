@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api } from "../api/client";
 import FloatingHeader from "../components/FloatingHeader";
 import ParallaxBackground from "../components/ParallaxBackground";
 import GuildPoster from "../components/GuildPoster";
+import { DeckFanScene, DuelScene, ForgeScene } from "../components/PosterScenes";
 import { ArrowLeft, Layers, ShieldCheck, Swords, Users } from "lucide-react";
 
 export default function HomePage({
@@ -17,6 +19,29 @@ export default function HomePage({
 }) {
   const [joinId, setJoinId] = useState("");
   const [playMode, setPlayMode] = useState(null); // null | "private" | "matchmaking"
+  const [deckCards, setDeckCards] = useState([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .listDecks(token)
+      .then((decks) => {
+        const best = (decks || []).reduce(
+          (acc, d) => (acc === null || d.card_count > acc.card_count ? d : acc),
+          null
+        );
+        if (!best || best.card_count === 0) return null;
+        return api.getDeck(token, best.id);
+      })
+      .then((deck) => {
+        if (cancelled || !deck?.cards) return;
+        setDeckCards(deck.cards.slice(0, 5).map((entry) => entry.card));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
 
   function handleJoin(e) {
     e.preventDefault();
@@ -38,13 +63,14 @@ export default function HomePage({
       />
 
       <main className="relative z-10 mx-auto max-w-5xl px-4 pb-8 pt-24 sm:pb-10 sm:pt-28">
-        <div className="grid gap-10 sm:grid-cols-2">
+        <div className="grid gap-8 sm:grid-cols-2">
           <GuildPoster
             title="Jouer une partie"
             description="Affronte tes amis dans une partie privée ou lance-toi en matchmaking."
+            eyebrow="Arène"
             icon={Swords}
             accent="indigo"
-            rotate="left"
+            scene={<DuelScene />}
           >
             {playMode === null && (
               <>
@@ -143,9 +169,10 @@ export default function HomePage({
           <GuildPoster
             title="Gérer mon deck"
             description="Compose ton deck en piochant dans le catalogue de cartes disponibles."
+            eyebrow="Atelier"
             icon={Layers}
             accent="amber"
-            rotate="right"
+            scene={<DeckFanScene cards={deckCards} />}
           >
             <button
               type="button"
@@ -160,9 +187,10 @@ export default function HomePage({
             <GuildPoster
               title="Administration"
               description="Crée ou modifie les cartes du catalogue."
+              eyebrow="Console"
               icon={ShieldCheck}
               accent="rose"
-              rotate="left"
+              scene={<ForgeScene />}
             >
               <button
                 type="button"

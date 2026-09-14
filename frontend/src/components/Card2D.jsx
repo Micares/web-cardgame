@@ -8,7 +8,7 @@ import manaBadgeImg from "../assets/Mana.webp";
 import { getCardFrontTexture, getCardBackTexture, loadIllustration } from "./blueprint/cardTextures";
 import { CARD_H } from "./game3d/layout";
 
-const WIDTH_PX = { default: 160, small: 96, large: 320 };
+const WIDTH_PX = { default: 160, small: 96, medium: 116, large: 320 };
 
 function loadImage(src) {
   return new Promise((resolve, reject) => {
