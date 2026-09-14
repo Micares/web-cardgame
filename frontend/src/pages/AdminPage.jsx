@@ -77,15 +77,7 @@ const EFFECT_PARAM_FIELDS = {
     { key: "duration", label: "Durée (tours)", type: "number", default: 1 },
   ],
   prevent_damage: [
-    {
-      key: "amount",
-      label: "Dégâts empêchés",
-      type: "number",
-      default: undefined,
-      allowEmpty: true,
-      emptyPlaceholder: "Vide = tous",
-    },
-    { key: "duration", label: "Durée (tours)", type: "number", default: 1 },
+    { key: "amount", label: "Points de bouclier", type: "number", default: 0 },
   ],
   silence: [],
   deal_damage_to_player: [{ key: "amount", label: "Dégâts", type: "number", default: 0 }],
