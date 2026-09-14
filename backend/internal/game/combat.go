@@ -15,9 +15,16 @@ func (s *State) damageCreature(ownerID int64, instanceID int64, amount int32, le
 	if card == nil {
 		return
 	}
-	shielded := applyDamageShield(card.Modifiers, amount)
-	if shielded > 0 {
-		card.Defense -= shielded
+	if card.Shield > 0 && amount > 0 {
+		absorbed := card.Shield
+		if absorbed > amount {
+			absorbed = amount
+		}
+		card.Shield -= absorbed
+		amount -= absorbed
+	}
+	if amount > 0 {
+		card.Defense -= amount
 	}
 	if lethal || card.Defense <= 0 {
 		s.destroyBoardCard(ownerID, instanceID)
@@ -39,21 +46,15 @@ func (s *State) resetCombatDamage() {
 	}
 }
 
-// healCreature restores defense on a board creature, capped at its base
-// (printed) defense.
-func (s *State) healCreature(ownerID int64, instanceID int64, amount int32) {
-	owner := s.Players[ownerID]
-	if owner == nil {
+// healPlayer restores real, permanent life to a player, capped at the
+// match's starting life total.
+func (s *State) healPlayer(playerID int64, amount int32) {
+	p := s.Players[playerID]
+	if p == nil {
 		return
 	}
-	card := owner.boardCardPtr(instanceID)
-	if card == nil {
-		return
-	}
-	card.Defense += amount
-	if card.Defense > card.BaseDefense {
-		card.Defense = card.BaseDefense
-	}
+	p.Life += int(amount)
+
 }
 
 // damagePlayer applies amount damage to a player's life total, after any
@@ -66,6 +67,49 @@ func (s *State) damagePlayer(playerID int64, amount int32) {
 	shielded := applyDamageShield(p.Modifiers, amount)
 	if shielded > 0 {
 		p.takeDamage(int(shielded))
+	}
+}
+
+func (s *State) clearShields(playerID int64) {
+	owner := s.Players[playerID]
+	if owner == nil {
+		return
+	}
+	for i := range owner.Board {
+		owner.Board[i].Shield = 0
+	}
+}
+
+func (s *State) refreshStaticShields(playerID int64) {
+	owner := s.Players[playerID]
+	if owner == nil {
+		return
+	}
+	for i := range owner.Board {
+		target := &owner.Board[i]
+		if target.CardType != "creature" {
+			continue
+		}
+		for sourceOwnerID, sourceOwner := range s.Players {
+			for _, source := range sourceOwner.Board {
+				if source.InstanceID == target.InstanceID {
+					continue
+				}
+				for _, ce := range source.Effects {
+					if ce.Trigger != models.TriggerStatic || ce.Name != "prevent_damage" {
+						continue
+					}
+					if ce.TargetSelector.IsChosenTarget() {
+						if target.InstanceID != source.EquippedTo {
+							continue
+						}
+					} else if !standingAuraMatches(ce.TargetSelector, sourceOwnerID, playerID) {
+						continue
+					}
+					target.Shield += paramInt(paramsOf(ce.Params), "amount", 0)
+				}
+			}
+		}
 	}
 }
 

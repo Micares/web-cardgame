@@ -177,11 +177,8 @@ func applyStaticModifier(card *models.Card, ce models.CardEffect, sourceInstance
 		})
 
 	case "prevent_damage":
-		amount := paramInt(params, "amount", -1)
-		card.Modifiers = append(card.Modifiers, models.TemporaryModifier{
-			Kind: models.ModifierPreventDamage, Amount: amount,
-			RemainingTurns: -1, SourceInstanceID: sourceInstanceID,
-		})
+		amount := paramInt(params, "amount", 0)
+		card.Shield += amount
 	}
 }
 
@@ -337,8 +334,8 @@ func (s *State) resolveEffect(item pendingEffect) {
 
 	case "heal":
 		amount := paramInt(params, "amount", 0)
-		for _, t := range s.resolveCreatureTargets(item.controller, selector, item.source.InstanceID, item.chosenTarget) {
-			s.healCreature(t.playerID, t.card.InstanceID, amount)
+		for _, pid := range s.resolvePlayerTargets(item.controller, selector) {
+			s.healPlayer(pid, amount)
 		}
 
 	case "draw_card":
@@ -491,8 +488,11 @@ func (s *State) resolveEffect(item pendingEffect) {
 		}
 
 	case "prevent_damage":
-		amount := paramInt(params, "amount", -1) // missing/zero "amount" reads as "prevent all"
-		duration := modifierDuration(item.effect.Trigger, params)
+		// Grants Shield, a temporary pool of points that absorbs damage
+		// before Defense does (see State.damageCreature). It never persists
+		// on its own - a standing aura (building/equipment) re-grants it
+		// every turn instead (see State.refreshStaticShields).
+		amount := paramInt(params, "amount", 0)
 		for _, t := range s.resolveCreatureTargets(item.controller, selector, item.source.InstanceID, item.chosenTarget) {
 			owner := s.Players[t.playerID]
 			if owner == nil {
@@ -502,12 +502,7 @@ func (s *State) resolveEffect(item pendingEffect) {
 			if card == nil {
 				continue
 			}
-			card.Modifiers = append(card.Modifiers, models.TemporaryModifier{
-				Kind:             models.ModifierPreventDamage,
-				Amount:           amount,
-				RemainingTurns:   duration,
-				SourceInstanceID: item.source.InstanceID,
-			})
+			card.Shield += amount
 		}
 
 	case "silence":

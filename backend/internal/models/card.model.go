@@ -24,6 +24,7 @@ type Card struct {
 	AttacksUsed   int32 `json:"-"`
 	BaseAttack    int32 `json:"base_attack"`
 	BaseDefense   int32 `json:"base_defense"`
+	Shield        int32 `json:"shield"`
 	EquippedTo    int64 `json:"equipped_to,omitempty"`
 	Revealed      bool  `json:"-"`
 	Hidden        bool  `json:"hidden,omitempty"`

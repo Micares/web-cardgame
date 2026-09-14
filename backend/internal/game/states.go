@@ -113,6 +113,8 @@ func (s *State) beginTurn() {
 		card.HasAttacked = false
 		card.AttacksUsed = 0
 	}
+	s.clearShields(s.CurrentPlayer)
+	s.refreshStaticShields(s.CurrentPlayer)
 	s.Phase = PhaseMain
 	s.turnActed = false
 	s.fireTrigger(models.TriggerOnTurnStart, boardTriggerSources(player, s.CurrentPlayer))
