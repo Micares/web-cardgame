@@ -5,10 +5,19 @@ route {
 	# fetch/WebSocket calls aren't mistaken for static file requests.
 	# No slash before the `*`: Caddy's glob matcher requires a trailing slash
 	# to match sub-paths, so `/cards/*` alone would miss bare `GET /cards`.
+	# Keep this list in sync with the routes registered in
+	# backend/cmd/server/main.go - anything missing falls through to the SPA
+	# and gets index.html instead of JSON.
 	reverse_proxy /auth* {$BACKEND_URL}
 	reverse_proxy /cards* {$BACKEND_URL}
+	reverse_proxy /keywords* {$BACKEND_URL}
+	reverse_proxy /effects* {$BACKEND_URL}
 	reverse_proxy /decks* {$BACKEND_URL}
 	reverse_proxy /games* {$BACKEND_URL}
+	reverse_proxy /matchmaking* {$BACKEND_URL}
+	reverse_proxy /friends* {$BACKEND_URL}
+	reverse_proxy /users* {$BACKEND_URL}
+	reverse_proxy /messages* {$BACKEND_URL}
 	reverse_proxy /ws* {$BACKEND_URL}
 
 	root * /app/dist
