@@ -38,7 +38,8 @@ export default function PlayerZone({
   onTarget,
   onCardClick,
   onViewPile,
-  hideGraveyardId = null,
+  hideGraveyardIds = null,
+  ghostCards = [],
 }) {
   const viewport = useThree((s) => s.viewport);
   const [hoveredCard, setHoveredCard] = useState(null);
@@ -83,8 +84,8 @@ export default function PlayerZone({
 
   const cards = player.Board ?? [];
   const graveyard =
-    hideGraveyardId != null
-      ? (player.Graveyard ?? []).filter((c) => c.instance_id !== hideGraveyardId)
+    hideGraveyardIds != null
+      ? (player.Graveyard ?? []).filter((c) => !hideGraveyardIds.has(c.instance_id))
       : player.Graveyard ?? [];
   const bgColor = eliminated ? "#3a3a3a" : seat.isMe ? "#6366f1" : "#f43f5e";
   const borderColor = isTurnPlayer && !eliminated ? "#818cf8" : "#ffffff";
@@ -201,6 +202,24 @@ export default function PlayerZone({
           />
         );
       })}
+      {!eliminated && ghostCards.map(({ card, position: pos }) => (
+        <group key={`ghost-${card.instance_id}`}>
+          <Card3D
+            card={card}
+            images={images}
+            faceDown={!!card.hidden}
+            position={[pos[0], pos[1], pos[2]]}
+            scale={scale}
+            dimmed
+            instant
+          />
+          <Html center position={[pos[0], pos[1], pos[2] + 0.6]} style={{ pointerEvents: "none" }}>
+            <span className="text-3xl opacity-90 drop-shadow-[0_0_8px_rgba(0,0,0,0.7)] grayscale">
+              💀
+            </span>
+          </Html>
+        </group>
+      ))}
 
       {/* Pioche + défausse in the zone's top-right corner. For the local
           player that's next to the screen midline, clear of both the hand fan

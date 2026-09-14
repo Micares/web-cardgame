@@ -247,12 +247,22 @@ function SceneContent({
     return () => clearTimeout(t);
   }, [spellFx]);
 
+  const [playersHistory, setPlayersHistory] = useState({ current: state.Players, previous: null });
+  if (playersHistory.current !== state.Players) {
+    setPlayersHistory({ current: state.Players, previous: playersHistory.current });
+  }
+  const lastPlayers = playersHistory.previous ?? state.Players;
+
   const [combatFx, setCombatFx] = useState(null); // { combat, index }
   const combatSeq = state.LastCombat?.Seq ?? null;
   const [seenCombatSeq, setSeenCombatSeq] = useState(combatSeq);
+  const [combatBoardSnapshot, setCombatBoardSnapshot] = useState(null);
   if (combatSeq !== seenCombatSeq) {
     setSeenCombatSeq(combatSeq);
-    if (combatSeq !== null) setCombatFx({ combat: state.LastCombat, index: 0 });
+    if (combatSeq !== null) {
+      setCombatFx({ combat: state.LastCombat, index: 0 });
+      setCombatBoardSnapshot(lastPlayers);
+    }
   }
   useEffect(() => {
     if (!combatFx) return undefined;
@@ -271,26 +281,38 @@ function SceneContent({
     [seats, state.Players, viewport, boardCardW, boardCardH]
   );
 
-  const [prevPlayers, setPrevPlayers] = useState(state.Players);
-  if (state.Players !== prevPlayers) {
-    setPrevPlayers(state.Players);
+  const combatPrevPlayers = combatBoardSnapshot ?? state.Players;
+  const prevPositions = useMemo(
+    () => computeBoardPositions(seats, combatPrevPlayers, viewport, boardCardW, boardCardH),
+    [seats, combatPrevPlayers, viewport, boardCardW, boardCardH]
+  );
+  const framePositions = combatFx ? prevPositions : boardPositions;
+  const posOf = (instanceId) => {
+    if (!instanceId) return null;
+    return framePositions[instanceId] ?? boardPositions[instanceId] ?? prevPositions[instanceId] ?? null;
+  };
+
+  let deadThisCombatBySeat = null;
+  let deadThisCombatIds = null;
+  if (combatFx) {
+    deadThisCombatBySeat = {};
+    deadThisCombatIds = new Set();
+    for (const seat of seats) {
+      const prevBoard = combatPrevPlayers[seat.id]?.Board ?? [];
+      const currentIds = new Set((state.Players[seat.id]?.Board ?? []).map((c) => c.instance_id));
+      const dead = prevBoard.filter((c) => !currentIds.has(c.instance_id));
+      if (dead.length) {
+        deadThisCombatBySeat[seat.id] = dead;
+        for (const c of dead) deadThisCombatIds.add(c.instance_id);
+      }
+    }
   }
 
   let combatEventFx = null;
   let hiddenCombatIds = null;
   const currentCombatEvent = combatFx ? combatFx.combat.Events[combatFx.index] : null;
   if (currentCombatEvent) {
-    const playerMaps = [state.Players, prevPlayers];
-    let prevPositions = null;
-    const posOf = (instanceId) => {
-      if (!instanceId) return null;
-      if (boardPositions[instanceId]) return boardPositions[instanceId];
-      if (!prevPositions) {
-        prevPositions = computeBoardPositions(seats, prevPlayers, viewport, boardCardW, boardCardH);
-      }
-      return prevPositions[instanceId] ?? null;
-    };
-
+    const playerMaps = [state.Players, combatPrevPlayers];
     const attackerCard = findCombatCard(playerMaps, seats, currentCombatEvent.AttackerInstanceID);
     const attackerPos = posOf(currentCombatEvent.AttackerInstanceID);
     if (attackerCard && attackerPos) {
@@ -313,6 +335,8 @@ function SceneContent({
           blockerPos,
           targetPos,
         };
+        // Hidden from the normal board render (and from the dimmed/skulled
+        // ghost pass below) while its own lunge copy is what's on screen.
         hiddenCombatIds = new Set([currentCombatEvent.AttackerInstanceID]);
         if (blockerCard && currentCombatEvent.BlockerDamage > 0) {
           hiddenCombatIds.add(currentCombatEvent.BlockerInstanceID);
@@ -368,6 +392,13 @@ function SceneContent({
     myZoneRect,
   ]);
 
+  const spellFxGraveyardId = spellFx ? spellFx.Card?.instance_id : null;
+  let hideGraveyardIds = null;
+  if (deadThisCombatIds?.size || spellFxGraveyardId != null) {
+    hideGraveyardIds = new Set(deadThisCombatIds ?? []);
+    if (spellFxGraveyardId != null) hideGraveyardIds.add(spellFxGraveyardId);
+  }
+
   return (
     <>
       {seats.map((seat) => {
@@ -393,16 +424,18 @@ function SceneContent({
                     setMoveCandidate({ kind: "board", card, startX: e.point.x, startY: e.point.y })
                 : undefined
             }
-            cardPositions={boardPositions}
+            cardPositions={framePositions}
             hiddenCardIds={hiddenCombatIds}
+            ghostCards={(deadThisCombatBySeat?.[seat.id] ?? [])
+              .filter((c) => !hiddenCombatIds?.has(c.instance_id))
+              .map((card) => ({ card, position: posOf(card.instance_id) }))
+              .filter((g) => g.position)}
             dropState={seat.isMe && drag?.type === "play" ? (dropHover ? "hover" : "ready") : "none"}
             targetable={targetablePlayerIds.includes(seat.id)}
             onTarget={() => onTargetPlayer(seat.id)}
             onCardClick={onCardClick}
             onViewPile={onViewPile}
-            hideGraveyardId={
-              spellFx && spellFx.CasterID === seat.id ? spellFx.Card?.instance_id : null
-            }
+            hideGraveyardIds={hideGraveyardIds}
           />
         );
       })}
