@@ -403,3 +403,24 @@ func (r *PostgresRepository) ListConversation(userA, userB int64, limit int32) (
 		RowLimit: limit,
 	})
 }
+
+// Announcements
+
+func (r *PostgresRepository) CreateAnnouncement(authorID int64, content string) (db.Announcement, error) {
+	return r.queries.CreateAnnouncement(context.Background(), db.CreateAnnouncementParams{
+		AuthorID: authorID,
+		Content:  content,
+	})
+}
+
+func (r *PostgresRepository) ListAnnouncements(limit int32) ([]db.ListAnnouncementsRow, error) {
+	return r.queries.ListAnnouncements(context.Background(), limit)
+}
+
+func (r *PostgresRepository) ListActiveAnnouncements() ([]db.ListActiveAnnouncementsRow, error) {
+	return r.queries.ListActiveAnnouncements(context.Background())
+}
+
+func (r *PostgresRepository) DeactivateAnnouncement(id int64) (db.Announcement, error) {
+	return r.queries.DeactivateAnnouncement(context.Background(), id)
+}
