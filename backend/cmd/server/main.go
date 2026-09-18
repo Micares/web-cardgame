@@ -65,6 +65,7 @@ func main() {
 	effectHandler := handlers.NewEffectHandler(repo)
 	friendHandler := handlers.NewFriendHandler(repo)
 	messageHandler := handlers.NewMessageHandler(repo)
+	announcementHandler := handlers.NewAnnouncementHandler(repo, cfg.AdminUserIDs)
 
 	hub := game.NewHub(repo)
 	go hub.Run()
@@ -89,6 +90,8 @@ func main() {
 
 	http.Handle("GET /keywords", middleware.Chain(http.HandlerFunc(keywordHandler.ListKeywords), cors))
 	http.Handle("GET /effects", middleware.Chain(http.HandlerFunc(effectHandler.ListEffects), cors))
+	http.Handle("GET /announcements", middleware.Chain(http.HandlerFunc(announcementHandler.ListAnnouncements), cors))
+	http.Handle("GET /announcements/active", middleware.Chain(http.HandlerFunc(announcementHandler.ListActiveAnnouncements), cors))
 
 	http.Handle("GET /ws/{id_room}", middleware.Chain(http.HandlerFunc(wsHandler.ServeWS), cors))
 	http.Handle("GET /ws/me", middleware.Chain(http.HandlerFunc(wsHandler.ServeChatWS), cors))
@@ -199,6 +202,13 @@ func main() {
 
 	http.Handle("GET /messages/{user_id}", middleware.Chain(
 		http.HandlerFunc(messageHandler.ListConversation), cors, middleware.AuthMiddleware,
+	))
+
+	http.Handle("POST /announcements", middleware.Chain(
+		http.HandlerFunc(announcementHandler.CreateAnnouncement), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("POST /announcements/{id}/deactivate", middleware.Chain(
+		http.HandlerFunc(announcementHandler.DeactivateAnnouncement), cors, middleware.AuthMiddleware,
 	))
 
 	if err := http.ListenAndServe(":"+port, nil); err != nil {

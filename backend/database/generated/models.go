@@ -60,6 +60,14 @@ func (ns NullTriggerType) Value() (driver.Value, error) {
 	return string(ns.TriggerType), nil
 }
 
+type Announcement struct {
+	ID        int64
+	AuthorID  int64
+	Content   string
+	CreatedAt time.Time
+	Active    bool
+}
+
 type Card struct {
 	ID              int64
 	Name            string
