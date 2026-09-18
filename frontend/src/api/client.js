@@ -140,6 +140,13 @@ export const api = {
 
   listMessages: (token, userId) => request(`/messages/${userId}`, { token }),
 
+  listAnnouncements: (token) => request("/announcements", { token }),
+  listActiveAnnouncements: (token) => request("/announcements/active", { token }),
+  createAnnouncement: (token, content) =>
+    request("/announcements", { method: "POST", token, body: { content } }),
+  deactivateAnnouncement: (token, id) =>
+    request(`/announcements/${id}/deactivate`, { method: "POST", token }),
+
   getUserProfile: (token, userId) => request(`/users/${userId}`, { token }),
   uploadAvatar: (token, file) => {
     const formData = new FormData();

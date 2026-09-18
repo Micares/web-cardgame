@@ -3,6 +3,7 @@ import { api } from "../api/client";
 import FloatingHeader from "../components/FloatingHeader";
 import ParallaxBackground from "../components/ParallaxBackground";
 import GuildPoster from "../components/GuildPoster";
+import AnnouncementBanner from "../components/AnnouncementBanner";
 import { DeckFanScene, DuelScene, ForgeScene } from "../components/PosterScenes";
 import { ArrowLeft, Layers, ShieldCheck, Swords, Users } from "lucide-react";
 
@@ -63,6 +64,10 @@ export default function HomePage({
       />
 
       <main className="relative z-10 mx-auto max-w-5xl px-4 pb-8 pt-24 sm:pb-10 sm:pt-28">
+        <div className="mb-8 flex justify-center sm:-mt-4">
+          <AnnouncementBanner token={token} />
+        </div>
+
         <div className="grid gap-8 sm:grid-cols-2">
           <GuildPoster
             title="Jouer une partie"

@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { FilePlus2, FolderOpen, ImageUp, Music, X } from "lucide-react";
+import { FilePlus2, FolderOpen, ImageUp, Megaphone, Music, Send, X } from "lucide-react";
 import { api } from "../api/client";
 import Card from "../components/Card2D";
 import ParallaxBackground from "../components/ParallaxBackground";
 import FloatingHeader from "../components/FloatingHeader";
+
+const TABS = [
+  { id: "cards", label: "Cartes" },
+  { id: "announcements", label: "Annonces" },
+];
 
 const CARD_TYPES = ["creature", "spell", "equipment", "building"];
 const RARITIES = ["common", "uncommon", "rare", "legendary"];
@@ -121,7 +126,123 @@ function Field({ label, className = "", children }) {
 const inputClass =
   "rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30";
 
+// Admin-only banner message form + history, posted to /announcements and
+// shown to every player via AnnouncementBanner.
+function AnnouncementsPanel({ token }) {
+  const [announcements, setAnnouncements] = useState([]);
+  const [content, setContent] = useState("");
+  const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
+  const [retractingId, setRetractingId] = useState(null);
+
+  useEffect(() => {
+    api
+      .listAnnouncements(token)
+      .then((data) => setAnnouncements(data || []))
+      .catch((err) => setError(err.message));
+  }, [token]);
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    if (!content.trim()) return;
+    setSending(true);
+    setError("");
+    try {
+      const data = await api.createAnnouncement(token, content.trim());
+      setAnnouncements(data || []);
+      setContent("");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function handleRetract(id) {
+    setRetractingId(id);
+    setError("");
+    try {
+      const data = await api.deactivateAnnouncement(token, id);
+      setAnnouncements(data || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setRetractingId(null);
+    }
+  }
+
+  return (
+    <div className="mx-auto flex max-w-2xl flex-col gap-6">
+      {error && (
+        <p className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+          {error}
+        </p>
+      )}
+
+      <form
+        onSubmit={handleSubmit}
+        className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-6"
+      >
+        <h3 className="flex items-center gap-2 text-base font-semibold text-white">
+          <Megaphone className="h-4 w-4 text-indigo-300" />
+          Nouvelle annonce
+        </h3>
+        <textarea
+          value={content}
+          onChange={(e) => setContent(e.target.value)}
+          rows={3}
+          maxLength={2000}
+          placeholder="Maintenance prévue ce soir à 22h, nouvelle mise à jour disponible, etc."
+          className="resize-none rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
+        />
+        <button
+          type="submit"
+          disabled={!content.trim() || sending}
+          className="flex appearance-none items-center justify-center gap-1.5 self-end rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Send className="h-4 w-4" />
+          {sending ? "Envoi…" : "Publier"}
+        </button>
+      </form>
+
+      <div className="flex flex-col gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-6">
+        <h3 className="mb-1 text-xs font-semibold uppercase tracking-widest text-white/50">
+          Historique
+        </h3>
+        {announcements.length === 0 && <p className="text-sm text-white/40">Aucune annonce.</p>}
+        {announcements.map((a) => (
+          <div
+            key={a.id}
+            className={`flex items-start justify-between gap-3 rounded-lg border px-3 py-2 ${
+              a.active ? "border-indigo-400/40 bg-indigo-500/10" : "border-white/10 bg-white/5"
+            }`}
+          >
+            <div className="flex flex-col gap-0.5">
+              <p className="text-sm text-white/90">{a.content}</p>
+              <p className="text-[0.65rem] text-white/40">
+                {a.author_username} · {new Date(a.created_at).toLocaleString()}
+                {a.active && <span className="ml-1.5 font-medium text-indigo-300">· affichée</span>}
+              </p>
+            </div>
+            {a.active && (
+              <button
+                type="button"
+                onClick={() => handleRetract(a.id)}
+                disabled={retractingId === a.id}
+                className="flex-shrink-0 appearance-none rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[0.65rem] font-medium text-white/70 transition hover:border-red-400 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {retractingId === a.id ? "…" : "Retirer"}
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function AdminPage({ token, onBack, user, onLogout, onUpdateUser }) {
+  const [tab, setTab] = useState("cards");
   const [cards, setCards] = useState([]);
   const [keywords, setKeywords] = useState([]);
   const [effects, setEffects] = useState([]);
@@ -408,6 +529,27 @@ export default function AdminPage({ token, onBack, user, onLogout, onUpdateUser 
       />
 
       <main className="relative z-10 mx-auto max-w-6xl px-4 pb-8 pt-24">
+        <div className="mb-6 flex justify-center gap-2">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`appearance-none rounded-full border px-4 py-1.5 text-sm font-medium transition ${
+                tab === t.id
+                  ? "border-indigo-400 bg-indigo-500/20 text-white"
+                  : "border-white/10 bg-white/5 text-white/60 hover:border-white/20 hover:text-white"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {tab === "announcements" ? (
+          <AnnouncementsPanel token={token} />
+        ) : (
+          <>
         {error && (
           <p className="mb-4 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
             {error}
@@ -866,6 +1008,8 @@ export default function AdminPage({ token, onBack, user, onLogout, onUpdateUser 
             </div>
           </form>
         </div>
+          </>
+        )}
       </main>
     </div>
   );

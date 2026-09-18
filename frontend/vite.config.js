@@ -19,6 +19,7 @@ export default defineConfig({
       '/friends': 'http://localhost:8080',
       '/messages': 'http://localhost:8080',
       '/users': 'http://localhost:8080',
+      '/announcements': 'http://localhost:8080',
       '/ws': {
         target: 'ws://localhost:8080',
         ws: true,

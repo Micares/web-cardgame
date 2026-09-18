@@ -69,6 +69,18 @@
   }
 }
 
+/* Home-page announcement banner (see components/AnnouncementBanner.jsx). */
+@keyframes announcement-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 /* Game-page HUD (see pages/GamePage.jsx). */
 @keyframes hud-in {
   from {

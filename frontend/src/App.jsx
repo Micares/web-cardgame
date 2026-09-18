@@ -90,20 +90,18 @@ function App() {
     );
   }
 
-  if (page === "deckbuilder") {
-    return (<DeckBuilderPage token={token} user={user} onLogout={handleLogout} onUpdateUser={handleUpdateUser} onBack={() => setPage("home")}/>);
-  }
+  let pageContent;
 
-  if (page === "admin") {
+  if (page === "deckbuilder") {
+    pageContent = (<DeckBuilderPage token={token} user={user} onLogout={handleLogout} onUpdateUser={handleUpdateUser} onBack={() => setPage("home")}/>);
+  } else if (page === "admin") {
     if (user.role !== "admin") {
       setPage("home");
       return null;
     }
-    return (<AdminPage token={token} user={user} onLogout={handleLogout} onUpdateUser={handleUpdateUser} onBack={() => setPage("home")}/>);
-  }
-
-  if (page === "room") {
-    return (
+    pageContent = (<AdminPage token={token} user={user} onLogout={handleLogout} onUpdateUser={handleUpdateUser} onBack={() => setPage("home")}/>);
+  } else if (page === "room") {
+    pageContent = (
       <RoomPage
         token={token}
         user={user}
@@ -120,10 +118,8 @@ function App() {
         }}
       />
     );
-  }
-
-  if (page === "matchmaking") {
-    return (
+  } else if (page === "matchmaking") {
+    pageContent = (
       <MatchmakingPage
         token={token}
         user={user}
@@ -145,10 +141,8 @@ function App() {
         }}
       />
     );
-  }
-
-  if (page === "game") {
-    return (
+  } else if (page === "game") {
+    pageContent = (
       <GamePage
         token={token}
         user={user}
@@ -161,30 +155,32 @@ function App() {
         onUpdateUser={handleUpdateUser}
       />
     );
+  } else {
+    pageContent = (
+      <HomePage
+        user={user}
+        token={token}
+        onLogout={handleLogout}
+        onUpdateUser={handleUpdateUser}
+        onOpenDeckBuilder={() => setPage("deckbuilder")}
+        onOpenAdmin={user.role === "admin" ? () => setPage("admin") : undefined}
+        onCreateRoom={() => {
+          setJoinGameId(null);
+          setPage("room");
+        }}
+        onJoinRoom={(id) => {
+          setJoinGameId(id);
+          setPage("room");
+        }}
+        onStartMatchmaking={(mode) => {
+          setMatchmakingMode(mode);
+          setPage("matchmaking");
+        }}
+      />
+    );
   }
 
-  return (
-    <HomePage
-      user={user}
-      token={token}
-      onLogout={handleLogout}
-      onUpdateUser={handleUpdateUser}
-      onOpenDeckBuilder={() => setPage("deckbuilder")}
-      onOpenAdmin={user.role === "admin" ? () => setPage("admin") : undefined}
-      onCreateRoom={() => {
-        setJoinGameId(null);
-        setPage("room");
-      }}
-      onJoinRoom={(id) => {
-        setJoinGameId(id);
-        setPage("room");
-      }}
-      onStartMatchmaking={(mode) => {
-        setMatchmakingMode(mode);
-        setPage("matchmaking");
-      }}
-    />
-  );
+  return pageContent;
 }
 
 export default App;
