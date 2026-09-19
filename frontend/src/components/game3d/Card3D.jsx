@@ -6,6 +6,7 @@ import {getCardFrontTexture,getCardFrontTextureGlow,getCardBackTexture,loadIllus
 
 const POS_LAMBDA = 11;
 const ROT_LAMBDA = 13;
+const NO_RAYCAST = () => null;
 
 // A single card rendered as two textured planes (front + back). The
 // position/rotation/scale props are TARGETS: the group eases toward them every
@@ -22,6 +23,7 @@ export default function Card3D({
   glowColor = null,
   dimmed = false,
   instant = false,
+  hitAreaFraction = 1,
   onClick,
   onPointerDown,
   onPointerOver,
@@ -91,6 +93,9 @@ export default function Card3D({
 
   const tint = dimmed ? "#5f5f5f" : "#ffffff";
 
+  const hitHeight = CARD_H * hitAreaFraction;
+  const hitOffsetY = -(CARD_H - hitHeight) / 2;
+
   return (
     <group
       ref={group}
@@ -99,13 +104,17 @@ export default function Card3D({
       onPointerOver={onPointerOver}
       onPointerOut={onPointerOut}
     >
-      <mesh>
+      <mesh raycast={NO_RAYCAST}>
         <planeGeometry args={[CARD_W, CARD_H]} />
         <meshBasicMaterial map={frontTexture} color={tint} transparent alphaTest={0.08} />
       </mesh>
-      <mesh rotation={[0, Math.PI, 0]} position={[0, 0, -0.004]}>
+      <mesh rotation={[0, Math.PI, 0]} position={[0, 0, -0.004]} raycast={NO_RAYCAST}>
         <planeGeometry args={[CARD_W, CARD_H]} />
         <meshBasicMaterial map={backTexture} color={tint} transparent alphaTest={0.08} />
+      </mesh>
+      <mesh position={[0, hitOffsetY, 0.002]}>
+        <planeGeometry args={[CARD_W, hitHeight]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
     </group>
   );

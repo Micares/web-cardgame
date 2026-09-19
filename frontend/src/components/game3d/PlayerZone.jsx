@@ -96,8 +96,8 @@ export default function PlayerZone({
   // every board card - but better than crashing on a stale/racy frame).
   function cardWorldPosition(card) {
     const stored = cardPositions[card.instance_id];
-    if (stored) return { x: stored[0], y: stored[1], z: stored[2] };
-    return { x: rect.cx, y: rect.cy, z: 6 };
+    if (stored) return { x: stored[0], y: stored[1], z: stored[2], hitAreaFraction: stored[3] ?? 1 };
+    return { x: rect.cx, y: rect.cy, z: 6, hitAreaFraction: 1 };
   }
 
   return (
@@ -173,6 +173,7 @@ export default function PlayerZone({
             position={[pos.x, pos.y + advance, pos.z + (hovered || advancing ? 0.5 : 0)]}
             rotation={[0, 0, isCreature && card.engaged === false ? ENGAGED_TILT : 0]}
             scale={hovered ? scale * 1.05 : scale}
+            hitAreaFraction={pos.hitAreaFraction}
             glowColor={selected ? selectionColor : null}
             dimmed={isCreature && card.engaged === false}
             onPointerDown={

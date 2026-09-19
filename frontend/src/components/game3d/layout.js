@@ -99,6 +99,7 @@ export function computeBoardPositions(seats, players, viewport, cardW, cardH) {
         rect.cx + (index - (mainCards.length - 1) / 2) * rowSpacing,
         rowY,
         6 + index * 0.01,
+        1,
       ];
     });
   }
@@ -107,10 +108,12 @@ export function computeBoardPositions(seats, players, viewport, cardW, cardH) {
     const hostPos = map[hostId];
     if (!hostPos) continue; // host card vanished from view this frame - drop the ride-along too
     items.forEach((card, i) => {
+      const revealFraction = 0.16 + i * 0.05;
       map[card.instance_id] = [
         hostPos[0],
-        hostPos[1] - cardH * (0.16 + i * 0.05),
+        hostPos[1] - cardH * revealFraction,
         hostPos[2] - 0.5 - i * 0.01,
+        revealFraction,
       ];
     });
   }
