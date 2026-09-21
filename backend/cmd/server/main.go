@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"time"
 
 	database "github.com/Micares/web-cardgame/database"
 	"github.com/Micares/web-cardgame/internal/config"
@@ -53,13 +54,14 @@ func main() {
 	/// Initialization of repository, services and handlers
 	repo := repository.NewPostgresRepository(db)
 	authService := &services.AuthService{}
-	handler := handlers.NewAuthHandler(repo, authService)
+	emailService := services.NewEmailService(cfg.ResendAPIKey, cfg.EmailFrom, cfg.FrontendOrigin)
+	handler := handlers.NewAuthHandler(repo, authService, emailService)
 	imageStore, err := storage.NewImageStore()
 	if err != nil {
 		log.Println("storage: could not initialize image storage:", err)
 	}
 	cardHandler := handlers.NewCardHandler(repo, cfg.AdminUserIDs, imageStore)
-	userHandler := handlers.NewUserHandler(repo, imageStore)
+	userHandler := handlers.NewUserHandler(repo, imageStore, authService)
 	deckHandler := handlers.NewDeckHandler(repo)
 	keywordHandler := handlers.NewKeywordHandler(repo)
 	effectHandler := handlers.NewEffectHandler(repo)
@@ -73,12 +75,18 @@ func main() {
 	wsHandler := handlers.NewWebSocketHandler(hub, cfg.AllowedOrigins)
 
 	cors := middleware.NewCORSMiddleware(cfg.AllowedOrigins)
+	forgotPasswordRateLimit := middleware.NewRateLimitMiddleware(5, 15*time.Minute)
 
 	http.Handle("OPTIONS /", cors(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})))
 
 	// Routes publiques (toujours passées par CORS pour que le préflight du navigateur fonctionne)
 	http.Handle("POST /auth/register", middleware.Chain(http.HandlerFunc(handler.Register), cors))
 	http.Handle("POST /auth/login", middleware.Chain(http.HandlerFunc(handler.Login), cors))
+	http.Handle("POST /auth/forgot-password", middleware.Chain(
+		http.HandlerFunc(handler.ForgotPassword), cors, forgotPasswordRateLimit,
+	))
+	http.Handle("POST /auth/reset-password", middleware.Chain(http.HandlerFunc(handler.ResetPassword), cors))
+	http.Handle("POST /auth/verify-email", middleware.Chain(http.HandlerFunc(handler.VerifyEmail), cors))
 
 	http.Handle("GET /cards", middleware.Chain(http.HandlerFunc(cardHandler.ListCards), cors))
 	http.Handle("GET /cards/{id}", middleware.Chain(http.HandlerFunc(cardHandler.GetCard), cors))
@@ -198,6 +206,15 @@ func main() {
 	))
 	http.Handle("POST /users/me/avatar", middleware.Chain(
 		http.HandlerFunc(userHandler.UploadAvatar), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("PATCH /users/me", middleware.Chain(
+		http.HandlerFunc(userHandler.UpdateProfile), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("POST /users/me/password", middleware.Chain(
+		http.HandlerFunc(userHandler.ChangePassword), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("POST /auth/resend-verification", middleware.Chain(
+		http.HandlerFunc(handler.ResendVerification), cors, middleware.AuthMiddleware,
 	))
 
 	http.Handle("GET /messages/{user_id}", middleware.Chain(

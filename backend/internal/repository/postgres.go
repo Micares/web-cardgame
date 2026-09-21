@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"time"
 
 	db "github.com/Micares/web-cardgame/database/generated"
 )
@@ -69,6 +70,37 @@ func (r *PostgresRepository) UpdateUserAvatar(id int64, avatarURL string) (db.Us
 
 func (r *PostgresRepository) DeleteUser(id int64) error {
 	return r.queries.DeleteUser(context.Background(), id)
+}
+
+func (r *PostgresRepository) SetVerificationToken(id int64, tokenHash string, expiresAt time.Time) error {
+	return r.queries.SetVerificationToken(context.Background(), db.SetVerificationTokenParams{
+		ID:                         id,
+		VerificationTokenHash:      sql.NullString{String: tokenHash, Valid: true},
+		VerificationTokenExpiresAt: sql.NullTime{Time: expiresAt, Valid: true},
+	})
+}
+
+func (r *PostgresRepository) VerifyEmailByTokenHash(tokenHash string) (db.User, error) {
+	return r.queries.VerifyEmailByTokenHash(context.Background(), sql.NullString{String: tokenHash, Valid: true})
+}
+
+func (r *PostgresRepository) SetResetToken(id int64, tokenHash string, expiresAt time.Time) error {
+	return r.queries.SetResetToken(context.Background(), db.SetResetTokenParams{
+		ID:                  id,
+		ResetTokenHash:      sql.NullString{String: tokenHash, Valid: true},
+		ResetTokenExpiresAt: sql.NullTime{Time: expiresAt, Valid: true},
+	})
+}
+
+func (r *PostgresRepository) GetUserByResetTokenHash(tokenHash string) (db.User, error) {
+	return r.queries.GetUserByResetTokenHash(context.Background(), sql.NullString{String: tokenHash, Valid: true})
+}
+
+func (r *PostgresRepository) UpdateUserPassword(id int64, passwordHash string) error {
+	return r.queries.UpdateUserPassword(context.Background(), db.UpdateUserPasswordParams{
+		ID:           id,
+		PasswordHash: passwordHash,
+	})
 }
 
 // Cards
