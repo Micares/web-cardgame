@@ -27,6 +27,7 @@ type connectionQuery struct {
 
 type Room struct {
 	ID             string
+	hub            *Hub
 	clients        map[*Client]bool
 	register       chan *Client
 	unregister     chan *Client
@@ -42,6 +43,7 @@ type Room struct {
 	phaseSig       string
 	phaseExpired   chan uint64
 	ranked         bool
+	closed         chan struct{}
 }
 
 const phaseDuration = 60 * time.Second
@@ -59,6 +61,7 @@ func NewRoom(id string, repo repository.Repository, ranked bool) *Room {
 		repo:         repo,
 		phaseExpired: make(chan uint64, 1),
 		ranked:       ranked,
+		closed:       make(chan struct{}),
 	}
 }
 
@@ -86,6 +89,16 @@ func (r *Room) Run() {
 				if r.state == nil {
 					r.dropDisconnectedPlayer(client.userID)
 				}
+			}
+			// If the room is now empty and there is no active match in progress, self-remove from the hub.
+			if len(r.clients) == 0 && r.hub != nil && (r.state == nil || r.state.Finished) {
+				if r.phaseTimer != nil {
+					r.phaseTimer.Stop()
+				}
+				r.hub.RemoveRoom(r.ID)
+				log.Printf("[room %s] empty with no active match - removed", r.ID)
+				close(r.closed)
+				return
 			}
 
 		case msg := <-r.broadcast:
@@ -121,8 +134,13 @@ func (r *Room) Run() {
 }
 
 // Join enqueues a client registration (goroutine-safe).
-func (r *Room) Join(c *Client) {
-	r.register <- c
+func (r *Room) Join(c *Client) bool {
+	select {
+	case r.register <- c:
+		return true
+	case <-r.closed:
+		return false
+	}
 }
 
 // Leave enqueues a client removal (goroutine-safe).

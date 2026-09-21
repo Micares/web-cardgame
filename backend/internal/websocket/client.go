@@ -82,7 +82,10 @@ func (h *Hub) Connect(conn *websocket.Conn, userID int64, roomID string) {
 	}
 	h.register <- c
 	if room, ok := h.GetRoom(roomID); ok {
-		room.Join(c)
+		if !room.Join(c) {
+			// second check: the room may have self-removed
+			log.Printf("room %s no longer available for client %d", roomID, userID)
+		}
 	}
 	go c.writePump()
 	go c.readPump()
@@ -98,6 +101,7 @@ func (h *Hub) CreateRoom(id string, ranked bool) *Room {
 		return room
 	}
 	room := NewRoom(id, h.repo, ranked)
+	room.hub = h
 	h.rooms[id] = room
 	go room.Run()
 	return room
@@ -110,6 +114,12 @@ func (h *Hub) GetRoom(id string) (*Room, bool) {
 
 	room, ok := h.rooms[id]
 	return room, ok
+}
+
+func (h *Hub) RemoveRoom(id string) {
+	h.roomsMu.Lock()
+	defer h.roomsMu.Unlock()
+	delete(h.rooms, id)
 }
 
 // run starts the hub's main loop - call this in a goroutine
