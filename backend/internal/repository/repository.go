@@ -2,6 +2,7 @@ package repository
 
 import (
 	"encoding/json"
+	"time"
 
 	db "github.com/Micares/web-cardgame/database/generated"
 )
@@ -16,6 +17,11 @@ type Repository interface {
 	UpdateUserElo(id int64, elo int32) (db.User, error)
 	UpdateUserAvatar(id int64, avatarURL string) (db.User, error)
 	DeleteUser(id int64) error
+	SetVerificationToken(id int64, tokenHash string, expiresAt time.Time) error
+	VerifyEmailByTokenHash(tokenHash string) (db.User, error)
+	SetResetToken(id int64, tokenHash string, expiresAt time.Time) error
+	GetUserByResetTokenHash(tokenHash string) (db.User, error)
+	UpdateUserPassword(id int64, passwordHash string) error
 
 	// Card operations
 	CreateCard(name, description, cardType, rarity string, attack, defense, manaCost int32) (db.Card, error)

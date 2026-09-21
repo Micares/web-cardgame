@@ -160,15 +160,20 @@ type Message struct {
 }
 
 type User struct {
-	ID           int64
-	Username     string
-	Email        string
-	PasswordHash string
-	CreatedAt    time.Time
-	Role         string
-	Elo          int32
-	Money        int32
-	AvatarUrl    sql.NullString
+	ID                         int64
+	Username                   string
+	Email                      string
+	PasswordHash               string
+	CreatedAt                  time.Time
+	Role                       string
+	Elo                        int32
+	Money                      int32
+	AvatarUrl                  sql.NullString
+	EmailVerified              bool
+	VerificationTokenHash      sql.NullString
+	VerificationTokenExpiresAt sql.NullTime
+	ResetTokenHash             sql.NullString
+	ResetTokenExpiresAt        sql.NullTime
 }
 
 type UserCard struct {

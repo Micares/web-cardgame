@@ -13,7 +13,7 @@ import (
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (username, email, password_hash)
 VALUES ($1, $2, $3)
-RETURNING id, username, email, password_hash, created_at, role, elo, money, avatar_url
+RETURNING id, username, email, password_hash, created_at, role, elo, money, avatar_url, email_verified, verification_token_hash, verification_token_expires_at, reset_token_hash, reset_token_expires_at
 `
 
 type CreateUserParams struct {
@@ -35,6 +35,11 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Elo,
 		&i.Money,
 		&i.AvatarUrl,
+		&i.EmailVerified,
+		&i.VerificationTokenHash,
+		&i.VerificationTokenExpiresAt,
+		&i.ResetTokenHash,
+		&i.ResetTokenExpiresAt,
 	)
 	return i, err
 }
@@ -50,7 +55,7 @@ func (q *Queries) DeleteUser(ctx context.Context, id int64) error {
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, username, email, password_hash, created_at, role, elo, money, avatar_url FROM users
+SELECT id, username, email, password_hash, created_at, role, elo, money, avatar_url, email_verified, verification_token_hash, verification_token_expires_at, reset_token_hash, reset_token_expires_at FROM users
 WHERE email = $1
 `
 
@@ -67,12 +72,17 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.Elo,
 		&i.Money,
 		&i.AvatarUrl,
+		&i.EmailVerified,
+		&i.VerificationTokenHash,
+		&i.VerificationTokenExpiresAt,
+		&i.ResetTokenHash,
+		&i.ResetTokenExpiresAt,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, username, email, password_hash, created_at, role, elo, money, avatar_url FROM users
+SELECT id, username, email, password_hash, created_at, role, elo, money, avatar_url, email_verified, verification_token_hash, verification_token_expires_at, reset_token_hash, reset_token_expires_at FROM users
 WHERE id = $1
 `
 
@@ -89,12 +99,44 @@ func (q *Queries) GetUserByID(ctx context.Context, id int64) (User, error) {
 		&i.Elo,
 		&i.Money,
 		&i.AvatarUrl,
+		&i.EmailVerified,
+		&i.VerificationTokenHash,
+		&i.VerificationTokenExpiresAt,
+		&i.ResetTokenHash,
+		&i.ResetTokenExpiresAt,
+	)
+	return i, err
+}
+
+const getUserByResetTokenHash = `-- name: GetUserByResetTokenHash :one
+SELECT id, username, email, password_hash, created_at, role, elo, money, avatar_url, email_verified, verification_token_hash, verification_token_expires_at, reset_token_hash, reset_token_expires_at FROM users
+WHERE reset_token_hash = $1 AND reset_token_expires_at > NOW()
+`
+
+func (q *Queries) GetUserByResetTokenHash(ctx context.Context, resetTokenHash sql.NullString) (User, error) {
+	row := q.db.QueryRowContext(ctx, getUserByResetTokenHash, resetTokenHash)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.Email,
+		&i.PasswordHash,
+		&i.CreatedAt,
+		&i.Role,
+		&i.Elo,
+		&i.Money,
+		&i.AvatarUrl,
+		&i.EmailVerified,
+		&i.VerificationTokenHash,
+		&i.VerificationTokenExpiresAt,
+		&i.ResetTokenHash,
+		&i.ResetTokenExpiresAt,
 	)
 	return i, err
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, username, email, password_hash, created_at, role, elo, money, avatar_url FROM users
+SELECT id, username, email, password_hash, created_at, role, elo, money, avatar_url, email_verified, verification_token_hash, verification_token_expires_at, reset_token_hash, reset_token_expires_at FROM users
 WHERE username = $1
 `
 
@@ -111,6 +153,11 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 		&i.Elo,
 		&i.Money,
 		&i.AvatarUrl,
+		&i.EmailVerified,
+		&i.VerificationTokenHash,
+		&i.VerificationTokenExpiresAt,
+		&i.ResetTokenHash,
+		&i.ResetTokenExpiresAt,
 	)
 	return i, err
 }
@@ -155,11 +202,45 @@ func (q *Queries) SearchUsersByUsername(ctx context.Context, arg SearchUsersByUs
 	return items, nil
 }
 
+const setResetToken = `-- name: SetResetToken :exec
+UPDATE users
+SET reset_token_hash = $2, reset_token_expires_at = $3
+WHERE id = $1
+`
+
+type SetResetTokenParams struct {
+	ID                  int64
+	ResetTokenHash      sql.NullString
+	ResetTokenExpiresAt sql.NullTime
+}
+
+func (q *Queries) SetResetToken(ctx context.Context, arg SetResetTokenParams) error {
+	_, err := q.db.ExecContext(ctx, setResetToken, arg.ID, arg.ResetTokenHash, arg.ResetTokenExpiresAt)
+	return err
+}
+
+const setVerificationToken = `-- name: SetVerificationToken :exec
+UPDATE users
+SET verification_token_hash = $2, verification_token_expires_at = $3
+WHERE id = $1
+`
+
+type SetVerificationTokenParams struct {
+	ID                         int64
+	VerificationTokenHash      sql.NullString
+	VerificationTokenExpiresAt sql.NullTime
+}
+
+func (q *Queries) SetVerificationToken(ctx context.Context, arg SetVerificationTokenParams) error {
+	_, err := q.db.ExecContext(ctx, setVerificationToken, arg.ID, arg.VerificationTokenHash, arg.VerificationTokenExpiresAt)
+	return err
+}
+
 const updateUser = `-- name: UpdateUser :one
 UPDATE users
 SET username = $2, email = $3
 WHERE id = $1
-RETURNING id, username, email, password_hash, created_at, role, elo, money, avatar_url
+RETURNING id, username, email, password_hash, created_at, role, elo, money, avatar_url, email_verified, verification_token_hash, verification_token_expires_at, reset_token_hash, reset_token_expires_at
 `
 
 type UpdateUserParams struct {
@@ -181,6 +262,11 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (User, e
 		&i.Elo,
 		&i.Money,
 		&i.AvatarUrl,
+		&i.EmailVerified,
+		&i.VerificationTokenHash,
+		&i.VerificationTokenExpiresAt,
+		&i.ResetTokenHash,
+		&i.ResetTokenExpiresAt,
 	)
 	return i, err
 }
@@ -189,7 +275,7 @@ const updateUserAvatar = `-- name: UpdateUserAvatar :one
 UPDATE users
 SET avatar_url = $2
 WHERE id = $1
-RETURNING id, username, email, password_hash, created_at, role, elo, money, avatar_url
+RETURNING id, username, email, password_hash, created_at, role, elo, money, avatar_url, email_verified, verification_token_hash, verification_token_expires_at, reset_token_hash, reset_token_expires_at
 `
 
 type UpdateUserAvatarParams struct {
@@ -210,6 +296,11 @@ func (q *Queries) UpdateUserAvatar(ctx context.Context, arg UpdateUserAvatarPara
 		&i.Elo,
 		&i.Money,
 		&i.AvatarUrl,
+		&i.EmailVerified,
+		&i.VerificationTokenHash,
+		&i.VerificationTokenExpiresAt,
+		&i.ResetTokenHash,
+		&i.ResetTokenExpiresAt,
 	)
 	return i, err
 }
@@ -218,7 +309,7 @@ const updateUserElo = `-- name: UpdateUserElo :one
 UPDATE users
 SET elo = $2
 WHERE id = $1
-RETURNING id, username, email, password_hash, created_at, role, elo, money, avatar_url
+RETURNING id, username, email, password_hash, created_at, role, elo, money, avatar_url, email_verified, verification_token_hash, verification_token_expires_at, reset_token_hash, reset_token_expires_at
 `
 
 type UpdateUserEloParams struct {
@@ -239,6 +330,56 @@ func (q *Queries) UpdateUserElo(ctx context.Context, arg UpdateUserEloParams) (U
 		&i.Elo,
 		&i.Money,
 		&i.AvatarUrl,
+		&i.EmailVerified,
+		&i.VerificationTokenHash,
+		&i.VerificationTokenExpiresAt,
+		&i.ResetTokenHash,
+		&i.ResetTokenExpiresAt,
+	)
+	return i, err
+}
+
+const updateUserPassword = `-- name: UpdateUserPassword :exec
+UPDATE users
+SET password_hash = $2, reset_token_hash = NULL, reset_token_expires_at = NULL
+WHERE id = $1
+`
+
+type UpdateUserPasswordParams struct {
+	ID           int64
+	PasswordHash string
+}
+
+func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) error {
+	_, err := q.db.ExecContext(ctx, updateUserPassword, arg.ID, arg.PasswordHash)
+	return err
+}
+
+const verifyEmailByTokenHash = `-- name: VerifyEmailByTokenHash :one
+UPDATE users
+SET email_verified = true, verification_token_hash = NULL, verification_token_expires_at = NULL
+WHERE verification_token_hash = $1 AND verification_token_expires_at > NOW()
+RETURNING id, username, email, password_hash, created_at, role, elo, money, avatar_url, email_verified, verification_token_hash, verification_token_expires_at, reset_token_hash, reset_token_expires_at
+`
+
+func (q *Queries) VerifyEmailByTokenHash(ctx context.Context, verificationTokenHash sql.NullString) (User, error) {
+	row := q.db.QueryRowContext(ctx, verifyEmailByTokenHash, verificationTokenHash)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.Email,
+		&i.PasswordHash,
+		&i.CreatedAt,
+		&i.Role,
+		&i.Elo,
+		&i.Money,
+		&i.AvatarUrl,
+		&i.EmailVerified,
+		&i.VerificationTokenHash,
+		&i.VerificationTokenExpiresAt,
+		&i.ResetTokenHash,
+		&i.ResetTokenExpiresAt,
 	)
 	return i, err
 }

@@ -42,3 +42,28 @@ RETURNING *;
 -- name: DeleteUser :exec
 DELETE FROM users
 WHERE id = $1;
+
+-- name: SetVerificationToken :exec
+UPDATE users
+SET verification_token_hash = $2, verification_token_expires_at = $3
+WHERE id = $1;
+
+-- name: VerifyEmailByTokenHash :one
+UPDATE users
+SET email_verified = true, verification_token_hash = NULL, verification_token_expires_at = NULL
+WHERE verification_token_hash = $1 AND verification_token_expires_at > NOW()
+RETURNING *;
+
+-- name: SetResetToken :exec
+UPDATE users
+SET reset_token_hash = $2, reset_token_expires_at = $3
+WHERE id = $1;
+
+-- name: GetUserByResetTokenHash :one
+SELECT * FROM users
+WHERE reset_token_hash = $1 AND reset_token_expires_at > NOW();
+
+-- name: UpdateUserPassword :exec
+UPDATE users
+SET password_hash = $2, reset_token_hash = NULL, reset_token_expires_at = NULL
+WHERE id = $1;
