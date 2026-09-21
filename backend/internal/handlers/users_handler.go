@@ -11,16 +11,18 @@ import (
 	"github.com/Micares/web-cardgame/internal/middleware"
 	"github.com/Micares/web-cardgame/internal/models"
 	"github.com/Micares/web-cardgame/internal/repository"
+	"github.com/Micares/web-cardgame/internal/services"
 	"github.com/Micares/web-cardgame/internal/storage"
 )
 
 type UserHandler struct {
 	repo       repository.Repository
 	imageStore *storage.ImageStore
+	auth       *services.AuthService
 }
 
-func NewUserHandler(repo repository.Repository, imageStore *storage.ImageStore) *UserHandler {
-	return &UserHandler{repo: repo, imageStore: imageStore}
+func NewUserHandler(repo repository.Repository, imageStore *storage.ImageStore, auth *services.AuthService) *UserHandler {
+	return &UserHandler{repo: repo, imageStore: imageStore, auth: auth}
 }
 
 // maxAvatarBytes is the size limit for an uploaded profile picture (4MB).
@@ -102,6 +104,82 @@ func (h *UserHandler) GetUserProfile(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(profile)
+}
+
+func (h *UserHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	var req models.UpdateProfileRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+	if req.Username == "" || req.Email == "" {
+		http.Error(w, "username and email are required", http.StatusBadRequest)
+		return
+	}
+
+	dbUser, err := h.repo.UpdateUser(userID, req.Username, req.Email)
+	if err != nil {
+		if strings.Contains(err.Error(), "unique constraint") {
+			http.Error(w, "email or username already exists", http.StatusConflict)
+			return
+		}
+		http.Error(w, "could not update profile", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(toModelUser(dbUser))
+}
+
+const minChangePasswordLen = 6
+
+func (h *UserHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	var req models.ChangePasswordRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+	if len(req.NewPassword) < minChangePasswordLen {
+		http.Error(w, "password must be at least 6 characters", http.StatusBadRequest)
+		return
+	}
+
+	dbUser, err := h.repo.GetUserByID(userID)
+	if err != nil {
+		http.Error(w, "server error", http.StatusInternalServerError)
+		return
+	}
+	if !h.auth.CheckPassword(req.CurrentPassword, dbUser.PasswordHash) {
+		http.Error(w, "incorrect current password", http.StatusUnauthorized)
+		return
+	}
+
+	hash, err := h.auth.HashPassword(req.NewPassword)
+	if err != nil {
+		http.Error(w, "server error", http.StatusInternalServerError)
+		return
+	}
+	if err := h.repo.UpdateUserPassword(userID, hash); err != nil {
+		http.Error(w, "could not update password", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(struct {
+		Message string `json:"message"`
+	}{"Mot de passe mis à jour."})
 }
 
 func (h *UserHandler) friendshipStatus(viewerID, targetID int64) string {
