@@ -20,7 +20,7 @@ function FieldError({ children }) {
   return <p className="mt-1 text-xs text-red-400">{children}</p>;
 }
 
-export default function AuthPage({ onAuth }) {
+export default function AuthPage({ onAuth, onForgotPassword }) {
   const [mode, setMode] = useState("login");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -208,6 +208,15 @@ export default function AuthPage({ onAuth }) {
                 </button>
               </div>
               <FieldError>{touched.password && errors.password}</FieldError>
+              {!isRegister && onForgotPassword && (
+                <button
+                  type="button"
+                  onClick={onForgotPassword}
+                  className="mt-1.5 appearance-none text-xs font-medium text-white/50 transition hover:text-white"
+                >
+                  Mot de passe oublié ?
+                </button>
+              )}
             </div>
 
             {serverError && (

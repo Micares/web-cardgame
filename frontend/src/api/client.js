@@ -40,6 +40,24 @@ export const api = {
     request("/auth/register", { method: "POST", body: { username, email, password } }),
   login: (email, password) =>
     request("/auth/login", { method: "POST", body: { email, password } }),
+  forgotPassword: (email) =>
+    request("/auth/forgot-password", { method: "POST", body: { email } }),
+  resetPassword: (tokenValue, newPassword) =>
+    request("/auth/reset-password", {
+      method: "POST",
+      body: { token: tokenValue, new_password: newPassword },
+    }),
+  verifyEmail: (tokenValue) =>
+    request("/auth/verify-email", { method: "POST", body: { token: tokenValue } }),
+  resendVerification: (token) => request("/auth/resend-verification", { method: "POST", token }),
+  updateProfile: (token, username, email) =>
+    request("/users/me", { method: "PATCH", token, body: { username, email } }),
+  changePassword: (token, currentPassword, newPassword) =>
+    request("/users/me/password", {
+      method: "POST",
+      token,
+      body: { current_password: currentPassword, new_password: newPassword },
+    }),
 
   listCards: (token) => request("/cards", { token }),
   createCard: (token, card) => request("/cards/create", { method: "POST", token, body: card }),

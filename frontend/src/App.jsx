@@ -7,6 +7,18 @@ import RoomPage from "./pages/RoomPage";
 import GamePage from "./pages/GamePage";
 import AdminPage from "./pages/AdminPage";
 import MatchmakingPage from "./pages/MatchmakingPage";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
+import VerifyEmailPage from "./pages/VerifyEmailPage";
+
+function initialPreAuthRoute() {
+  const path = window.location.pathname;
+  const params = new URLSearchParams(window.location.search);
+  const token = params.get("token");
+  if (path === "/reset-password" && token) return { page: "reset-password", token };
+  if (path === "/verify-email" && token) return { page: "verify-email", token };
+  return { page: "home", token: null };
+}
 
 function tokenExpiryMs(token) {
   try {
@@ -23,7 +35,8 @@ function App() {
     const raw = localStorage.getItem("user");
     return raw ? JSON.parse(raw) : null;
   });
-  const [page, setPage] = useState("home");
+  const [preAuthRoute] = useState(initialPreAuthRoute);
+  const [page, setPage] = useState(preAuthRoute.page);
   const [gameId, setGameId] = useState(null);
   const [joinGameId, setJoinGameId] = useState(null);
   const [matchmakingMode, setMatchmakingMode] = useState(null);
@@ -78,8 +91,19 @@ function App() {
     setUser(updatedUser);
   }
 
+
+  if (page === "reset-password") {
+    return <ResetPasswordPage token={preAuthRoute.token} onDone={() => setPage("home")} />;
+  }
+  if (page === "verify-email") {
+    return <VerifyEmailPage token={preAuthRoute.token} onDone={() => setPage("home")} />;
+  }
+  if (page === "forgot-password") {
+    return <ForgotPasswordPage onBack={() => setPage("home")} />;
+  }
+
   if (!token || !user) {
-    return <AuthPage onAuth={handleAuth} />;
+    return <AuthPage onAuth={handleAuth} onForgotPassword={() => setPage("forgot-password")} />;
   }
 
   if (checkingActiveGame) {
