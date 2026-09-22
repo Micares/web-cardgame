@@ -75,7 +75,7 @@ func main() {
 	wsHandler := handlers.NewWebSocketHandler(hub, cfg.AllowedOrigins)
 
 	cors := middleware.NewCORSMiddleware(cfg.AllowedOrigins)
-	forgotPasswordRateLimit := middleware.NewRateLimitMiddleware(5, 15*time.Minute)
+	forgotPasswordRateLimit := middleware.RateLimitMiddleware(5, 15*time.Minute)
 
 	http.Handle("OPTIONS /", cors(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})))
 
