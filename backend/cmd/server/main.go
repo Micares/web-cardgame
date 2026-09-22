@@ -13,7 +13,6 @@ import (
 	middleware "github.com/Micares/web-cardgame/internal/middleware"
 	"github.com/Micares/web-cardgame/internal/repository"
 	"github.com/Micares/web-cardgame/internal/services"
-	"github.com/Micares/web-cardgame/internal/storage"
 	game "github.com/Micares/web-cardgame/internal/websocket"
 	"github.com/joho/godotenv"
 )
@@ -56,7 +55,7 @@ func main() {
 	authService := &services.AuthService{}
 	emailService := services.NewEmailService(cfg.ResendAPIKey, cfg.EmailFrom, cfg.FrontendOrigin)
 	handler := handlers.NewAuthHandler(repo, authService, emailService)
-	imageStore, err := storage.NewImageStore()
+	imageStore, err := services.NewImageStore()
 	if err != nil {
 		log.Println("storage: could not initialize image storage:", err)
 	}

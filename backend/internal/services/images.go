@@ -1,8 +1,6 @@
-// Package storage talks to an S3-compatible object store for uploaded assets
-// (currently just card illustrations). It's backed by MinIO in local dev and
-// Cloudflare R2 in production - both speak the S3 API, so only the S3_* env
-// vars (endpoint/credentials/bucket/public URL) need to change between them.
-package storage
+// ImageStore talks to an S3-compatible object store for uploaded assets
+// (card illustrations/sounds, user avatars).
+package services
 
 import (
 	"context"
@@ -25,11 +23,7 @@ type ImageStore struct {
 	publicURL string
 }
 
-// NewImageStore builds a client from S3_* env vars. It returns (nil, nil) -
-// not an error - when storage isn't configured, so the server can still run
-// without it (illustration upload just won't be available); the client
-// itself doesn't connect until first used, so a not-yet-running MinIO
-// container at startup isn't fatal either.
+// NewImageStore builds a client from S3_* env vars. If S3_ENDPOINT or S3_BUCKET are unset, returns nil and logs a warning.
 func NewImageStore() (*ImageStore, error) {
 	endpoint := os.Getenv("S3_ENDPOINT")
 	bucket := os.Getenv("S3_BUCKET")
@@ -59,10 +53,7 @@ func NewImageStore() (*ImageStore, error) {
 }
 
 // ensureBucket creates the bucket and makes it public-read if it doesn't
-// exist yet. This only matters for a local MinIO instance that this project
-// owns the lifecycle of - a real R2 bucket is provisioned and configured
-// (public access, custom domain) out of band, so this is a best-effort no-op
-// there once the bucket already exists.
+// exist yet. Mainly for MinIO, since R2's default is to allow public reads.
 func (s *ImageStore) ensureBucket(ctx context.Context) {
 	exists, err := s.client.BucketExists(ctx, s.bucket)
 	if err != nil {
@@ -84,11 +75,6 @@ func (s *ImageStore) ensureBucket(ctx context.Context) {
 		log.Println("storage: could not set public-read bucket policy:", err)
 	}
 
-	// The frontend draws illustrations onto a <canvas> (see Card2D's
-	// toDataURL bake), which requires the image response to carry CORS
-	// headers or the canvas is "tainted" and unreadable - without this, the
-	// image would display but every card with a custom illustration would
-	// throw on export.
 	corsConfig := cors.NewConfig([]cors.Rule{{
 		AllowedOrigin: []string{"*"},
 		AllowedMethod: []string{"GET"},

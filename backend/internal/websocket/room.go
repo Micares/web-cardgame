@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Micares/web-cardgame/internal/elo"
 	"github.com/Micares/web-cardgame/internal/game"
 	"github.com/Micares/web-cardgame/internal/models"
 	"github.com/Micares/web-cardgame/internal/repository"
+	"github.com/Micares/web-cardgame/internal/services"
 )
 
 type actionMessage struct {
@@ -428,7 +428,7 @@ func (r *Room) applyEloChanges(winnerID int64) map[int64]int32 {
 		ratings[id] = user.Elo
 	}
 	deltas := make(map[int64]int32, len(ratings))
-	for id, newRating := range elo.ApplyGameResult(ratings, winnerID) {
+	for id, newRating := range services.ApplyGameResult(ratings, winnerID) {
 		deltas[id] = newRating - ratings[id]
 		if newRating == ratings[id] {
 			continue

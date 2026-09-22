@@ -12,16 +12,15 @@ import (
 	"github.com/Micares/web-cardgame/internal/models"
 	"github.com/Micares/web-cardgame/internal/repository"
 	"github.com/Micares/web-cardgame/internal/services"
-	"github.com/Micares/web-cardgame/internal/storage"
 )
 
 type UserHandler struct {
 	repo       repository.Repository
-	imageStore *storage.ImageStore
+	imageStore *services.ImageStore
 	auth       *services.AuthService
 }
 
-func NewUserHandler(repo repository.Repository, imageStore *storage.ImageStore, auth *services.AuthService) *UserHandler {
+func NewUserHandler(repo repository.Repository, imageStore *services.ImageStore, auth *services.AuthService) *UserHandler {
 	return &UserHandler{repo: repo, imageStore: imageStore, auth: auth}
 }
 

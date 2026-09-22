@@ -10,7 +10,7 @@ import (
 	"github.com/Micares/web-cardgame/internal/middleware"
 	"github.com/Micares/web-cardgame/internal/models"
 	"github.com/Micares/web-cardgame/internal/repository"
-	"github.com/Micares/web-cardgame/internal/storage"
+	"github.com/Micares/web-cardgame/internal/services"
 )
 
 // toModelCard converts a sqlc-generated row into JSON responses
@@ -92,10 +92,10 @@ func loadCardAbilities(repo repository.Repository, card *models.Card) error {
 type CardHandler struct {
 	repo       repository.Repository
 	adminIDs   map[int64]bool
-	imageStore *storage.ImageStore
+	imageStore *services.ImageStore
 }
 
-func NewCardHandler(repo repository.Repository, adminIDs map[int64]bool, imageStore *storage.ImageStore) *CardHandler {
+func NewCardHandler(repo repository.Repository, adminIDs map[int64]bool, imageStore *services.ImageStore) *CardHandler {
 	return &CardHandler{repo: repo, adminIDs: adminIDs, imageStore: imageStore}
 }
 
@@ -289,9 +289,6 @@ func (h *CardHandler) UploadCardIllustration(w http.ResponseWriter, r *http.Requ
 // maxCardSoundBytes is the size limit for uploaded card sounds (8MB)
 const maxCardSoundBytes = 8 << 20
 
-// UploadCardSound stores a card's play sound in the same object store as the
-// illustrations and records its public URL on the card. Mirrors
-// UploadCardIllustration, but accepts audio/* instead of image/*.
 func (h *CardHandler) UploadCardSound(w http.ResponseWriter, r *http.Request) {
 	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
 	if !ok {
@@ -382,7 +379,6 @@ func (h *CardHandler) AddCardKeyword(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusCreated)
 }
 
-// RemoveCardKeyword takes a keyword away from a card.
 func (h *CardHandler) RemoveCardKeyword(w http.ResponseWriter, r *http.Request) {
 	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
 	if !ok {
@@ -457,10 +453,6 @@ func (h *CardHandler) AddCardEffect(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusCreated)
 }
 
-// UpdateCardEffect edits an effect instance already attached to a card -
-// which catalog effect it runs, and its trigger/target/params/order -
-// identified by the card_effects row's own id (not the catalog effect id,
-// since a card can carry the same effect more than once).
 func (h *CardHandler) UpdateCardEffect(w http.ResponseWriter, r *http.Request) {
 	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
 	if !ok {
