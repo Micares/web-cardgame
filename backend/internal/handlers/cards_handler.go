@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	db "github.com/Micares/web-cardgame/database/generated"
-	"github.com/Micares/web-cardgame/internal/middleware"
 	"github.com/Micares/web-cardgame/internal/models"
 	"github.com/Micares/web-cardgame/internal/repository"
 	"github.com/Micares/web-cardgame/internal/services"
@@ -91,26 +90,22 @@ func loadCardAbilities(repo repository.Repository, card *models.Card) error {
 
 type CardHandler struct {
 	repo       repository.Repository
-	adminIDs   map[int64]bool
 	imageStore *services.ImageStore
 }
 
-func NewCardHandler(repo repository.Repository, adminIDs map[int64]bool, imageStore *services.ImageStore) *CardHandler {
-	return &CardHandler{repo: repo, adminIDs: adminIDs, imageStore: imageStore}
+func NewCardHandler(repo repository.Repository, imageStore *services.ImageStore) *CardHandler {
+	return &CardHandler{repo: repo, imageStore: imageStore}
 }
 
-// isAdmin accepts either the legacy ADMIN_USER_IDS env allowlist or the
-// user's `role` column, so granting admin access is a DB update (role =
-// 'admin') instead of an env var + redeploy.
-func (h *CardHandler) isAdmin(userID int64) bool {
-	if h.adminIDs[userID] {
-		return true
-	}
-	user, err := h.repo.GetUserByID(userID)
+// parseIDParam extracts an int64 path parameter, writing a 400 response and
+// returning ok=false if it's missing or not a valid integer.
+func parseIDParam(w http.ResponseWriter, r *http.Request, param, label string) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue(param), 10, 64)
 	if err != nil {
-		return false
+		http.Error(w, "invalid "+label, http.StatusBadRequest)
+		return 0, false
 	}
-	return user.Role == "admin"
+	return id, true
 }
 
 // TODO [KAN-5]: make a version that list only cards owned by the user
@@ -135,11 +130,8 @@ func (h *CardHandler) ListCards(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *CardHandler) GetCard(w http.ResponseWriter, r *http.Request) {
-	idStr := r.PathValue("id")
-	//Parse sur base 10, int64
-	id, err := strconv.ParseInt(idStr, 10, 64)
-	if err != nil {
-		http.Error(w, "invalid card id", http.StatusBadRequest)
+	id, ok := parseIDParam(w, r, "id", "card id")
+	if !ok {
 		return
 	}
 
@@ -159,16 +151,6 @@ func (h *CardHandler) GetCard(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *CardHandler) CreateCard(w http.ResponseWriter, r *http.Request) {
-	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
-	if !ok {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
-		return
-	}
-	if !h.isAdmin(userID) {
-		http.Error(w, "forbidden: admin only", http.StatusForbidden)
-		return
-	}
-
 	var req models.CreateCardRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
@@ -192,19 +174,8 @@ func (h *CardHandler) CreateCard(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *CardHandler) UpdateCard(w http.ResponseWriter, r *http.Request) {
-	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	id, ok := parseIDParam(w, r, "id", "card id")
 	if !ok {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
-		return
-	}
-	if !h.isAdmin(userID) {
-		http.Error(w, "forbidden: admin only", http.StatusForbidden)
-		return
-	}
-
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil {
-		http.Error(w, "invalid card id", http.StatusBadRequest)
 		return
 	}
 
@@ -229,31 +200,21 @@ func (h *CardHandler) UpdateCard(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(toModelCard(card))
 }
 
-// maxIllustrationBytes is the size limit for uploaded card illustrations (8MB)
-const maxIllustrationBytes = 8 << 20
+// maxAssetBytes is the size limit for an uploaded card illustration or sound (8MB)
+const maxAssetBytes = 8 << 20
 
 func (h *CardHandler) UploadCardIllustration(w http.ResponseWriter, r *http.Request) {
-	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
-	if !ok {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
-		return
-	}
-	if !h.isAdmin(userID) {
-		http.Error(w, "forbidden: admin only", http.StatusForbidden)
-		return
-	}
 	if h.imageStore == nil {
 		http.Error(w, "image storage is not configured", http.StatusServiceUnavailable)
 		return
 	}
 
-	cardID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil {
-		http.Error(w, "invalid card id", http.StatusBadRequest)
+	cardID, ok := parseIDParam(w, r, "id", "card id")
+	if !ok {
 		return
 	}
 
-	if err := r.ParseMultipartForm(maxIllustrationBytes); err != nil {
+	if err := r.ParseMultipartForm(maxAssetBytes); err != nil {
 		http.Error(w, "upload too large or invalid", http.StatusBadRequest)
 		return
 	}
@@ -286,31 +247,18 @@ func (h *CardHandler) UploadCardIllustration(w http.ResponseWriter, r *http.Requ
 	json.NewEncoder(w).Encode(toModelCard(card))
 }
 
-// maxCardSoundBytes is the size limit for uploaded card sounds (8MB)
-const maxCardSoundBytes = 8 << 20
-
 func (h *CardHandler) UploadCardSound(w http.ResponseWriter, r *http.Request) {
-	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
-	if !ok {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
-		return
-	}
-	if !h.isAdmin(userID) {
-		http.Error(w, "forbidden: admin only", http.StatusForbidden)
-		return
-	}
 	if h.imageStore == nil {
 		http.Error(w, "asset storage is not configured", http.StatusServiceUnavailable)
 		return
 	}
 
-	cardID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil {
-		http.Error(w, "invalid card id", http.StatusBadRequest)
+	cardID, ok := parseIDParam(w, r, "id", "card id")
+	if !ok {
 		return
 	}
 
-	if err := r.ParseMultipartForm(maxCardSoundBytes); err != nil {
+	if err := r.ParseMultipartForm(maxAssetBytes); err != nil {
 		http.Error(w, "upload too large or invalid", http.StatusBadRequest)
 		return
 	}
@@ -345,19 +293,8 @@ func (h *CardHandler) UploadCardSound(w http.ResponseWriter, r *http.Request) {
 
 // AddCardKeyword grants a card a keyword from the catalog (e.g. taunt, charge).
 func (h *CardHandler) AddCardKeyword(w http.ResponseWriter, r *http.Request) {
-	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	cardID, ok := parseIDParam(w, r, "id", "card id")
 	if !ok {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
-		return
-	}
-	if !h.isAdmin(userID) {
-		http.Error(w, "forbidden: admin only", http.StatusForbidden)
-		return
-	}
-
-	cardID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil {
-		http.Error(w, "invalid card id", http.StatusBadRequest)
 		return
 	}
 
@@ -380,24 +317,12 @@ func (h *CardHandler) AddCardKeyword(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *CardHandler) RemoveCardKeyword(w http.ResponseWriter, r *http.Request) {
-	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	cardID, ok := parseIDParam(w, r, "id", "card id")
 	if !ok {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	if !h.isAdmin(userID) {
-		http.Error(w, "forbidden: admin only", http.StatusForbidden)
-		return
-	}
-
-	cardID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil {
-		http.Error(w, "invalid card id", http.StatusBadRequest)
-		return
-	}
-	keywordID, err := strconv.ParseInt(r.PathValue("keyword_id"), 10, 64)
-	if err != nil {
-		http.Error(w, "invalid keyword id", http.StatusBadRequest)
+	keywordID, ok := parseIDParam(w, r, "keyword_id", "keyword id")
+	if !ok {
 		return
 	}
 
@@ -412,19 +337,8 @@ func (h *CardHandler) RemoveCardKeyword(w http.ResponseWriter, r *http.Request) 
 // AddCardEffect grants a card an effect instance: the catalog Effect to run,
 // plus the trigger/target/params/order that control how it resolves in play.
 func (h *CardHandler) AddCardEffect(w http.ResponseWriter, r *http.Request) {
-	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	cardID, ok := parseIDParam(w, r, "id", "card id")
 	if !ok {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
-		return
-	}
-	if !h.isAdmin(userID) {
-		http.Error(w, "forbidden: admin only", http.StatusForbidden)
-		return
-	}
-
-	cardID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil {
-		http.Error(w, "invalid card id", http.StatusBadRequest)
 		return
 	}
 
@@ -442,10 +356,9 @@ func (h *CardHandler) AddCardEffect(w http.ResponseWriter, r *http.Request) {
 		params = json.RawMessage("{}")
 	}
 
-	_, err = h.repo.AddEffectToCard(
+	if _, err := h.repo.AddEffectToCard(
 		cardID, req.EffectID, db.TriggerType(req.Trigger), req.TargetSelector, params, req.OrderIndex,
-	)
-	if err != nil {
+	); err != nil {
 		http.Error(w, "could not add effect to card", http.StatusInternalServerError)
 		return
 	}
@@ -454,19 +367,8 @@ func (h *CardHandler) AddCardEffect(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *CardHandler) UpdateCardEffect(w http.ResponseWriter, r *http.Request) {
-	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	cardEffectID, ok := parseIDParam(w, r, "card_effect_id", "card effect id")
 	if !ok {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
-		return
-	}
-	if !h.isAdmin(userID) {
-		http.Error(w, "forbidden: admin only", http.StatusForbidden)
-		return
-	}
-
-	cardEffectID, err := strconv.ParseInt(r.PathValue("card_effect_id"), 10, 64)
-	if err != nil {
-		http.Error(w, "invalid card effect id", http.StatusBadRequest)
 		return
 	}
 
@@ -484,10 +386,9 @@ func (h *CardHandler) UpdateCardEffect(w http.ResponseWriter, r *http.Request) {
 		params = json.RawMessage("{}")
 	}
 
-	_, err = h.repo.UpdateCardEffect(
+	if _, err := h.repo.UpdateCardEffect(
 		cardEffectID, req.EffectID, db.TriggerType(req.Trigger), req.TargetSelector, params, req.OrderIndex,
-	)
-	if err != nil {
+	); err != nil {
 		http.Error(w, "could not update card effect", http.StatusInternalServerError)
 		return
 	}
@@ -498,19 +399,8 @@ func (h *CardHandler) UpdateCardEffect(w http.ResponseWriter, r *http.Request) {
 // RemoveCardEffect takes an effect instance away from a card, identified by
 // the card_effects row's own id.
 func (h *CardHandler) RemoveCardEffect(w http.ResponseWriter, r *http.Request) {
-	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	cardEffectID, ok := parseIDParam(w, r, "card_effect_id", "card effect id")
 	if !ok {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
-		return
-	}
-	if !h.isAdmin(userID) {
-		http.Error(w, "forbidden: admin only", http.StatusForbidden)
-		return
-	}
-
-	cardEffectID, err := strconv.ParseInt(r.PathValue("card_effect_id"), 10, 64)
-	if err != nil {
-		http.Error(w, "invalid card effect id", http.StatusBadRequest)
 		return
 	}
 

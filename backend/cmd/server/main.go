@@ -59,14 +59,14 @@ func main() {
 	if err != nil {
 		log.Println("storage: could not initialize image storage:", err)
 	}
-	cardHandler := handlers.NewCardHandler(repo, cfg.AdminUserIDs, imageStore)
+	cardHandler := handlers.NewCardHandler(repo, imageStore)
 	userHandler := handlers.NewUserHandler(repo, imageStore, authService)
 	deckHandler := handlers.NewDeckHandler(repo)
 	keywordHandler := handlers.NewKeywordHandler(repo)
 	effectHandler := handlers.NewEffectHandler(repo)
 	friendHandler := handlers.NewFriendHandler(repo)
 	messageHandler := handlers.NewMessageHandler(repo)
-	announcementHandler := handlers.NewAnnouncementHandler(repo, cfg.AdminUserIDs)
+	announcementHandler := handlers.NewAnnouncementHandler(repo)
 
 	hub := game.NewHub(repo)
 	go hub.Run()
@@ -75,6 +75,7 @@ func main() {
 
 	cors := middleware.NewCORSMiddleware(cfg.AllowedOrigins)
 	forgotPasswordRateLimit := middleware.RateLimitMiddleware(5, 15*time.Minute)
+	requireAdmin := middleware.RequireAdmin(repo, cfg.AdminUserIDs)
 
 	http.Handle("OPTIONS /", cors(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})))
 
@@ -105,31 +106,31 @@ func main() {
 
 	// Routes protégées (CORS puis JWT)
 	http.Handle("POST /cards/create", middleware.Chain(
-		http.HandlerFunc(cardHandler.CreateCard), cors, middleware.AuthMiddleware,
+		http.HandlerFunc(cardHandler.CreateCard), cors, middleware.AuthMiddleware, requireAdmin,
 	))
 	http.Handle("PUT /cards/{id}", middleware.Chain(
-		http.HandlerFunc(cardHandler.UpdateCard), cors, middleware.AuthMiddleware,
+		http.HandlerFunc(cardHandler.UpdateCard), cors, middleware.AuthMiddleware, requireAdmin,
 	))
 	http.Handle("POST /cards/{id}/illustration", middleware.Chain(
-		http.HandlerFunc(cardHandler.UploadCardIllustration), cors, middleware.AuthMiddleware,
+		http.HandlerFunc(cardHandler.UploadCardIllustration), cors, middleware.AuthMiddleware, requireAdmin,
 	))
 	http.Handle("POST /cards/{id}/sound", middleware.Chain(
-		http.HandlerFunc(cardHandler.UploadCardSound), cors, middleware.AuthMiddleware,
+		http.HandlerFunc(cardHandler.UploadCardSound), cors, middleware.AuthMiddleware, requireAdmin,
 	))
 	http.Handle("POST /cards/{id}/keywords", middleware.Chain(
-		http.HandlerFunc(cardHandler.AddCardKeyword), cors, middleware.AuthMiddleware,
+		http.HandlerFunc(cardHandler.AddCardKeyword), cors, middleware.AuthMiddleware, requireAdmin,
 	))
 	http.Handle("DELETE /cards/{id}/keywords/{keyword_id}", middleware.Chain(
-		http.HandlerFunc(cardHandler.RemoveCardKeyword), cors, middleware.AuthMiddleware,
+		http.HandlerFunc(cardHandler.RemoveCardKeyword), cors, middleware.AuthMiddleware, requireAdmin,
 	))
 	http.Handle("POST /cards/{id}/effects", middleware.Chain(
-		http.HandlerFunc(cardHandler.AddCardEffect), cors, middleware.AuthMiddleware,
+		http.HandlerFunc(cardHandler.AddCardEffect), cors, middleware.AuthMiddleware, requireAdmin,
 	))
 	http.Handle("PUT /cards/{id}/effects/{card_effect_id}", middleware.Chain(
-		http.HandlerFunc(cardHandler.UpdateCardEffect), cors, middleware.AuthMiddleware,
+		http.HandlerFunc(cardHandler.UpdateCardEffect), cors, middleware.AuthMiddleware, requireAdmin,
 	))
 	http.Handle("DELETE /cards/{id}/effects/{card_effect_id}", middleware.Chain(
-		http.HandlerFunc(cardHandler.RemoveCardEffect), cors, middleware.AuthMiddleware,
+		http.HandlerFunc(cardHandler.RemoveCardEffect), cors, middleware.AuthMiddleware, requireAdmin,
 	))
 
 	http.Handle("POST /games/create", middleware.Chain(
@@ -221,10 +222,10 @@ func main() {
 	))
 
 	http.Handle("POST /announcements", middleware.Chain(
-		http.HandlerFunc(announcementHandler.CreateAnnouncement), cors, middleware.AuthMiddleware,
+		http.HandlerFunc(announcementHandler.CreateAnnouncement), cors, middleware.AuthMiddleware, requireAdmin,
 	))
 	http.Handle("POST /announcements/{id}/deactivate", middleware.Chain(
-		http.HandlerFunc(announcementHandler.DeactivateAnnouncement), cors, middleware.AuthMiddleware,
+		http.HandlerFunc(announcementHandler.DeactivateAnnouncement), cors, middleware.AuthMiddleware, requireAdmin,
 	))
 
 	if err := http.ListenAndServe(":"+port, nil); err != nil {
