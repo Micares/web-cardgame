@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -70,9 +69,8 @@ func nullStringPtr(ns sql.NullString) *string {
 }
 
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
-	var req models.RegisterRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+	req, ok := decodeJSON[models.RegisterRequest](w, r)
+	if !ok {
 		return
 	}
 
@@ -110,15 +108,12 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		User:  toModelUser(dbUser),
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(resp)
+	writeJSON(w, http.StatusCreated, resp)
 }
 
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
-	var req models.LoginRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+	req, ok := decodeJSON[models.LoginRequest](w, r)
+	if !ok {
 		return
 	}
 
@@ -149,8 +144,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		User:  toModelUser(dbUser),
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(resp)
+	writeJSON(w, http.StatusOK, resp)
 }
 
 var forgotPasswordResponse = struct {
@@ -158,8 +152,11 @@ var forgotPasswordResponse = struct {
 }{"Si un compte existe avec cette adresse, un email de réinitialisation a été envoyé."}
 
 func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
-	var req models.ForgotPasswordRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Email == "" {
+	req, ok := decodeJSON[models.ForgotPasswordRequest](w, r)
+	if !ok {
+		return
+	}
+	if req.Email == "" {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -175,13 +172,15 @@ func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(forgotPasswordResponse)
+	writeJSON(w, http.StatusOK, forgotPasswordResponse)
 }
 
 func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
-	var req models.ResetPasswordRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Token == "" {
+	req, ok := decodeJSON[models.ResetPasswordRequest](w, r)
+	if !ok {
+		return
+	}
+	if req.Token == "" {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -210,15 +209,17 @@ func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(struct {
+	writeJSON(w, http.StatusOK, struct {
 		Message string `json:"message"`
 	}{"Mot de passe mis à jour."})
 }
 
 func (h *AuthHandler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
-	var req models.VerifyEmailRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Token == "" {
+	req, ok := decodeJSON[models.VerifyEmailRequest](w, r)
+	if !ok {
+		return
+	}
+	if req.Token == "" {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -233,8 +234,7 @@ func (h *AuthHandler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(toModelUser(dbUser))
+	writeJSON(w, http.StatusOK, toModelUser(dbUser))
 }
 
 func (h *AuthHandler) ResendVerification(w http.ResponseWriter, r *http.Request) {
@@ -250,16 +250,15 @@ func (h *AuthHandler) ResendVerification(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
 	if dbUser.EmailVerified {
-		json.NewEncoder(w).Encode(struct {
+		writeJSON(w, http.StatusOK, struct {
 			Message string `json:"message"`
 		}{"Email déjà vérifié."})
 		return
 	}
 
 	h.sendVerificationEmail(dbUser.ID, dbUser.Username, dbUser.Email)
-	json.NewEncoder(w).Encode(struct {
+	writeJSON(w, http.StatusOK, struct {
 		Message string `json:"message"`
 	}{"Email de vérification renvoyé."})
 }

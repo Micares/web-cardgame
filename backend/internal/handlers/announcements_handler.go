@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"net/http"
 
 	db "github.com/Micares/web-cardgame/database/generated"
@@ -57,13 +56,9 @@ func (h *AnnouncementHandler) ListAnnouncements(w http.ResponseWriter, r *http.R
 		announcements[i] = toModelAnnouncement(row)
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(announcements)
+	writeJSON(w, http.StatusOK, announcements)
 }
 
-// ListActiveAnnouncements returns every currently-active announcement,
-// newest first, for the banner to scroll through one after another. Players
-// can't dismiss them themselves - only an admin retracting one removes it.
 func (h *AnnouncementHandler) ListActiveAnnouncements(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.repo.ListActiveAnnouncements()
 	if err != nil {
@@ -76,8 +71,7 @@ func (h *AnnouncementHandler) ListActiveAnnouncements(w http.ResponseWriter, r *
 		announcements[i] = toModelAnnouncementFromActive(row)
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(announcements)
+	writeJSON(w, http.StatusOK, announcements)
 }
 
 func (h *AnnouncementHandler) CreateAnnouncement(w http.ResponseWriter, r *http.Request) {
@@ -87,9 +81,8 @@ func (h *AnnouncementHandler) CreateAnnouncement(w http.ResponseWriter, r *http.
 		return
 	}
 
-	var req models.CreateAnnouncementRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+	req, ok := decodeJSON[models.CreateAnnouncementRequest](w, r)
+	if !ok {
 		return
 	}
 	if req.Content == "" {
@@ -132,7 +125,5 @@ func (h *AnnouncementHandler) writeHistory(w http.ResponseWriter, status int) {
 		announcements[i] = toModelAnnouncement(row)
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(announcements)
+	writeJSON(w, status, announcements)
 }

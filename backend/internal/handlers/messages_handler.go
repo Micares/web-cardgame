@@ -2,10 +2,8 @@ package handlers
 
 import (
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"net/http"
-	"strconv"
 
 	db "github.com/Micares/web-cardgame/database/generated"
 	"github.com/Micares/web-cardgame/internal/middleware"
@@ -56,9 +54,8 @@ func (h *MessageHandler) ListConversation(w http.ResponseWriter, r *http.Request
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	otherID, err := strconv.ParseInt(r.PathValue("user_id"), 10, 64)
-	if err != nil {
-		http.Error(w, "invalid user id", http.StatusBadRequest)
+	otherID, ok := parseIDParam(w, r, "user_id", "user id")
+	if !ok {
 		return
 	}
 	if !h.requireFriend(w, userID, otherID) {
@@ -76,6 +73,5 @@ func (h *MessageHandler) ListConversation(w http.ResponseWriter, r *http.Request
 		messages = append(messages, toModelMessage(row))
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(messages)
+	writeJSON(w, http.StatusOK, messages)
 }

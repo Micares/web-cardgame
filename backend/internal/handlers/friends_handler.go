@@ -2,10 +2,8 @@ package handlers
 
 import (
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"net/http"
-	"strconv"
 	"strings"
 
 	db "github.com/Micares/web-cardgame/database/generated"
@@ -43,8 +41,7 @@ func (h *FriendHandler) ListFriends(w http.ResponseWriter, r *http.Request) {
 		friends = append(friends, MyFriend(row, userID))
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(friends)
+	writeJSON(w, http.StatusOK, friends)
 }
 
 func (h *FriendHandler) ListFriendRequests(w http.ResponseWriter, r *http.Request) {
@@ -77,8 +74,7 @@ func (h *FriendHandler) ListFriendRequests(w http.ResponseWriter, r *http.Reques
 		})
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(requests)
+	writeJSON(w, http.StatusOK, requests)
 }
 
 func MyFriend(row db.ListFriendshipsWithUsersRow, userID int64) models.Friend {
@@ -95,9 +91,8 @@ func (h *FriendHandler) SendFriendRequest(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	var req models.SendFriendRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+	req, ok := decodeJSON[models.SendFriendRequestBody](w, r)
+	if !ok {
 		return
 	}
 	username := strings.TrimSpace(req.Username)
@@ -138,8 +133,7 @@ func (h *FriendHandler) SendFriendRequest(w http.ResponseWriter, r *http.Request
 				http.Error(w, "server error", http.StatusInternalServerError)
 				return
 			}
-			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(models.Friend{UserID: target.ID, Username: target.Username})
+			writeJSON(w, http.StatusOK, models.Friend{UserID: target.ID, Username: target.Username})
 			return
 		default:
 			http.Error(w, "unable to send friend request", http.StatusConflict)
@@ -152,9 +146,7 @@ func (h *FriendHandler) SendFriendRequest(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(models.FriendRequest{UserID: target.ID, Username: target.Username, Direction: "outgoing"})
+	writeJSON(w, http.StatusCreated, models.FriendRequest{UserID: target.ID, Username: target.Username, Direction: "outgoing"})
 }
 
 func (h *FriendHandler) AcceptFriendRequest(w http.ResponseWriter, r *http.Request) {
@@ -163,9 +155,8 @@ func (h *FriendHandler) AcceptFriendRequest(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	requesterID, err := strconv.ParseInt(r.PathValue("user_id"), 10, 64)
-	if err != nil {
-		http.Error(w, "invalid user id", http.StatusBadRequest)
+	requesterID, ok := parseIDParam(w, r, "user_id", "user id")
+	if !ok {
 		return
 	}
 
@@ -184,8 +175,7 @@ func (h *FriendHandler) AcceptFriendRequest(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(models.Friend{UserID: requester.ID, Username: requester.Username})
+	writeJSON(w, http.StatusOK, models.Friend{UserID: requester.ID, Username: requester.Username})
 }
 
 func (h *FriendHandler) RemoveFriend(w http.ResponseWriter, r *http.Request) {
@@ -194,9 +184,8 @@ func (h *FriendHandler) RemoveFriend(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	otherID, err := strconv.ParseInt(r.PathValue("user_id"), 10, 64)
-	if err != nil {
-		http.Error(w, "invalid user id", http.StatusBadRequest)
+	otherID, ok := parseIDParam(w, r, "user_id", "user id")
+	if !ok {
 		return
 	}
 
@@ -217,8 +206,7 @@ func (h *FriendHandler) SearchUsers(w http.ResponseWriter, r *http.Request) {
 
 	query := strings.TrimSpace(r.URL.Query().Get("q"))
 	if query == "" {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode([]models.UserSearchResult{})
+		writeJSON(w, http.StatusOK, []models.UserSearchResult{})
 		return
 	}
 
@@ -233,6 +221,5 @@ func (h *FriendHandler) SearchUsers(w http.ResponseWriter, r *http.Request) {
 		results = append(results, models.UserSearchResult{ID: row.ID, Username: row.Username})
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(results)
+	writeJSON(w, http.StatusOK, results)
 }

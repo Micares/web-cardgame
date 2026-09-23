@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"net/http"
 
 	"github.com/Micares/web-cardgame/internal/repository"
@@ -22,6 +21,5 @@ func (h *KeywordHandler) ListKeywords(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(toModelKeywords(keywords))
+	writeJSON(w, http.StatusOK, toModelKeywords(keywords))
 }

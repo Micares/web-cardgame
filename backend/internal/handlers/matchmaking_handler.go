@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
@@ -136,9 +135,8 @@ func (h *GameHandler) JoinMatchmaking(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	var req joinMatchmakingRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+	req, ok := decodeJSON[joinMatchmakingRequest](w, r)
+	if !ok {
 		return
 	}
 	mode := MatchmakingMode(req.Mode)
@@ -184,8 +182,7 @@ func (h *GameHandler) JoinMatchmaking(w http.ResponseWriter, r *http.Request) {
 	h.matchmaker.join(mode, &queueEntry{userID: userID, deckID: req.DeckID, elo: user.Elo, joinedAt: time.Now()})
 	h.tryMatch(mode)
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]bool{"queued": true})
+	writeJSON(w, http.StatusOK, map[string]bool{"queued": true})
 }
 
 func (h *GameHandler) LeaveMatchmaking(w http.ResponseWriter, r *http.Request) {
@@ -215,8 +212,7 @@ func (h *GameHandler) MatchmakingStatus(w http.ResponseWriter, r *http.Request) 
 	} else {
 		resp.InQueue = h.matchmaker.isQueued(userID)
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(resp)
+	writeJSON(w, http.StatusOK, resp)
 }
 
 type matchHistoryPlayer struct {
@@ -303,8 +299,7 @@ func (h *GameHandler) MatchHistory(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(entries)
+	writeJSON(w, http.StatusOK, entries)
 }
 
 func (h *GameHandler) tryMatch(mode MatchmakingMode) {

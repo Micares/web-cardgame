@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"net/http"
 
 	"github.com/Micares/web-cardgame/internal/models"
@@ -28,6 +27,5 @@ func (h *EffectHandler) ListEffects(w http.ResponseWriter, r *http.Request) {
 		modelEffects[i] = models.Effect{ID: e.ID, Name: e.Name, Description: e.Description}
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(modelEffects)
+	writeJSON(w, http.StatusOK, modelEffects)
 }

@@ -3,7 +3,6 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
-	"strconv"
 	"strings"
 
 	db "github.com/Micares/web-cardgame/database/generated"
@@ -97,17 +96,6 @@ func NewCardHandler(repo repository.Repository, imageStore *services.ImageStore)
 	return &CardHandler{repo: repo, imageStore: imageStore}
 }
 
-// parseIDParam extracts an int64 path parameter, writing a 400 response and
-// returning ok=false if it's missing or not a valid integer.
-func parseIDParam(w http.ResponseWriter, r *http.Request, param, label string) (int64, bool) {
-	id, err := strconv.ParseInt(r.PathValue(param), 10, 64)
-	if err != nil {
-		http.Error(w, "invalid "+label, http.StatusBadRequest)
-		return 0, false
-	}
-	return id, true
-}
-
 // TODO [KAN-5]: make a version that list only cards owned by the user
 func (h *CardHandler) ListCards(w http.ResponseWriter, r *http.Request) {
 	cards, err := h.repo.ListCards()
@@ -125,8 +113,7 @@ func (h *CardHandler) ListCards(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(modelCards)
+	writeJSON(w, http.StatusOK, modelCards)
 }
 
 func (h *CardHandler) GetCard(w http.ResponseWriter, r *http.Request) {
@@ -146,14 +133,12 @@ func (h *CardHandler) GetCard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(card)
+	writeJSON(w, http.StatusOK, card)
 }
 
 func (h *CardHandler) CreateCard(w http.ResponseWriter, r *http.Request) {
-	var req models.CreateCardRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+	req, ok := decodeJSON[models.CreateCardRequest](w, r)
+	if !ok {
 		return
 	}
 
@@ -168,9 +153,7 @@ func (h *CardHandler) CreateCard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(toModelCard(card))
+	writeJSON(w, http.StatusCreated, toModelCard(card))
 }
 
 func (h *CardHandler) UpdateCard(w http.ResponseWriter, r *http.Request) {
@@ -179,9 +162,8 @@ func (h *CardHandler) UpdateCard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req models.UpdateCardRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+	req, ok := decodeJSON[models.UpdateCardRequest](w, r)
+	if !ok {
 		return
 	}
 
@@ -196,8 +178,7 @@ func (h *CardHandler) UpdateCard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(toModelCard(card))
+	writeJSON(w, http.StatusOK, toModelCard(card))
 }
 
 // maxAssetBytes is the size limit for an uploaded card illustration or sound (8MB)
@@ -243,8 +224,7 @@ func (h *CardHandler) UploadCardIllustration(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(toModelCard(card))
+	writeJSON(w, http.StatusOK, toModelCard(card))
 }
 
 func (h *CardHandler) UploadCardSound(w http.ResponseWriter, r *http.Request) {
@@ -287,8 +267,7 @@ func (h *CardHandler) UploadCardSound(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(toModelCard(card))
+	writeJSON(w, http.StatusOK, toModelCard(card))
 }
 
 // AddCardKeyword grants a card a keyword from the catalog (e.g. taunt, charge).
@@ -298,9 +277,8 @@ func (h *CardHandler) AddCardKeyword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req models.AddCardKeywordRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+	req, ok := decodeJSON[models.AddCardKeywordRequest](w, r)
+	if !ok {
 		return
 	}
 	if req.KeywordID == 0 {
@@ -342,9 +320,8 @@ func (h *CardHandler) AddCardEffect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req models.AddCardEffectRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+	req, ok := decodeJSON[models.AddCardEffectRequest](w, r)
+	if !ok {
 		return
 	}
 	if req.EffectID == 0 || req.Trigger == "" || req.TargetSelector == "" {
@@ -372,9 +349,8 @@ func (h *CardHandler) UpdateCardEffect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req models.AddCardEffectRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+	req, ok := decodeJSON[models.AddCardEffectRequest](w, r)
+	if !ok {
 		return
 	}
 	if req.EffectID == 0 || req.Trigger == "" || req.TargetSelector == "" {
