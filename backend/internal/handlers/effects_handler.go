@@ -17,8 +17,7 @@ func NewEffectHandler(repo repository.Repository) *EffectHandler {
 
 func (h *EffectHandler) ListEffects(w http.ResponseWriter, r *http.Request) {
 	effects, err := h.repo.ListEffects()
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 

@@ -122,16 +122,14 @@ func (h *DeckHandler) GetDeck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cardRows, err := h.repo.ListCardsByDeck(id)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 	modelDeck := toModelDeck(deck)
 	modelDeck.Cards = make([]models.CardInDeck, len(cardRows))
 	for i, row := range cardRows {
 		modelDeck.Cards[i] = toModelCardInDeck(row)
-		if err := loadCardAbilities(h.repo, &modelDeck.Cards[i].Card); err != nil {
-			http.Error(w, "server error", http.StatusInternalServerError)
+		if err := loadCardAbilities(h.repo, &modelDeck.Cards[i].Card); serverErr(w, err) {
 			return
 		}
 		modelDeck.CardCount += row.Quantity
@@ -146,16 +144,14 @@ func (h *DeckHandler) ListDecks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	decks, err := h.repo.ListDecksByUser(userID)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 	modelDecks := make([]models.Deck, len(decks))
 	for i, d := range decks {
 		modelDecks[i] = toModelDeck(d)
 		cardRows, err := h.repo.ListCardsByDeck(d.ID)
-		if err != nil {
-			http.Error(w, "server error", http.StatusInternalServerError)
+		if serverErr(w, err) {
 			return
 		}
 		for _, row := range cardRows {
@@ -232,8 +228,7 @@ func (h *DeckHandler) SetCardQuantity(w http.ResponseWriter, r *http.Request) {
 	}
 	if maxSize, ok := deckTypeMaxSize[deck.Type]; ok {
 		rows, err := h.repo.ListCardsByDeck(deckID)
-		if err != nil {
-			http.Error(w, "server error", http.StatusInternalServerError)
+		if serverErr(w, err) {
 			return
 		}
 		total := req.Quantity // this card's new quantity, counted once below
@@ -295,15 +290,13 @@ func (h *DeckHandler) ListCards(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cards, err := h.repo.ListCardsByDeck(deckID)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 	cardsInDeck := make([]models.CardInDeck, len(cards))
 	for i, row := range cards {
 		cardsInDeck[i] = toModelCardInDeck(row)
-		if err := loadCardAbilities(h.repo, &cardsInDeck[i].Card); err != nil {
-			http.Error(w, "server error", http.StatusInternalServerError)
+		if err := loadCardAbilities(h.repo, &cardsInDeck[i].Card); serverErr(w, err) {
 			return
 		}
 	}

@@ -34,3 +34,12 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(v)
 }
+
+// serverErr writes a generic 500 if err is non-nil and reports whether it did
+func serverErr(w http.ResponseWriter, err error) bool {
+	if err != nil {
+		http.Error(w, "server error", http.StatusInternalServerError)
+		return true
+	}
+	return false
+}

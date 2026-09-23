@@ -46,8 +46,7 @@ func NewAnnouncementHandler(repo repository.Repository) *AnnouncementHandler {
 // newest first, for the admin history view.
 func (h *AnnouncementHandler) ListAnnouncements(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.repo.ListAnnouncements(announcementHistoryLimit)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 
@@ -61,8 +60,7 @@ func (h *AnnouncementHandler) ListAnnouncements(w http.ResponseWriter, r *http.R
 
 func (h *AnnouncementHandler) ListActiveAnnouncements(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.repo.ListActiveAnnouncements()
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 
@@ -116,8 +114,7 @@ func (h *AnnouncementHandler) DeactivateAnnouncement(w http.ResponseWriter, r *h
 
 func (h *AnnouncementHandler) writeHistory(w http.ResponseWriter, status int) {
 	rows, err := h.repo.ListAnnouncements(announcementHistoryLimit)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 	announcements := make([]models.Announcement, len(rows))

@@ -99,16 +99,14 @@ func NewCardHandler(repo repository.Repository, imageStore *services.ImageStore)
 // TODO [KAN-5]: make a version that list only cards owned by the user
 func (h *CardHandler) ListCards(w http.ResponseWriter, r *http.Request) {
 	cards, err := h.repo.ListCards()
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 
 	modelCards := make([]models.Card, len(cards))
 	for i, c := range cards {
 		modelCards[i] = toModelCard(c)
-		if err := loadCardAbilities(h.repo, &modelCards[i]); err != nil {
-			http.Error(w, "server error", http.StatusInternalServerError)
+		if err := loadCardAbilities(h.repo, &modelCards[i]); serverErr(w, err) {
 			return
 		}
 	}
@@ -128,8 +126,7 @@ func (h *CardHandler) GetCard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	card := toModelCard(dbCard)
-	if err := loadCardAbilities(h.repo, &card); err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if err := loadCardAbilities(h.repo, &card); serverErr(w, err) {
 		return
 	}
 

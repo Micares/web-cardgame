@@ -38,7 +38,7 @@ func (h *MessageHandler) requireFriend(w http.ResponseWriter, userID, otherID in
 			http.Error(w, "you are not friends with this user", http.StatusForbidden)
 			return false
 		}
-		http.Error(w, "server error", http.StatusInternalServerError)
+		serverErr(w, err)
 		return false
 	}
 	if friendship.Status != "accepted" {
@@ -63,8 +63,7 @@ func (h *MessageHandler) ListConversation(w http.ResponseWriter, r *http.Request
 	}
 
 	rows, err := h.repo.ListConversation(userID, otherID, conversationPageSize)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 

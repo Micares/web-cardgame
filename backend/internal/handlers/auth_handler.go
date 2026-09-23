@@ -80,8 +80,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	}
 
 	hash, err := h.auth.HashPassword(req.Password)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 
@@ -96,8 +95,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	}
 
 	token, err := h.auth.GenerateToken(dbUser.ID)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 
@@ -134,8 +132,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	token, err := h.auth.GenerateToken(dbUser.ID)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 
@@ -195,13 +192,12 @@ func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "invalid or expired token", http.StatusBadRequest)
 			return
 		}
-		http.Error(w, "server error", http.StatusInternalServerError)
+		serverErr(w, err)
 		return
 	}
 
 	hash, err := h.auth.HashPassword(req.NewPassword)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 	if err := h.repo.UpdateUserPassword(dbUser.ID, hash); err != nil {
@@ -230,7 +226,7 @@ func (h *AuthHandler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "invalid or expired token", http.StatusBadRequest)
 			return
 		}
-		http.Error(w, "server error", http.StatusInternalServerError)
+		serverErr(w, err)
 		return
 	}
 
@@ -245,8 +241,7 @@ func (h *AuthHandler) ResendVerification(w http.ResponseWriter, r *http.Request)
 	}
 
 	dbUser, err := h.repo.GetUserByID(userID)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 

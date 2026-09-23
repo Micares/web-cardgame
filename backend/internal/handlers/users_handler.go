@@ -85,7 +85,7 @@ func (h *UserHandler) GetUserProfile(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "user not found", http.StatusNotFound)
 			return
 		}
-		http.Error(w, "server error", http.StatusInternalServerError)
+		serverErr(w, err)
 		return
 	}
 
@@ -148,8 +148,7 @@ func (h *UserHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	}
 
 	dbUser, err := h.repo.GetUserByID(userID)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 	if !h.auth.CheckPassword(req.CurrentPassword, dbUser.PasswordHash) {
@@ -158,8 +157,7 @@ func (h *UserHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	}
 
 	hash, err := h.auth.HashPassword(req.NewPassword)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 	if err := h.repo.UpdateUserPassword(userID, hash); err != nil {

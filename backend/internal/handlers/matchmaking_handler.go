@@ -160,8 +160,7 @@ func (h *GameHandler) JoinMatchmaking(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := h.repo.ListCardsByDeck(req.DeckID)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 	var total int32
@@ -174,8 +173,7 @@ func (h *GameHandler) JoinMatchmaking(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user, err := h.repo.GetUserByID(userID)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 
@@ -241,13 +239,11 @@ func (h *GameHandler) MatchHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	games, err := h.repo.ListGamesByUser(userID)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 	decks, err := h.repo.ListDecksByUser(userID)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 	deckName := make(map[int64]string, len(decks))

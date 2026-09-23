@@ -28,8 +28,7 @@ func (h *FriendHandler) ListFriends(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rows, err := h.repo.ListFriendshipsWithUsers(userID)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 
@@ -52,8 +51,7 @@ func (h *FriendHandler) ListFriendRequests(w http.ResponseWriter, r *http.Reques
 	}
 
 	rows, err := h.repo.ListFriendshipsWithUsers(userID)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 
@@ -107,7 +105,7 @@ func (h *FriendHandler) SendFriendRequest(w http.ResponseWriter, r *http.Request
 			http.Error(w, "user not found", http.StatusNotFound)
 			return
 		}
-		http.Error(w, "server error", http.StatusInternalServerError)
+		serverErr(w, err)
 		return
 	}
 	if target.ID == userID {
@@ -117,7 +115,7 @@ func (h *FriendHandler) SendFriendRequest(w http.ResponseWriter, r *http.Request
 
 	existing, err := h.repo.GetFriendship(userID, target.ID)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		http.Error(w, "server error", http.StatusInternalServerError)
+		serverErr(w, err)
 		return
 	}
 	if err == nil {
@@ -129,8 +127,7 @@ func (h *FriendHandler) SendFriendRequest(w http.ResponseWriter, r *http.Request
 			http.Error(w, "friend request already sent", http.StatusConflict)
 			return
 		case existing.Status == "pending" && existing.UserID1 == target.ID:
-			if _, err := h.repo.AcceptFriendRequest(target.ID, userID); err != nil {
-				http.Error(w, "server error", http.StatusInternalServerError)
+			if _, err := h.repo.AcceptFriendRequest(target.ID, userID); serverErr(w, err) {
 				return
 			}
 			writeJSON(w, http.StatusOK, models.Friend{UserID: target.ID, Username: target.Username})
@@ -165,13 +162,12 @@ func (h *FriendHandler) AcceptFriendRequest(w http.ResponseWriter, r *http.Reque
 			http.Error(w, "no pending request from this user", http.StatusNotFound)
 			return
 		}
-		http.Error(w, "server error", http.StatusInternalServerError)
+		serverErr(w, err)
 		return
 	}
 
 	requester, err := h.repo.GetUserByID(requesterID)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 
@@ -189,8 +185,7 @@ func (h *FriendHandler) RemoveFriend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.repo.DeleteFriendship(userID, otherID); err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if err := h.repo.DeleteFriendship(userID, otherID); serverErr(w, err) {
 		return
 	}
 
@@ -211,8 +206,7 @@ func (h *FriendHandler) SearchUsers(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rows, err := h.repo.SearchUsersByUsername("%"+query+"%", userID)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 

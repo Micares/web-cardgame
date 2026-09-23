@@ -16,8 +16,7 @@ func NewKeywordHandler(repo repository.Repository) *KeywordHandler {
 
 func (h *KeywordHandler) ListKeywords(w http.ResponseWriter, r *http.Request) {
 	keywords, err := h.repo.ListKeywords()
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 

@@ -185,8 +185,7 @@ func (h *GameHandler) JoinGame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	players, err := h.repo.GetPlayersByGame(gameID)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 	taken := make(map[int32]bool, len(players))
@@ -219,8 +218,7 @@ func (h *GameHandler) GetActiveGame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	games, err := h.repo.ListGamesByUser(userID)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 	for _, g := range games {
@@ -243,8 +241,7 @@ func (h *GameHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	players, err := h.repo.GetPlayersByGame(gameID)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 	if !isParticipant(players, userID) {
@@ -294,8 +291,7 @@ func (h *GameHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	players, err := h.repo.GetPlayersByGame(id)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 	if !isParticipant(players, userID) {
@@ -417,8 +413,7 @@ func (h *GameHandler) SetPlayerDeck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	players, err := h.repo.GetPlayersByGame(gameID)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 	if !isParticipant(players, userID) {
@@ -448,8 +443,7 @@ func (h *GameHandler) GetPlayers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	players, err := h.repo.GetPlayersByGame(gameID)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 	response := make([]playerWithUsername, len(players))
