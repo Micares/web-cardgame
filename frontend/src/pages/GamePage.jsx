@@ -840,7 +840,7 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
       )}
       {zoomedCard && <CardZoomModal card={zoomedCard} onClose={() => setZoomedCard(null)} />}
 
-      {overflowCard && (
+      {overflowCard && !gameOver && (
         <div className="pointer-events-none absolute inset-x-0 bottom-64 z-30 flex items-center justify-center gap-4">
           <button
             type="button"
