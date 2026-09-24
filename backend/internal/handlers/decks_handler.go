@@ -2,16 +2,28 @@ package handlers
 
 import (
 	"database/sql"
-	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
-	"strconv"
 
 	db "github.com/Micares/web-cardgame/database/generated"
 	"github.com/Micares/web-cardgame/internal/middleware"
 	"github.com/Micares/web-cardgame/internal/models"
 	"github.com/Micares/web-cardgame/internal/repository"
 )
+
+// Deck types and the max card count each allows
+const (
+	DeckTypeDuel     = "duel"
+	DeckTypeAssembly = "assembly"
+
+	maxCopiesPerCard = 4
+)
+
+var deckTypeMaxSize = map[string]int32{
+	DeckTypeDuel:     40,
+	DeckTypeAssembly: 60,
+}
 
 type DeckHandler struct {
 	repo repository.Repository
@@ -27,6 +39,7 @@ func toModelDeck(d db.Deck) models.Deck {
 		ID:        d.ID,
 		UserID:    d.UserID,
 		Name:      d.Name,
+		Type:      d.Type,
 		CreatedAt: d.CreatedAt,
 	}
 }
@@ -43,6 +56,12 @@ func toModelCardInDeck(row db.ListCardsByDeckRow) models.CardInDeck {
 	}
 	if row.Description.Valid {
 		card.Description = row.Description.String
+	}
+	if row.IllustrationUrl.Valid {
+		card.IllustrationURL = row.IllustrationUrl.String
+	}
+	if row.SoundUrl.Valid {
+		card.SoundURL = row.SoundUrl.String
 	}
 	return models.CardInDeck{Card: card, Quantity: row.Quantity}
 }
@@ -63,23 +82,24 @@ func (h *DeckHandler) CreateDeck(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	var req models.CreateDeckRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+	req, ok := decodeJSON[models.CreateDeckRequest](w, r)
+	if !ok {
 		return
 	}
 	if req.Name == "" {
 		http.Error(w, "name is required", http.StatusBadRequest)
 		return
 	}
-	deck, err := h.repo.CreateDeck(userID, req.Name)
+	if _, ok := deckTypeMaxSize[req.Type]; !ok {
+		http.Error(w, `type must be "duel" or "assembly"`, http.StatusBadRequest)
+		return
+	}
+	deck, err := h.repo.CreateDeck(userID, req.Name, req.Type)
 	if err != nil {
 		http.Error(w, "could not create deck", http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(toModelDeck(deck))
+	writeJSON(w, http.StatusCreated, toModelDeck(deck))
 }
 
 func (h *DeckHandler) GetDeck(w http.ResponseWriter, r *http.Request) {
@@ -88,9 +108,8 @@ func (h *DeckHandler) GetDeck(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil {
-		http.Error(w, "invalid deck id", http.StatusBadRequest)
+	id, ok := parseIDParam(w, r, "id", "deck id")
+	if !ok {
 		return
 	}
 	deck, err := h.repo.GetDeck(id)
@@ -103,17 +122,19 @@ func (h *DeckHandler) GetDeck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cardRows, err := h.repo.ListCardsByDeck(id)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 	modelDeck := toModelDeck(deck)
 	modelDeck.Cards = make([]models.CardInDeck, len(cardRows))
 	for i, row := range cardRows {
 		modelDeck.Cards[i] = toModelCardInDeck(row)
+		if err := loadCardAbilities(h.repo, &modelDeck.Cards[i].Card); serverErr(w, err) {
+			return
+		}
+		modelDeck.CardCount += row.Quantity
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(modelDeck)
+	writeJSON(w, http.StatusOK, modelDeck)
 }
 
 func (h *DeckHandler) ListDecks(w http.ResponseWriter, r *http.Request) {
@@ -123,16 +144,21 @@ func (h *DeckHandler) ListDecks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	decks, err := h.repo.ListDecksByUser(userID)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 	modelDecks := make([]models.Deck, len(decks))
 	for i, d := range decks {
 		modelDecks[i] = toModelDeck(d)
+		cardRows, err := h.repo.ListCardsByDeck(d.ID)
+		if serverErr(w, err) {
+			return
+		}
+		for _, row := range cardRows {
+			modelDecks[i].CardCount += row.Quantity
+		}
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(modelDecks)
+	writeJSON(w, http.StatusOK, modelDecks)
 }
 
 func (h *DeckHandler) DeleteDeck(w http.ResponseWriter, r *http.Request) {
@@ -141,9 +167,8 @@ func (h *DeckHandler) DeleteDeck(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil {
-		http.Error(w, "invalid deck id", http.StatusBadRequest)
+	id, ok := parseIDParam(w, r, "id", "deck id")
+	if !ok {
 		return
 	}
 	deck, err := h.repo.GetDeck(id)
@@ -168,9 +193,8 @@ func (h *DeckHandler) SetCardQuantity(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	deckID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil {
-		http.Error(w, "invalid deck id", http.StatusBadRequest)
+	deckID, ok := parseIDParam(w, r, "id", "deck id")
+	if !ok {
 		return
 	}
 	deck, err := h.repo.GetDeck(deckID)
@@ -182,9 +206,8 @@ func (h *DeckHandler) SetCardQuantity(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
-	var req models.DeckCardRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+	req, ok := decodeJSON[models.DeckCardRequest](w, r)
+	if !ok {
 		return
 	}
 	if req.CardID == 0 {
@@ -199,6 +222,27 @@ func (h *DeckHandler) SetCardQuantity(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
+	if req.Quantity > maxCopiesPerCard {
+		http.Error(w, fmt.Sprintf("cannot have more than %d copies of the same card", maxCopiesPerCard), http.StatusBadRequest)
+		return
+	}
+	if maxSize, ok := deckTypeMaxSize[deck.Type]; ok {
+		rows, err := h.repo.ListCardsByDeck(deckID)
+		if serverErr(w, err) {
+			return
+		}
+		total := req.Quantity // this card's new quantity, counted once below
+		for _, row := range rows {
+			if row.ID == req.CardID {
+				continue // superseded by req.Quantity
+			}
+			total += row.Quantity
+		}
+		if total > maxSize {
+			http.Error(w, fmt.Sprintf("a %s deck can have at most %d cards total", deck.Type, maxSize), http.StatusBadRequest)
+			return
+		}
+	}
 	deckCard, err := h.repo.UpdateCardQuantity(deckID, req.CardID, req.Quantity)
 	if errors.Is(err, sql.ErrNoRows) {
 		deckCard, err = h.repo.AddCardToDeck(deckID, req.CardID, req.Quantity)
@@ -207,8 +251,7 @@ func (h *DeckHandler) SetCardQuantity(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not set card quantity", http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(toDeckCardResponse(deckCard))
+	writeJSON(w, http.StatusOK, toDeckCardResponse(deckCard))
 }
 
 func (h *DeckHandler) RemoveCard(w http.ResponseWriter, r *http.Request) {
@@ -217,14 +260,12 @@ func (h *DeckHandler) RemoveCard(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	deckID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil {
-		http.Error(w, "invalid deck id", http.StatusBadRequest)
+	deckID, ok := parseIDParam(w, r, "id", "deck id")
+	if !ok {
 		return
 	}
-	cardID, err := strconv.ParseInt(r.PathValue("card_id"), 10, 64)
-	if err != nil {
-		http.Error(w, "invalid card id", http.StatusBadRequest)
+	cardID, ok := parseIDParam(w, r, "card_id", "card id")
+	if !ok {
 		return
 	}
 	deck, err := h.repo.GetDeck(deckID)
@@ -244,20 +285,20 @@ func (h *DeckHandler) RemoveCard(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *DeckHandler) ListCards(w http.ResponseWriter, r *http.Request) {
-	deckID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil {
-		http.Error(w, "invalid deck id", http.StatusBadRequest)
+	deckID, ok := parseIDParam(w, r, "id", "deck id")
+	if !ok {
 		return
 	}
 	cards, err := h.repo.ListCardsByDeck(deckID)
-	if err != nil {
-		http.Error(w, "server error", http.StatusInternalServerError)
+	if serverErr(w, err) {
 		return
 	}
 	cardsInDeck := make([]models.CardInDeck, len(cards))
 	for i, row := range cards {
 		cardsInDeck[i] = toModelCardInDeck(row)
+		if err := loadCardAbilities(h.repo, &cardsInDeck[i].Card); serverErr(w, err) {
+			return
+		}
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(cardsInDeck)
+	writeJSON(w, http.StatusOK, cardsInDeck)
 }

@@ -1,5 +1,7 @@
 package game
 
+import "github.com/Micares/web-cardgame/internal/models"
+
 type Phase string
 
 const (
@@ -8,6 +10,17 @@ const (
 	PhaseAfterMain Phase = "main2"
 	PhaseEnd       Phase = "end"
 )
+
+// maxIdleTimeouts is how many turns a player may have skipped for inactivity
+// back-to-back before they forfeit.
+const maxIdleTimeouts = 3
+
+type Rules struct {
+	StartingLife int
+	StartingMana int
+	ManaPerTurn  int
+	MaxMana      int
+}
 
 type State struct {
 	GameID                 int64
@@ -23,21 +36,36 @@ type State struct {
 	PendingAttackerID      int64
 	PendingDefenderID      int64
 	PendingAttackerCardIDs []int64
+	Rules                  Rules
+	turnActed              bool
+	idleTimeouts           map[int64]int
+	LastSpell              *SpellCast
+	LastCombat             *CombatResolution
 
 	instanceCounter int64
+	catalog         CatalogCardProvider
+	spellSeq        int64
+	spellWatch      *spellWatch
+	combatSeq       int64
 }
 
-// NewState builds the live state for a match once every player has a deck.
-func NewState(gameID int64, players map[int64]*Player, turnOrder []int64) *State {
+func NewState(gameID int64, players map[int64]*Player, turnOrder []int64, catalog CatalogCardProvider, rules Rules) *State {
 	s := &State{
 		GameID:        gameID,
 		Players:       players,
 		numberPlayers: int64(len(turnOrder)),
 		TurnOrder:     turnOrder,
 		CurrentPlayer: turnOrder[0],
+		catalog:       catalog,
+		Rules:         rules,
 	}
 	s.beginTurn()
 	return s
+}
+
+func (s *State) MarkActed() {
+	s.turnActed = true
+	delete(s.idleTimeouts, s.CurrentPlayer)
 }
 
 func (s *State) NextPhase() {
@@ -49,28 +77,79 @@ func (s *State) NextPhase() {
 		if s.PendingAttack == true {
 			return // the defender still owes blocks on the pending attack
 		}
+		if mustAttack(s.Players[s.CurrentPlayer]) {
+			return // a rage creature able to attack hasn't attacked yet
+		}
+		s.resetCombatDamage()
 		s.Phase = PhaseAfterMain
 
 	case PhaseAfterMain:
+		// The end phase holds no player actions and no end-of-turn effects hook into it yet
 		s.Phase = PhaseEnd
+		s.endTurn()
 
 	case PhaseEnd:
 		s.endTurn()
 	}
 }
 
-// beginTurn grants mana and draws a card for the current player, then opens the main phase.
+// beginTurn grants mana and draws a card for the current player, clears
+// last turn's combat state off their board (summoning sickness wears off,
+// attacks refresh), opens the main phase, then fires on_turn_start.
 func (s *State) beginTurn() {
 	player := s.Players[s.CurrentPlayer]
-	player.startTurn(3 + s.TurnNumber/int(s.numberPlayers))
+	mana := s.Rules.StartingMana + s.Rules.ManaPerTurn*(s.TurnNumber/int(s.numberPlayers))
+	if mana > s.Rules.MaxMana {
+		mana = s.Rules.MaxMana
+	}
+	player.startTurn(mana)
+	//the first turn of the game doesn't draw a card
+	if s.TurnNumber > 0 {
+		player.drawCard()
+	}
+	for i := range player.Board {
+		card := &player.Board[i]
+		card.SummoningSick = false
+		card.HasAttacked = false
+		card.AttacksUsed = 0
+	}
+	s.clearShields(s.CurrentPlayer)
+	s.refreshStaticShields(s.CurrentPlayer)
 	s.Phase = PhaseMain
+	s.turnActed = false
+	s.fireTrigger(models.TriggerOnTurnStart, boardTriggerSources(player, s.CurrentPlayer))
 }
 
+// endTurn fires on_turn_end for the player whose turn just finished, lets
+// their temporary modifiers tick down one turn, then advances to the next player.
 func (s *State) endTurn() {
-	s.currentIdx = (s.currentIdx + 1) % len(s.TurnOrder)
+	player := s.Players[s.CurrentPlayer]
+	s.tallyInactivity(s.CurrentPlayer)
+	s.fireTrigger(models.TriggerOnTurnEnd, boardTriggerSources(player, s.CurrentPlayer))
+	s.tickModifiers(player)
+
+	for i := 0; i < len(s.TurnOrder); i++ {
+		s.currentIdx = (s.currentIdx + 1) % len(s.TurnOrder)
+		if next := s.Players[s.TurnOrder[s.currentIdx]]; next != nil && !next.isDefeated() {
+			break
+		}
+	}
 	s.CurrentPlayer = s.TurnOrder[s.currentIdx]
 	s.TurnNumber++
 	s.beginTurn()
+}
+
+func (s *State) tallyInactivity(playerID int64) {
+	if s.turnActed {
+		return
+	}
+	if s.idleTimeouts == nil {
+		s.idleTimeouts = make(map[int64]int)
+	}
+	s.idleTimeouts[playerID]++
+	if s.idleTimeouts[playerID] >= maxIdleTimeouts {
+		s.Forfeit(playerID)
+	}
 }
 
 func (s *State) nextCardInstanceID() int64 {

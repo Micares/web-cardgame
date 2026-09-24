@@ -1,6 +1,7 @@
 package config
 
 import (
+	"log"
 	"os"
 	"strconv"
 	"strings"
@@ -13,6 +14,9 @@ type Config struct {
 	Environment    string
 	AllowedOrigins []string
 	AdminUserIDs   map[int64]bool
+	FrontendOrigin string
+	ResendAPIKey   string
+	EmailFrom      string
 }
 
 // loads configuration from environment variables
@@ -46,10 +50,24 @@ func LoadConfig() *Config {
 		}
 	}
 
+	frontendOrigin := ""
+	if len(origins) > 0 {
+		frontendOrigin = origins[0]
+	}
+
+	emailFrom := os.Getenv("EMAIL_FROM")
+	if emailFrom == "" {
+		emailFrom = "test@resend.dev"
+		log.Println("WARNING: EMAIL_FROM not set, using default:", emailFrom)
+	}
+
 	return &Config{
 		Port:           port,
 		Environment:    env,
 		AllowedOrigins: origins,
 		AdminUserIDs:   admins,
+		FrontendOrigin: frontendOrigin,
+		ResendAPIKey:   os.Getenv("RESEND_API_KEY"),
+		EmailFrom:      emailFrom,
 	}
 }

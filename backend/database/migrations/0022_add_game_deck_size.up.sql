@@ -1,0 +1,2 @@
+ALTER TABLE games
+    ADD COLUMN deck_size INTEGER NOT NULL DEFAULT 20 CHECK (deck_size > 0);

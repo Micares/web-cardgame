@@ -2,12 +2,19 @@ package websocket
 
 import (
 	"log"
+	"strconv"
 	"sync"
 	"time"
 
 	"github.com/Micares/web-cardgame/internal/repository"
 	"github.com/gorilla/websocket"
 )
+
+// PersonalRoomID names the per-user room a chat connection joins - not tied
+// to any game, created on demand the first time a user opens the chat.
+func PersonalRoomID(userID int64) string {
+	return "user:" + strconv.FormatInt(userID, 10)
+}
 
 const (
 	// Time allowed to write a message to the client
@@ -75,7 +82,10 @@ func (h *Hub) Connect(conn *websocket.Conn, userID int64, roomID string) {
 	}
 	h.register <- c
 	if room, ok := h.GetRoom(roomID); ok {
-		room.Join(c)
+		if !room.Join(c) {
+			// second check: the room may have self-removed
+			log.Printf("room %s no longer available for client %d", roomID, userID)
+		}
 	}
 	go c.writePump()
 	go c.readPump()
@@ -83,14 +93,15 @@ func (h *Hub) Connect(conn *websocket.Conn, userID int64, roomID string) {
 
 // CreateRoom creates a new Room, registers it in the Hub, and starts its run loop.
 // Returns the existing room if the ID is already taken.
-func (h *Hub) CreateRoom(id string) *Room {
+func (h *Hub) CreateRoom(id string, ranked bool) *Room {
 	h.roomsMu.Lock()
 	defer h.roomsMu.Unlock()
 
 	if room, exists := h.rooms[id]; exists {
 		return room
 	}
-	room := NewRoom(id, h.repo)
+	room := NewRoom(id, h.repo, ranked)
+	room.hub = h
 	h.rooms[id] = room
 	go room.Run()
 	return room
@@ -103,6 +114,12 @@ func (h *Hub) GetRoom(id string) (*Room, bool) {
 
 	room, ok := h.rooms[id]
 	return room, ok
+}
+
+func (h *Hub) RemoveRoom(id string) {
+	h.roomsMu.Lock()
+	defer h.roomsMu.Unlock()
+	delete(h.rooms, id)
 }
 
 // run starts the hub's main loop - call this in a goroutine

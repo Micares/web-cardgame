@@ -1,6 +1,6 @@
 -- name: CreateDeck :one
-INSERT INTO decks (user_id, name)
-VALUES ($1, $2)
+INSERT INTO decks (user_id, name, type)
+VALUES ($1, $2, $3)
 RETURNING *;
 
 -- name: GetDeckByID :one

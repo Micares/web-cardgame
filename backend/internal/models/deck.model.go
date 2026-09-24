@@ -6,6 +6,8 @@ type Deck struct {
 	ID        int64        `json:"id"`
 	UserID    int64        `json:"user_id"`
 	Name      string       `json:"name"`
+	Type      string       `json:"type"`
+	CardCount int32        `json:"card_count"`
 	Cards     []CardInDeck `json:"cards,omitempty"`
 	CreatedAt time.Time    `json:"created_at"`
 }
@@ -16,9 +18,9 @@ type CardInDeck struct {
 	Quantity int32 `json:"quantity"`
 }
 
-//TODO [KAN-7] : add other parameters like deck type, etc.
 type CreateDeckRequest struct {
 	Name string `json:"name"`
+	Type string `json:"type"`
 }
 
 type DeckCardRequest struct {

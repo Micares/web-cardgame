@@ -1,0 +1,20 @@
+DELETE FROM effects WHERE name IN (
+    'deal_damage',
+    'destroy',
+    'heal',
+    'draw_card',
+    'gain_mana',
+    'discard',
+    'mill',
+    'buff_stat',
+    'set_stat',
+    'summon',
+    'return_to_hand',
+    'transform',
+    'grant_keyword',
+    'prevent_damage',
+    'silence',
+    'deal_damage_to_player',
+    'steal_control',
+    'copy_card'
+);

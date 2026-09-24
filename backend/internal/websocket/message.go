@@ -6,15 +6,18 @@ type MessageType string
 
 const (
 	//Join is also in the rest api
-	MsgJoinGame      MessageType = "join_game"
-	MsgPlayCard      MessageType = "play_card"
-	MsgDeclareAttack MessageType = "declare_attack"
-	MsgDeclareBlock  MessageType = "declare_block"
-	MsgEndTurn       MessageType = "end_turn"
-	MsgGameState     MessageType = "game_state"
-	MsgError         MessageType = "error"
-	MsgGameOver      MessageType = "game_over"
-	MsgChangePhase   MessageType = "change_phase"
+	MsgJoinGame        MessageType = "join_game"
+	MsgPlayCard        MessageType = "play_card"
+	MsgDeclareAttack   MessageType = "declare_attack"
+	MsgDeclareBlock    MessageType = "declare_block"
+	MsgEndTurn         MessageType = "end_turn"
+	MsgGameState       MessageType = "game_state"
+	MsgError           MessageType = "error"
+	MsgGameOver        MessageType = "game_over"
+	MsgChangePhase     MessageType = "change_phase"
+	MsgForfeit         MessageType = "forfeit"
+	MsgChatMessage     MessageType = "chat_message"
+	MsgResolveOverflow MessageType = "resolve_overflow"
 )
 
 type Message struct {
@@ -29,12 +32,11 @@ type Response struct {
 	Error   string      `json:"error,omitempty"`
 }
 
-// PlayCardPayload is the Message.Payload shape for MsgPlayCard.
 type PlayCardPayload struct {
-	CardID int64 `json:"card_id"`
+	CardID           int64 `json:"card_id"`
+	TargetInstanceID int64 `json:"target_instance_id,omitempty"`
 }
 
-// DeclareAttackPayload is the Message.Payload shape for MsgDeclareAttack.
 type DeclareAttackPayload struct {
 	DefenderID      int64   `json:"defender_id"`
 	AttackerCardIDs []int64 `json:"attacker_card_ids"`
@@ -47,4 +49,14 @@ type DeclareBlockPayload struct {
 type BlockPair struct {
 	AttackerCardID int64 `json:"attacker_card_id"`
 	BlockerCardID  int64 `json:"blocker_card_id"`
+}
+
+type ResolveOverflowPayload struct {
+	Keep          bool  `json:"keep"`
+	DiscardCardID int64 `json:"discard_card_id"`
+}
+
+type ChatMessagePayload struct {
+	RecipientID int64  `json:"recipient_id"`
+	Content     string `json:"content"`
 }

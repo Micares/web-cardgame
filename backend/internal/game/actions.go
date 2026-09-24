@@ -1,6 +1,14 @@
 package game
 
-func (s *State) PlayCard(playerID int64, cardID int64) bool {
+import "github.com/Micares/web-cardgame/internal/models"
+
+// PlayCard pays a card's mana cost and moves it out of hand. Spells resolve
+// their on_cast effects immediately and go straight to the graveyard;
+// everything else (creatures, equipment, buildings) enters the board and
+// fires its on_enter_play/static effects. targetInstanceID is the creature
+// the player chose to target, required (and validated) only if the card has
+// a chosen-target effect (target_any/target_ally/target_enemy); pass 0 otherwise.
+func (s *State) PlayCard(playerID int64, cardID int64, targetInstanceID int64) bool {
 	if s.CurrentPlayer != playerID || (s.Phase != PhaseMain && s.Phase != PhaseAfterMain) {
 		return false // Not player's turn or wrong phase
 	}
@@ -8,8 +16,41 @@ func (s *State) PlayCard(playerID int64, cardID int64) bool {
 	if player == nil {
 		return false
 	}
-	//TODO [KAN-11]: Add logic for sort, card effects and interactions
-	return player.playCard(cardID, s.nextCardInstanceID())
+
+	handCard, ok := player.peekHandCard(cardID)
+	if !ok {
+		return false
+	}
+	if selector, needed := chosenTargetSelector(handCard); needed {
+		if !s.validChosenTarget(playerID, selector, targetInstanceID) {
+			return false
+		}
+	}
+
+	card, ok := player.payAndRemoveFromHand(cardID)
+	if !ok {
+		return false
+	}
+	s.MarkActed()
+	card.InstanceID = s.nextCardInstanceID()
+	card.BaseAttack = card.Attack
+	card.BaseDefense = card.Defense
+	card.SummoningSick = !HasKeyword(card, KeywordCharge)
+
+	if card.CardType == "spell" {
+		s.beginSpellCast()
+		s.fireTrigger(models.TriggerOnCast, []triggerSource{{card: card, controller: playerID, chosenTarget: targetInstanceID}})
+		s.endSpellCast(playerID, card)
+		player.Graveyard = append(player.Graveyard, card)
+		return true
+	}
+
+	if card.CardType == "equipment" {
+		card.EquippedTo = targetInstanceID
+	}
+	player.Board = append(player.Board, card)
+	s.enterPlay(card, playerID, targetInstanceID)
+	return true
 }
 
 func (s *State) DeclareAttack(playerAttackerID int64, playerDefenderID int64, attackerCardIDs []int64) bool {
@@ -22,36 +63,100 @@ func (s *State) DeclareAttack(playerAttackerID int64, playerDefenderID int64, at
 		return false
 	}
 
-	confirmed := make([]int64, 0, len(attackerCardIDs))
-	for _, id := range attackerCardIDs {
-		if attacker.hasBoardCard(id) {
-			confirmed = append(confirmed, id)
+	requested := append([]int64(nil), attackerCardIDs...)
+	seen := make(map[int64]bool, len(requested))
+	for _, id := range requested {
+		seen[id] = true
+	}
+	for _, card := range attacker.Board {
+		if HasKeyword(card, KeywordRage) && canAttack(card) && !seen[card.InstanceID] {
+			requested = append(requested, card.InstanceID)
+			seen[card.InstanceID] = true
 		}
+	}
+
+	confirmed := make([]int64, 0, len(requested))
+	var sources []triggerSource
+	for _, id := range requested {
+		card, ok := attacker.findBoardCard(id)
+		if !ok || !canAttack(card) {
+			continue
+		}
+		confirmed = append(confirmed, id)
+		sources = append(sources, triggerSource{card: card, controller: playerAttackerID})
 	}
 	if len(confirmed) == 0 {
 		return false
 	}
 
+	s.MarkActed()
 	s.PendingAttack = true
 	s.PendingAttackerID = playerAttackerID
 	s.PendingDefenderID = playerDefenderID
 	s.PendingAttackerCardIDs = confirmed
+	s.fireTrigger(models.TriggerOnAttack, sources)
+
+	if !hasBlocker(defender) {
+		return s.resolveBlocks(playerDefenderID, nil)
+	}
 	return true
+}
+
+func hasBlocker(p *Player) bool {
+	for _, card := range p.Board {
+		if canBlock(card) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *State) DeclareBlock(playerDefenderID int64, blocks map[int64]int64) bool {
 	if !s.PendingAttack || s.PendingDefenderID != playerDefenderID || s.Phase != PhaseCombat {
 		return false
 	}
+	defender := s.Players[playerDefenderID]
+	if defender == nil || s.Players[s.PendingAttackerID] == nil {
+		return false
+	}
+	if !validTauntAssignment(defender, blocks) {
+		return false // an available taunt creature was left out of the block assignment
+	}
+	// Declaring blocks is a deliberate action: it keeps an otherwise idle
+	// defender off the inactivity-forfeit track.
+	delete(s.idleTimeouts, playerDefenderID)
+	return s.resolveBlocks(playerDefenderID, blocks)
+}
+
+func (s *State) ResolveBlockTimeout(playerDefenderID int64) bool {
+	if !s.PendingAttack || s.PendingDefenderID != playerDefenderID || s.Phase != PhaseCombat {
+		return false
+	}
+	if s.Players[playerDefenderID] == nil || s.Players[s.PendingAttackerID] == nil {
+		return false
+	}
+	return s.resolveBlocks(playerDefenderID, nil)
+}
+
+func (s *State) resolveBlocks(playerDefenderID int64, blocks map[int64]int64) bool {
 	attacker := s.Players[s.PendingAttackerID]
 	defender := s.Players[playerDefenderID]
-	if attacker == nil || defender == nil {
-		return false
+
+	attackedIDs := s.PendingAttackerCardIDs
+
+	// Mark the attackers as having attacked, so they can't be declared again this turn.
+	for _, id := range attackedIDs {
+		if card := attacker.boardCardPtr(id); card != nil {
+			card.AttacksUsed++
+			card.HasAttacked = true
+			card.Revealed = true // a stealth creature gives itself away by attacking
+		}
 	}
 
 	usedBlockers := make(map[int64]bool, len(blocks))
-	damage := 0
-	for _, attackerCardID := range s.PendingAttackerCardIDs {
+	damage := int32(0)
+	events := make([]CombatEvent, 0, len(attackedIDs))
+	for _, attackerCardID := range attackedIDs {
 		attackerCard, ok := attacker.findBoardCard(attackerCardID)
 		if !ok {
 			continue // attacker card not found, treat as destroyed
@@ -59,30 +164,88 @@ func (s *State) DeclareBlock(playerDefenderID int64, blocks map[int64]int64) boo
 
 		blockerCardID, blocked := blocks[attackerCardID]
 		if !blocked || usedBlockers[blockerCardID] {
-			damage += int(attackerCard.Attack)
+			damage += attackerCard.Attack
+			events = append(events, CombatEvent{
+				AttackerInstanceID: attackerCard.InstanceID,
+				DefenderID:         playerDefenderID,
+				AttackerDamage:     attackerCard.Attack,
+			})
 			continue
 		}
 
 		blockerCard, ok := defender.findBoardCard(blockerCardID)
-		if !ok {
-			damage += int(attackerCard.Attack) // blocker not found, treat as unblocked
+		if !ok || !canBlock(blockerCard) {
+			damage += attackerCard.Attack // blocker not found or unable to block, treat as unblocked
+			events = append(events, CombatEvent{
+				AttackerInstanceID: attackerCard.InstanceID,
+				DefenderID:         playerDefenderID,
+				AttackerDamage:     attackerCard.Attack,
+			})
 			continue
 		}
 		usedBlockers[blockerCardID] = true // a creature can only block once
-
-		if int(attackerCard.Attack) >= int(blockerCard.Defense) {
-			defender.destroyCard(blockerCard.InstanceID)
+		if bp := defender.boardCardPtr(blockerCardID); bp != nil {
+			bp.Revealed = true // a stealth creature gives itself away by blocking
 		}
-		if int(blockerCard.Attack) >= int(attackerCard.Defense) {
-			attacker.destroyCard(attackerCard.InstanceID)
+		s.fireTrigger(models.TriggerOnBlock, []triggerSource{{card: blockerCard, controller: playerDefenderID}})
+
+		event := CombatEvent{
+			AttackerInstanceID: attackerCard.InstanceID,
+			BlockerInstanceID:  blockerCard.InstanceID,
+			DefenderID:         playerDefenderID,
+			AttackerDamage:     attackerCard.Attack,
+		}
+		if attackerCard.Attack > 0 {
+			s.damageCreature(playerDefenderID, blockerCard.InstanceID, attackerCard.Attack, HasKeyword(attackerCard, KeywordPoisonous))
+		}
+		event.BlockerDied = !defender.hasBoardCard(blockerCard.InstanceID)
+		if blockerCard.Attack > 0 && !event.BlockerDied {
+			event.BlockerDamage = blockerCard.Attack
+			s.damageCreature(s.PendingAttackerID, attackerCard.InstanceID, blockerCard.Attack, HasKeyword(blockerCard, KeywordPoisonous))
+			event.AttackerDied = !attacker.hasBoardCard(attackerCard.InstanceID)
+		}
+		events = append(events, event)
+	}
+
+	s.damagePlayer(playerDefenderID, damage)
+
+	if len(events) > 0 {
+		s.combatSeq++
+		s.LastCombat = &CombatResolution{Seq: s.combatSeq, AttackerID: s.PendingAttackerID, Events: events}
+	}
+
+	moreAttacksAvailable := false
+	for _, id := range attackedIDs {
+		if card, ok := attacker.findBoardCard(id); ok && canAttack(card) {
+			moreAttacksAvailable = true
+			break
 		}
 	}
 
-	defender.takeDamage(damage)
 	s.PendingAttack = false
 	s.PendingAttackerID = 0
 	s.PendingDefenderID = 0
 	s.PendingAttackerCardIDs = nil
+	if !moreAttacksAvailable {
+		s.NextPhase()
+	}
+	return true
+}
+
+// validTauntAssignment enforces that every taunt creature able to block is
+// used as a blocker for some attacker before the declaration is accepted -
+// the closest equivalent, in a defender-assigns-blockers engine, to taunt
+// forcing the attacker to go through it first.
+func validTauntAssignment(defender *Player, blocks map[int64]int64) bool {
+	usedBlockers := make(map[int64]bool, len(blocks))
+	for _, blockerID := range blocks {
+		usedBlockers[blockerID] = true
+	}
+	for _, card := range defender.Board {
+		if HasKeyword(card, KeywordTaunt) && canBlock(card) && !usedBlockers[card.InstanceID] {
+			return false
+		}
+	}
 	return true
 }
 
@@ -90,7 +253,52 @@ func (s *State) EndTurn(playerID int64) bool {
 	if s.CurrentPlayer != playerID || s.PendingAttack {
 		return false // Not player's turn, or combat still needs blocks declared
 	}
+	if mustAttack(s.Players[playerID]) {
+		return false // a rage creature able to attack hasn't attacked yet
+	}
+	s.MarkActed()
 	s.Phase = PhaseEnd
 	s.endTurn()
+	return true
+}
+
+func (s *State) ResolveOverflow(playerID int64, keep bool, discardCardID int64) bool {
+	player := s.Players[playerID]
+	if player == nil || len(player.Overflow) == 0 {
+		return false
+	}
+	drawn := player.Overflow[0]
+
+	if keep {
+		idx := -1
+		for i, card := range player.Hand {
+			if card.ID == discardCardID {
+				idx = i
+				break
+			}
+		}
+		if idx == -1 {
+			return false
+		}
+		player.Graveyard = append(player.Graveyard, player.Hand[idx])
+		player.Hand = append(player.Hand[:idx], player.Hand[idx+1:]...)
+		player.Hand = append(player.Hand, drawn)
+	} else {
+		player.Graveyard = append(player.Graveyard, drawn)
+	}
+
+	player.Overflow = player.Overflow[1:]
+	if playerID == s.CurrentPlayer {
+		s.MarkActed()
+	}
+	return true
+}
+
+func (s *State) Forfeit(playerID int64) bool {
+	player := s.Players[playerID]
+	if player == nil || player.isDefeated() {
+		return false
+	}
+	player.Life = 0
 	return true
 }

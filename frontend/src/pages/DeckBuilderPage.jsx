@@ -1,14 +1,72 @@
 import { useEffect, useRef, useState } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronLeft,
+  ChevronRight,
+  Minus,
+  Plus,
+  Search,
+  X,
+} from "lucide-react";
 import { api } from "../api/client";
-import Card from "../components/Card";
+import Card from "../components/Card2D";
+import ParallaxBackground from "../components/ParallaxBackground";
+import FloatingHeader from "../components/FloatingHeader";
+import { CARD_H } from "../components/game3d/layout";
 
-const MAX_DECK_SIZE = 40;
+const DECK_TYPE_MAX_SIZE = { duel: 40, assembly: 60 };
+const DECK_TYPE_LABELS = { duel: "Duel", assembly: "Assembly" };
+const MAX_COPIES_PER_CARD = 4;
 const PREVIEW_DELAY_MS = 400;
+const PAGE_SIZE = 12;
+const CARD_PREVIEW_WIDTH = 160;
+const SORT_OPTIONS = [
+  { value: "name", label: "Nom" },
+  { value: "mana_cost", label: "Coût en mana" },
+  { value: "attack", label: "Attaque" },
+  { value: "defense", label: "Défense" },
+  { value: "card_type", label: "Type" },
+  { value: "rarity", label: "Rareté" },
+];
+const RARITY_ORDER = { common: 0, uncommon: 1, rare: 2, legendary: 3 };
+const CARD_TYPES = ["creature", "spell", "equipment", "building"];
+const RARITIES = ["common", "uncommon", "rare", "legendary"];
+const CARD_TYPE_LABELS = {
+  creature: "Créature",
+  spell: "Sort",
+  equipment: "Équipement",
+  building: "Bâtiment",
+};
+const RARITY_LABELS = {
+  common: "Commune",
+  uncommon: "Peu commune",
+  rare: "Rare",
+  legendary: "Légendaire",
+};
 
-export default function DeckBuilderPage({ token, onBack }) {
+function compareCards(a, b, sortBy) {
+  switch (sortBy) {
+    case "mana_cost":
+      return a.mana_cost - b.mana_cost || a.name.localeCompare(b.name);
+    case "attack":
+      return (a.attack ?? 0) - (b.attack ?? 0) || a.name.localeCompare(b.name);
+    case "defense":
+      return (a.defense ?? 0) - (b.defense ?? 0) || a.name.localeCompare(b.name);
+    case "card_type":
+      return a.card_type.localeCompare(b.card_type) || a.name.localeCompare(b.name);
+    case "rarity":
+      return (RARITY_ORDER[a.rarity] ?? 0) - (RARITY_ORDER[b.rarity] ?? 0) || a.name.localeCompare(b.name);
+    default:
+      return a.name.localeCompare(b.name);
+  }
+}
+
+export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdateUser }) {
   const [cards, setCards] = useState([]);
   const [decks, setDecks] = useState([]);
   const [selectedDeckId, setSelectedDeckId] = useState(null);
+  const [deckType, setDeckType] = useState("duel");
   const [deckEntries, setDeckEntries] = useState({});
   const [initialEntries, setInitialEntries] = useState({});
   const [error, setError] = useState("");
@@ -17,6 +75,12 @@ export default function DeckBuilderPage({ token, onBack }) {
   const [previewCardId, setPreviewCardId] = useState(null);
   const previewTimeoutRef = useRef(null);
   const [saving, setSaving] = useState(false);
+  const [sortBy, setSortBy] = useState("name");
+  const [sortDir, setSortDir] = useState("asc");
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const [filterType, setFilterType] = useState("all");
+  const [filterRarity, setFilterRarity] = useState("all");
 
   useEffect(() => {
     api
@@ -37,9 +101,52 @@ export default function DeckBuilderPage({ token, onBack }) {
   }
 
   const totalCount = Object.values(deckEntries).reduce((sum, e) => sum + e.quantity, 0);
+  const maxDeckSize = DECK_TYPE_MAX_SIZE[deckType] ?? DECK_TYPE_MAX_SIZE.duel;
+
+  const trimmedSearch = search.trim().toLowerCase();
+  const filteredCards = cards.filter((c) => {
+    if (filterType !== "all" && c.card_type !== filterType) return false;
+    if (filterRarity !== "all" && c.rarity !== filterRarity) return false;
+    if (trimmedSearch && !c.name.toLowerCase().includes(trimmedSearch)) return false;
+    return true;
+  });
+  const sortedCards = [...filteredCards].sort((a, b) => {
+    const cmp = compareCards(a, b, sortBy);
+    return sortDir === "asc" ? cmp : -cmp;
+  });
+  const totalPages = Math.max(1, Math.ceil(sortedCards.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pagedCards = sortedCards.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const placeholderCount = PAGE_SIZE - pagedCards.length;
+
+  function changeSort(value) {
+    setSortBy(value);
+    setPage(1);
+  }
+
+  function toggleSortDir() {
+    setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
+    setPage(1);
+  }
+
+  function changeSearch(value) {
+    setSearch(value);
+    setPage(1);
+  }
+
+  function changeFilterType(value) {
+    setFilterType(value);
+    setPage(1);
+  }
+
+  function changeFilterRarity(value) {
+    setFilterRarity(value);
+    setPage(1);
+  }
 
   function startNewDeck() {
     setSelectedDeckId(null);
+    setDeckType("duel");
     setDeckEntries({});
     setInitialEntries({});
     setDeckName("");
@@ -57,6 +164,7 @@ export default function DeckBuilderPage({ token, onBack }) {
       setDeckEntries(entries);
       setInitialEntries(entries);
       setSelectedDeckId(deck.id);
+      setDeckType(deck.type || "duel");
       setDeckName(deck.name);
     } catch (err) {
       setError(err.message);
@@ -64,8 +172,12 @@ export default function DeckBuilderPage({ token, onBack }) {
   }
 
   function addCard(card) {
-    if (totalCount >= MAX_DECK_SIZE) {
-      setError(`Le deck contient déjà le maximum de ${MAX_DECK_SIZE} cartes.`);
+    if (totalCount >= maxDeckSize) {
+      setError(`Le deck contient déjà le maximum de ${maxDeckSize} cartes.`);
+      return;
+    }
+    if ((deckEntries[card.id]?.quantity || 0) >= MAX_COPIES_PER_CARD) {
+      setError(`Vous ne pouvez pas avoir plus de ${MAX_COPIES_PER_CARD} exemplaires de la même carte.`);
       return;
     }
     setError("");
@@ -91,8 +203,12 @@ export default function DeckBuilderPage({ token, onBack }) {
       removeCard(cardId);
       return;
     }
-    if (delta > 0 && totalCount >= MAX_DECK_SIZE) {
-      setError(`Le deck contient déjà le maximum de ${MAX_DECK_SIZE} cartes.`);
+    if (delta > 0 && totalCount >= maxDeckSize) {
+      setError(`Le deck contient déjà le maximum de ${maxDeckSize} cartes.`);
+      return;
+    }
+    if (delta > 0 && newQuantity > MAX_COPIES_PER_CARD) {
+      setError(`Vous ne pouvez pas avoir plus de ${MAX_COPIES_PER_CARD} exemplaires de la même carte.`);
       return;
     }
     setError("");
@@ -110,13 +226,6 @@ export default function DeckBuilderPage({ token, onBack }) {
   function handlePreviewLeave() {
     clearTimeout(previewTimeoutRef.current);
     setPreviewCardId(null);
-  }
-
-  function handleDrop(e) {
-    e.preventDefault();
-    const cardId = Number(e.dataTransfer.getData("text/plain"));
-    const card = cards.find((c) => c.id === cardId);
-    if (card) addCard(card);
   }
 
   // Sends only the card quantities that actually changed since the deck was
@@ -168,7 +277,7 @@ export default function DeckBuilderPage({ token, onBack }) {
     setSaving(true);
     setError("");
     try {
-      const deck = await api.createDeck(token, deckName.trim());
+      const deck = await api.createDeck(token, deckName.trim(), deckType);
       await persistDeckCards(deck.id);
       setSelectedDeckId(deck.id);
       setInitialEntries(deckEntries);
@@ -182,135 +291,310 @@ export default function DeckBuilderPage({ token, onBack }) {
   }
 
   return (
-    <div className="deckbuilder-page">
-      <header className="deckbuilder-header">
-        <button type="button" onClick={onBack}>
-          ← Retour
-        </button>
-        <h1>Deck Builder</h1>
-      </header>
+    <div className="relative min-h-screen w-full overflow-hidden bg-neutral-950 text-white">
+      <ParallaxBackground opacity={0.45} tint="#7c8fff" parallaxStrength={0.3} />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,transparent_0%,rgba(10,10,14,0.55)_60%,rgba(8,6,5,0.92)_100%)]" />
 
-      {error && <p className="error">{error}</p>}
+      <FloatingHeader
+        title="Deck Builder"
+        onBack={onBack}
+        user={user}
+        token={token}
+        onLogout={onLogout}
+        onUpdateUser={onUpdateUser}
+      />
 
-      <div className="deckbuilder-body">
-        <section className="deckbuilder-catalog">
-          <h3>Cartes disponibles</h3>
-          <div className="catalog-list">
-            {cards.map((card) => (
-              <Card
-                key={card.id}
-                card={card}
-                draggable
-                onDragStart={(e) => e.dataTransfer.setData("text/plain", String(card.id))}
-              />
-            ))}
-          </div>
-        </section>
+      <main className="relative z-10 mx-auto max-w-6xl px-4 pb-8 pt-24">
+        {error && (
+          <p className="mb-4 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+            {error}
+          </p>
+        )}
 
-        <section
-          className="deckbuilder-mydeck"
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={handleDrop}
-        >
-          <div className="deck-selector">
-            <h3>Mes decks</h3>
-            <ul className="deck-select-list">
-              <li>
+        <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-sm">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold uppercase tracking-widest text-white/50">
+                Cartes disponibles
+              </h3>
+              <div className="flex items-center gap-1.5">
+                <label htmlFor="sort-select" className="sr-only">
+                  Trier par
+                </label>
+                <select
+                  id="sort-select"
+                  value={sortBy}
+                  onChange={(e) => changeSort(e.target.value)}
+                  className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
+                >
+                  {SORT_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
                 <button
                   type="button"
-                  className={selectedDeckId === null ? "active" : ""}
-                  onClick={startNewDeck}
+                  onClick={toggleSortDir}
+                  aria-label={sortDir === "asc" ? "Ordre croissant" : "Ordre décroissant"}
+                  title={sortDir === "asc" ? "Ordre croissant" : "Ordre décroissant"}
+                  className="flex h-8 w-8 flex-shrink-0 appearance-none items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/70 transition hover:border-indigo-400 hover:text-white"
                 >
-                  + Nouveau deck
+                  {sortDir === "asc" ? <ArrowUp className="h-3.5 w-3.5" /> : <ArrowDown className="h-3.5 w-3.5" />}
                 </button>
-              </li>
-              {decks.map((deck) => (
-                <li key={deck.id}>
+              </div>
+            </div>
+
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <div className="relative min-w-[9rem] flex-1">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/40" />
+                <input
+                  value={search}
+                  onChange={(e) => changeSearch(e.target.value)}
+                  placeholder="Rechercher une carte…"
+                  className="w-full rounded-lg border border-white/10 bg-white/5 py-1.5 pl-8 pr-2.5 text-xs text-white placeholder-white/30 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
+                />
+              </div>
+              <select
+                value={filterType}
+                onChange={(e) => changeFilterType(e.target.value)}
+                className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
+              >
+                <option value="all">Tous les types</option>
+                {CARD_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {CARD_TYPE_LABELS[t]}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={filterRarity}
+                onChange={(e) => changeFilterRarity(e.target.value)}
+                className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
+              >
+                <option value="all">Toutes les raretés</option>
+                {RARITIES.map((r) => (
+                  <option key={r} value={r}>
+                    {RARITY_LABELS[r]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="relative">
+              <div className="grid grid-cols-2 justify-items-center gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {pagedCards.map((card) => (
+                  <Card
+                    key={card.id}
+                    card={card}
+                    onClick={() => addCard(card)}
+                    className="cursor-pointer transition hover:-translate-y-1"
+                  />
+                ))}
+                {Array.from({ length: placeholderCount }).map((_, i) => (
+                  <div
+                    key={`placeholder-${i}`}
+                    className="invisible"
+                    style={{ width: CARD_PREVIEW_WIDTH, height: CARD_PREVIEW_WIDTH * CARD_H }}
+                  />
+                ))}
+              </div>
+              {sortedCards.length === 0 && (
+                <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-white/40">
+                  Aucune carte ne correspond aux filtres.
+                </p>
+              )}
+            </div>
+
+            <div className="mt-4 flex items-center justify-center gap-3 border-t border-white/10 pt-4">
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage <= 1}
+                aria-label="Page précédente"
+                className="flex h-8 w-8 appearance-none items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/70 transition hover:border-indigo-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="text-xs text-white/60">
+                Page {currentPage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={currentPage >= totalPages}
+                aria-label="Page suivante"
+                className="flex h-8 w-8 appearance-none items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/70 transition hover:border-indigo-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="relative min-h-0">
+            <div className="absolute inset-0 flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-sm">
+            <div className="mb-4 border-b border-white/10 pb-4">
+              <h3 className="mb-2 text-sm font-semibold uppercase tracking-widest text-white/50">
+                Mes decks
+              </h3>
+              <ul className="flex max-h-40 flex-col gap-1 overflow-y-auto">
+                <li>
                   <button
                     type="button"
-                    className={selectedDeckId === deck.id ? "active" : ""}
-                    onClick={() => loadDeck(deck.id)}
+                    onClick={startNewDeck}
+                    className={`w-full appearance-none truncate rounded-lg px-2.5 py-1.5 text-left text-sm transition ${
+                      selectedDeckId === null
+                        ? "bg-indigo-500 font-medium text-white"
+                        : "text-white/70 hover:bg-white/5 hover:text-white"
+                    }`}
                   >
-                    {deck.name}
+                    + Nouveau deck
                   </button>
+                </li>
+                {decks.map((deck) => (
+                  <li key={deck.id}>
+                    <button
+                      type="button"
+                      onClick={() => loadDeck(deck.id)}
+                      className={`w-full appearance-none truncate rounded-lg px-2.5 py-1.5 text-left text-sm transition ${
+                        selectedDeckId === deck.id
+                          ? "bg-indigo-500 font-medium text-white"
+                          : "text-white/70 hover:bg-white/5 hover:text-white"
+                      }`}
+                    >
+                      {deck.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="mb-3 flex flex-col gap-2.5">
+              <h3 className="text-sm font-semibold text-white">
+                Mon deck ({totalCount}/{maxDeckSize})
+              </h3>
+              {selectedDeckId === null ? (
+                <label className="flex items-center justify-between gap-2 text-xs text-white/60">
+                  Type de deck
+                  <select
+                    value={deckType}
+                    onChange={(e) => setDeckType(e.target.value)}
+                    className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
+                  >
+                    {Object.keys(DECK_TYPE_MAX_SIZE).map((t) => (
+                      <option key={t} value={t}>
+                        {DECK_TYPE_LABELS[t]} ({DECK_TYPE_MAX_SIZE[t]} cartes)
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <p className="text-xs text-white/50">
+                  Type : {DECK_TYPE_LABELS[deckType] ?? deckType} ({maxDeckSize} cartes max)
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={handleSaveClick}
+                disabled={saving}
+                className="w-full appearance-none rounded-lg bg-indigo-500 py-2 text-sm font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {selectedDeckId ? "Enregistrer les modifications" : "Enregistrer le deck"}
+              </button>
+            </div>
+
+            <ul className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
+              {Object.values(deckEntries).length === 0 && (
+                <li className="py-6 text-center text-sm text-white/40">
+                  Cliquez sur une carte pour l'ajouter
+                </li>
+              )}
+              {Object.values(deckEntries).map(({ card, quantity }) => (
+                <li
+                  key={card.id}
+                  className="flex items-center justify-between gap-2 border-b border-white/5 pb-1.5"
+                >
+                  <span
+                    className="relative min-w-0 flex-1 truncate text-sm font-medium text-white/90"
+                    title={card.name}
+                    onMouseEnter={() => handlePreviewEnter(card.id)}
+                    onMouseLeave={handlePreviewLeave}
+                  >
+                    {card.name}
+                    {previewCardId === card.id && (
+                      <div className="pointer-events-none absolute right-full top-1/2 z-30 -translate-y-1/2 pr-2.5">
+                        <Card card={card} />
+                      </div>
+                    )}
+                  </span>
+                  <div className="flex flex-shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => changeQuantity(card.id, -1)}
+                      className="flex h-6 w-6 appearance-none items-center justify-center rounded-md border border-white/10 bg-white/5 text-white/70 transition hover:border-indigo-400 hover:text-white"
+                    >
+                      -
+                    </button>
+                    <span className="w-4 text-center text-sm text-white/80">{quantity}</span>
+                    <button
+                      type="button"
+                      onClick={() => changeQuantity(card.id, 1)}
+                      className="flex h-6 w-6 appearance-none items-center justify-center rounded-md border border-white/10 bg-white/5 text-white/70 transition hover:border-indigo-400 hover:text-white"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Supprimer"
+                      onClick={() => removeCard(card.id)}
+                      className="flex h-6 w-6 appearance-none items-center justify-center rounded-md text-red-400/70 transition hover:bg-red-500/10 hover:text-red-400"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
+            </div>
           </div>
-
-          <div className="deckbuilder-mydeck-header">
-            <h3>
-              Mon deck ({totalCount}/{MAX_DECK_SIZE})
-            </h3>
-            <button type="button" onClick={handleSaveClick} disabled={saving}>
-              {selectedDeckId ? "Enregistrer les modifications" : "Enregistrer le deck"}
-            </button>
-          </div>
-
-          <ul className="deck-card-list">
-            {Object.values(deckEntries).length === 0 && (
-              <li className="deck-card-empty">Glissez des cartes ici</li>
-            )}
-            {Object.values(deckEntries).map(({ card, quantity }) => (
-              <li key={card.id} className="deck-card-row">
-                <span
-                  className="deck-card-name"
-                  title={card.name}
-                  onMouseEnter={() => handlePreviewEnter(card.id)}
-                  onMouseLeave={handlePreviewLeave}
-                >
-                  <span className="deck-card-name-text">{card.name}</span>
-                  {previewCardId === card.id && (
-                    <div className="deck-card-preview">
-                      <Card card={card} />
-                    </div>
-                  )}
-                </span>
-                <div className="deck-card-controls">
-                  <button type="button" onClick={() => changeQuantity(card.id, -1)}>
-                    −
-                  </button>
-                  <span>{quantity}</span>
-                  <button type="button" onClick={() => changeQuantity(card.id, 1)}>
-                    +
-                  </button>
-                  <button
-                    type="button"
-                    className="deck-card-remove"
-                    aria-label="Supprimer"
-                    onClick={() => removeCard(card.id)}
-                  >
-                    ✕
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
+        </div>
+      </main>
 
       {showSaveForm && (
-        <div className="modal-overlay" onClick={() => !saving && setShowSaveForm(false)}>
+        <div
+          className="fixed inset-0 z-30 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+          onClick={() => !saving && setShowSaveForm(false)}
+        >
           <form
-            className="modal-card"
             onClick={(e) => e.stopPropagation()}
             onSubmit={handleConfirmSave}
+            className="flex w-full max-w-sm flex-col gap-4 rounded-2xl border border-white/10 bg-neutral-900 p-6 shadow-2xl shadow-black/60"
           >
-            <h3>Enregistrer le deck</h3>
-            <label>
+            <h3 className="text-base font-semibold text-white">Enregistrer le deck</h3>
+            <label className="flex flex-col gap-1.5 text-xs font-medium text-white/70">
               Nom du deck
               <input
                 value={deckName}
                 onChange={(e) => setDeckName(e.target.value)}
                 required
                 autoFocus
+                className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
               />
             </label>
-            <div className="modal-actions">
-              <button type="button" onClick={() => setShowSaveForm(false)} disabled={saving}>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowSaveForm(false)}
+                disabled={saving}
+                className="appearance-none rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-white/80 transition hover:border-white/30 disabled:cursor-not-allowed disabled:opacity-50"
+              >
                 Annuler
               </button>
-              <button type="submit" className="submit-button" disabled={saving}>
+              <button
+                type="submit"
+                disabled={saving}
+                className="appearance-none rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+              >
                 Confirmer
               </button>
             </div>

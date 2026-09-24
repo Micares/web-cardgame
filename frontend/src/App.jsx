@@ -1,10 +1,33 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api, setAuthExpiredHandler } from "./api/client";
 import AuthPage from "./pages/AuthPage";
 import HomePage from "./pages/HomePage";
 import DeckBuilderPage from "./pages/DeckBuilderPage";
 import RoomPage from "./pages/RoomPage";
 import GamePage from "./pages/GamePage";
-import "./App.css";
+import AdminPage from "./pages/AdminPage";
+import MatchmakingPage from "./pages/MatchmakingPage";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
+import VerifyEmailPage from "./pages/VerifyEmailPage";
+
+function initialPreAuthRoute() {
+  const path = window.location.pathname;
+  const params = new URLSearchParams(window.location.search);
+  const token = params.get("token");
+  if (path === "/reset-password" && token) return { page: "reset-password", token };
+  if (path === "/verify-email" && token) return { page: "verify-email", token };
+  return { page: "home", token: null };
+}
+
+function tokenExpiryMs(token) {
+  try {
+    const { exp } = JSON.parse(atob(token.split(".")[1]));
+    return typeof exp === "number" ? exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
 
 function App() {
   const [token, setToken] = useState(() => localStorage.getItem("token"));
@@ -12,16 +35,12 @@ function App() {
     const raw = localStorage.getItem("user");
     return raw ? JSON.parse(raw) : null;
   });
-  const [page, setPage] = useState("home");
+  const [preAuthRoute] = useState(initialPreAuthRoute);
+  const [page, setPage] = useState(preAuthRoute.page);
   const [gameId, setGameId] = useState(null);
   const [joinGameId, setJoinGameId] = useState(null);
-
-  function handleAuth(newToken, newUser) {
-    localStorage.setItem("token", newToken);
-    localStorage.setItem("user", JSON.stringify(newUser));
-    setToken(newToken);
-    setUser(newUser);
-  }
+  const [matchmakingMode, setMatchmakingMode] = useState(null);
+  const [checkingActiveGame, setCheckingActiveGame] = useState(true);
 
   function handleLogout() {
     localStorage.removeItem("token");
@@ -31,19 +50,87 @@ function App() {
     setPage("home");
   }
 
-  if (!token || !user) {
-    return <AuthPage onAuth={handleAuth} />;
+  useEffect(() => {
+    setAuthExpiredHandler(handleLogout);
+    if (!token) return;
+    const expiry = tokenExpiryMs(token);
+    if (expiry === null) return;
+    const timer = setTimeout(handleLogout, Math.max(0, expiry - Date.now()));
+    return () => clearTimeout(timer);
+  }, [token]);
+
+  useEffect(() => {
+    if (!token || !user) return;
+    let cancelled = false;
+    api
+      .getActiveGame(token)
+      .then((activeGame) => {
+        if (!cancelled && activeGame) {
+          setGameId(activeGame.id);
+          setPage("game");
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setCheckingActiveGame(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, user]);
+
+  function handleAuth(newToken, newUser) {
+    localStorage.setItem("token", newToken);
+    localStorage.setItem("user", JSON.stringify(newUser));
+    setToken(newToken);
+    setUser(newUser);
   }
+
+  function handleUpdateUser(updatedUser) {
+    localStorage.setItem("user", JSON.stringify(updatedUser));
+    setUser(updatedUser);
+  }
+
+
+  if (page === "reset-password") {
+    return <ResetPasswordPage token={preAuthRoute.token} onDone={() => setPage("home")} />;
+  }
+  if (page === "verify-email") {
+    return <VerifyEmailPage token={preAuthRoute.token} onDone={() => setPage("home")} />;
+  }
+  if (page === "forgot-password") {
+    return <ForgotPasswordPage onBack={() => setPage("home")} />;
+  }
+
+  if (!token || !user) {
+    return <AuthPage onAuth={handleAuth} onForgotPassword={() => setPage("forgot-password")} />;
+  }
+
+  if (checkingActiveGame) {
+    return (
+      <div className="flex min-h-screen w-full items-center justify-center bg-neutral-950 text-white">
+        <p className="text-sm text-white/60">Chargement…</p>
+      </div>
+    );
+  }
+
+  let pageContent;
 
   if (page === "deckbuilder") {
-    return <DeckBuilderPage token={token} onBack={() => setPage("home")} />;
-  }
-
-  if (page === "room") {
-    return (
+    pageContent = (<DeckBuilderPage token={token} user={user} onLogout={handleLogout} onUpdateUser={handleUpdateUser} onBack={() => setPage("home")}/>);
+  } else if (page === "admin") {
+    if (user.role !== "admin") {
+      setPage("home");
+      return null;
+    }
+    pageContent = (<AdminPage token={token} user={user} onLogout={handleLogout} onUpdateUser={handleUpdateUser} onBack={() => setPage("home")}/>);
+  } else if (page === "room") {
+    pageContent = (
       <RoomPage
         token={token}
         user={user}
+        onLogout={handleLogout}
+        onUpdateUser={handleUpdateUser}
         joinGameId={joinGameId}
         onStart={(id) => {
           setGameId(id);
@@ -55,10 +142,31 @@ function App() {
         }}
       />
     );
-  }
-
-  if (page === "game") {
-    return (
+  } else if (page === "matchmaking") {
+    pageContent = (
+      <MatchmakingPage
+        token={token}
+        user={user}
+        onLogout={handleLogout}
+        onUpdateUser={handleUpdateUser}
+        mode={matchmakingMode}
+        onMatchFound={(id) => {
+          setMatchmakingMode(null);
+          setGameId(id);
+          setPage("game");
+        }}
+        onCancel={() => {
+          setMatchmakingMode(null);
+          setPage("home");
+        }}
+        onOpenDeckBuilder={() => {
+          setMatchmakingMode(null);
+          setPage("deckbuilder");
+        }}
+      />
+    );
+  } else if (page === "game") {
+    pageContent = (
       <GamePage
         token={token}
         user={user}
@@ -67,25 +175,36 @@ function App() {
           setGameId(null);
           setPage("home");
         }}
+        onLogout={handleLogout}
+        onUpdateUser={handleUpdateUser}
+      />
+    );
+  } else {
+    pageContent = (
+      <HomePage
+        user={user}
+        token={token}
+        onLogout={handleLogout}
+        onUpdateUser={handleUpdateUser}
+        onOpenDeckBuilder={() => setPage("deckbuilder")}
+        onOpenAdmin={user.role === "admin" ? () => setPage("admin") : undefined}
+        onCreateRoom={() => {
+          setJoinGameId(null);
+          setPage("room");
+        }}
+        onJoinRoom={(id) => {
+          setJoinGameId(id);
+          setPage("room");
+        }}
+        onStartMatchmaking={(mode) => {
+          setMatchmakingMode(mode);
+          setPage("matchmaking");
+        }}
       />
     );
   }
 
-  return (
-    <HomePage
-      user={user}
-      onLogout={handleLogout}
-      onOpenDeckBuilder={() => setPage("deckbuilder")}
-      onCreateRoom={() => {
-        setJoinGameId(null);
-        setPage("room");
-      }}
-      onJoinRoom={(id) => {
-        setJoinGameId(id);
-        setPage("room");
-      }}
-    />
-  );
+  return pageContent;
 }
 
 export default App;
