@@ -10,6 +10,8 @@ import MatchmakingPage from "./pages/MatchmakingPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
+import LegalPage from "./pages/LegalPage";
+import { LEGAL_PATHS } from "./pages/legalPaths";
 
 function initialPreAuthRoute() {
   const path = window.location.pathname;
@@ -17,6 +19,7 @@ function initialPreAuthRoute() {
   const token = params.get("token");
   if (path === "/reset-password" && token) return { page: "reset-password", token };
   if (path === "/verify-email" && token) return { page: "verify-email", token };
+  if (LEGAL_PATHS[path]) return { page: "legal", doc: LEGAL_PATHS[path], token: null };
   return { page: "home", token: null };
 }
 
@@ -92,6 +95,17 @@ function App() {
   }
 
 
+  if (page === "legal") {
+    return (
+      <LegalPage
+        doc={preAuthRoute.doc}
+        onBack={() => {
+          window.history.replaceState(null, "", "/");
+          setPage("home");
+        }}
+      />
+    );
+  }
   if (page === "reset-password") {
     return <ResetPasswordPage token={preAuthRoute.token} onDone={() => setPage("home")} />;
   }

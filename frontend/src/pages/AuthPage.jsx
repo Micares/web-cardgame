@@ -26,6 +26,8 @@ export default function AuthPage({ onAuth, onForgotPassword }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [isOver13, setIsOver13] = useState(false);
   const [touched, setTouched] = useState({});
   const [serverError, setServerError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,7 +52,7 @@ export default function AuthPage({ onAuth, onForgotPassword }) {
     email.length > 0 &&
     password.length >= MIN_PASSWORD_LEN &&
     EMAIL_RE.test(email) &&
-    (!isRegister || username.trim().length >= MIN_USERNAME_LEN);
+    (!isRegister || (username.trim().length >= MIN_USERNAME_LEN && acceptTerms && isOver13));
 
   function markTouched(field) {
     setTouched((t) => ({ ...t, [field]: true }));
@@ -87,7 +89,7 @@ export default function AuthPage({ onAuth, onForgotPassword }) {
     setBusy(true);
     try {
       const resp = isRegister
-        ? await api.register(username.trim(), email, password)
+        ? await api.register(username.trim(), email, password, acceptTerms, isOver13)
         : await api.login(email, password);
       onAuth(resp.token, resp.user);
     } catch (err) {
@@ -219,6 +221,38 @@ export default function AuthPage({ onAuth, onForgotPassword }) {
               )}
             </div>
 
+            {isRegister && (
+              <div className="space-y-2 text-xs text-white/60">
+                <label className="flex cursor-pointer items-start gap-2">
+                  <input
+                    type="checkbox"
+                    checked={isOver13}
+                    onChange={(e) => setIsOver13(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 flex-shrink-0 accent-indigo-500"
+                  />
+                  <span>J'ai 13 ans ou plus</span>
+                </label>
+                <label className="flex cursor-pointer items-start gap-2">
+                  <input
+                    type="checkbox"
+                    checked={acceptTerms}
+                    onChange={(e) => setAcceptTerms(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 flex-shrink-0 accent-indigo-500"
+                  />
+                  <span>
+                    J'accepte les{" "}
+                    <a href="/terms" target="_blank" rel="noreferrer" className="underline hover:text-white">
+                      conditions d'utilisation
+                    </a>{" "}
+                    et la{" "}
+                    <a href="/privacy" target="_blank" rel="noreferrer" className="underline hover:text-white">
+                      politique de confidentialité
+                    </a>
+                  </span>
+                </label>
+              </div>
+            )}
+
             {serverError && (
               <div className="flex items-center gap-2 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
                 <AlertCircle size={16} className="flex-shrink-0" />
@@ -241,6 +275,12 @@ export default function AuthPage({ onAuth, onForgotPassword }) {
                   : "Se connecter"}
             </button>
           </form>
+
+          <nav className="mt-6 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[0.7rem] text-white/40">
+            <a href="/legal" className="transition hover:text-white">Mentions légales</a>
+            <a href="/privacy" className="transition hover:text-white">Confidentialité</a>
+            <a href="/terms" className="transition hover:text-white">Conditions</a>
+          </nav>
 
           {import.meta.env.DEV && (
             <div className="mt-6 border-t border-white/10 pt-5">
