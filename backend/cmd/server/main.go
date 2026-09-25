@@ -211,6 +211,12 @@ func main() {
 	http.Handle("PATCH /users/me", middleware.Chain(
 		http.HandlerFunc(userHandler.UpdateProfile), cors, middleware.AuthMiddleware,
 	))
+	http.Handle("DELETE /users/me", middleware.Chain(
+		http.HandlerFunc(userHandler.DeleteAccount), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("GET /users/me/export", middleware.Chain(
+		http.HandlerFunc(userHandler.ExportData), cors, middleware.AuthMiddleware,
+	))
 	http.Handle("POST /users/me/password", middleware.Chain(
 		http.HandlerFunc(userHandler.ChangePassword), cors, middleware.AuthMiddleware,
 	))

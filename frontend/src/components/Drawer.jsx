@@ -388,6 +388,7 @@ export default function Drawer({ open, onClose, user, token, onLogout, onUpdateU
           user={user}
           onClose={() => setShowSettingsModal(false)}
           onUpdateUser={onUpdateUser}
+          onAccountDeleted={onLogout}
         />
       )}
     </>

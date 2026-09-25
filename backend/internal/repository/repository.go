@@ -96,6 +96,7 @@ type Repository interface {
 	// Message operations
 	CreateMessage(senderID, recipientID int64, content string) (db.Message, error)
 	ListConversation(userA, userB int64, limit int32) ([]db.Message, error)
+	ListMessagesByUser(userID int64) ([]db.Message, error)
 
 	// Announcement operations
 	CreateAnnouncement(authorID int64, content string) (db.Announcement, error)

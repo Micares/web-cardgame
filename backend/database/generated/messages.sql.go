@@ -76,3 +76,38 @@ func (q *Queries) ListConversation(ctx context.Context, arg ListConversationPara
 	}
 	return items, nil
 }
+
+const listMessagesByUser = `-- name: ListMessagesByUser :many
+SELECT id, sender_id, recipient_id, content, created_at FROM messages
+WHERE sender_id = $1 OR recipient_id = $1
+ORDER BY created_at ASC
+`
+
+func (q *Queries) ListMessagesByUser(ctx context.Context, senderID int64) ([]Message, error) {
+	rows, err := q.db.QueryContext(ctx, listMessagesByUser, senderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Message
+	for rows.Next() {
+		var i Message
+		if err := rows.Scan(
+			&i.ID,
+			&i.SenderID,
+			&i.RecipientID,
+			&i.Content,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

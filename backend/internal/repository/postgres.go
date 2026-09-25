@@ -436,6 +436,10 @@ func (r *PostgresRepository) ListConversation(userA, userB int64, limit int32) (
 	})
 }
 
+func (r *PostgresRepository) ListMessagesByUser(userID int64) ([]db.Message, error) {
+	return r.queries.ListMessagesByUser(context.Background(), userID)
+}
+
 // Announcements
 
 func (r *PostgresRepository) CreateAnnouncement(authorID int64, content string) (db.Announcement, error) {
