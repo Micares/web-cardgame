@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { frameFor } from "./cardFrames";
 const TEX_W = 480;
 const TEX_H = 660;
 const CORNER_RADIUS = 24;
@@ -122,16 +123,50 @@ function drawStatArrow(ctx, cx, cy, size, up) {
   ctx.stroke();
 }
 
-// Card description
-function drawDescription(ctx, card, centerX, y, maxWidth, maxY) {
+function wrapLines(ctx, text, maxWidth) {
+  const lines = [];
+  let line = "";
+  for (const word of text.split(" ")) {
+    const test = line ? `${line} ${word}` : word;
+    if (line && ctx.measureText(test).width > maxWidth) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = test;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+const DESC_SIZE_CREATURE = 30;
+const DESC_SIZE_OTHER = 34;
+
+function drawDescription(ctx, card, centerX, y, maxWidth, maxY, isCreature) {
   if (!card.description) return y;
-  ctx.font = `700 30px ${CARD_FONT}`;
   ctx.fillStyle = "#1b130c";
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   ctx.shadowColor = "rgba(255, 250, 240, 0.9)";
   ctx.shadowBlur = 5;
-  const endY = wrapText(ctx, card.description, centerX, y, maxWidth, 37, maxY);
+
+  let endY;
+  if (isCreature) {
+    ctx.font = `700 ${DESC_SIZE_CREATURE}px ${CARD_FONT}`;
+    endY = wrapText(ctx, card.description, centerX, y, maxWidth, 37, maxY);
+  } else {
+    const size = DESC_SIZE_OTHER;
+    const lineH = Math.round(size * 1.22);
+    ctx.font = `700 ${size}px ${CARD_FONT}`;
+    const top = y - 24;
+    const boxH = maxY - top;
+    const lines = wrapLines(ctx, card.description, maxWidth).slice(0, Math.max(1, Math.floor(boxH / lineH)));
+    endY = top + Math.max(0, (boxH - lines.length * lineH) / 2) + size * 0.8;
+    for (const line of lines) {
+      ctx.fillText(line, centerX, endY);
+      endY += lineH;
+    }
+  }
   ctx.shadowColor = "transparent";
   ctx.shadowBlur = 0;
   return endY;
@@ -218,7 +253,7 @@ function getCardFrontCanvas(card, images) {
   // Illustration
   const illustrationBottom = TEX_H * 0.65;
   drawCover(ctx, images.illustration, TEX_W * 0.06, TEX_H * 0.06, TEX_W * 0.88, illustrationBottom - TEX_H * 0.06);
-  ctx.drawImage(images.frame, 0, 0, TEX_W, TEX_H);
+  ctx.drawImage(frameFor(images, card.card_type), 0, 0, TEX_W, TEX_H);
 
   // Name over the illustration.
   ctx.font = `800 32px ${CARD_FONT}`;
@@ -242,7 +277,7 @@ function getCardFrontCanvas(card, images) {
   const bodyMaxY = isCreature ? TEX_H * 0.83 : TEX_H * 0.93;
   const y = illustrationBottom + 24;
   const afterAbilities = drawAbilities(ctx, card, bodyX, y, bodyW);
-  drawDescription(ctx, card, TEX_W / 2, afterAbilities + 18, bodyW, bodyMaxY);
+  drawDescription(ctx, card, TEX_W / 2, afterAbilities + 18, bodyW, bodyMaxY, isCreature);
 
   if (isCreature) {
     const statR = TEX_W * 0.115;

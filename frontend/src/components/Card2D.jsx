@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import cardFrontImg from "../assets/CardFront.webp";
+import { FRAME_URLS, framesFromList } from "./blueprint/cardFrames";
 import cardBackImg from "../assets/CardBack.webp";
 import placeholderIllustration from "../assets/GoblinTest.webp";
 import attackBadgeImg from "../assets/Attaque.webp";
@@ -25,14 +25,14 @@ let sharedImagesPromise = null;
 function loadSharedImages() {
   if (!sharedImagesPromise) {
     sharedImagesPromise = Promise.all([
-      loadImage(cardFrontImg),
+      Promise.all(FRAME_URLS.map(loadImage)),
       loadImage(cardBackImg),
       loadImage(placeholderIllustration),
       loadImage(attackBadgeImg),
       loadImage(defenseBadgeImg),
       loadImage(manaBadgeImg),
-    ]).then(([frame, back, illustration, attackBadge, defenseBadge, manaBadge]) => ({
-      frame,
+    ]).then(([frames, back, illustration, attackBadge, defenseBadge, manaBadge]) => ({
+      frames: framesFromList(frames),
       back,
       illustration,
       attackBadge,
