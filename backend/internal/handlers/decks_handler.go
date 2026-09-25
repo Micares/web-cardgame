@@ -285,8 +285,22 @@ func (h *DeckHandler) RemoveCard(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *DeckHandler) ListCards(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
 	deckID, ok := parseIDParam(w, r, "id", "deck id")
 	if !ok {
+		return
+	}
+	deck, err := h.repo.GetDeck(deckID)
+	if err != nil {
+		http.Error(w, "deck not found", http.StatusNotFound)
+		return
+	}
+	if deck.UserID != userID {
+		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
 	cards, err := h.repo.ListCardsByDeck(deckID)
