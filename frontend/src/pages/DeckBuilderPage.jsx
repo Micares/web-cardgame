@@ -21,6 +21,7 @@ const MAX_COPIES_PER_CARD = 4;
 const PREVIEW_DELAY_MS = 400;
 const PAGE_SIZE = 12;
 const CARD_PREVIEW_WIDTH = 160;
+const PREVIEW_CARD_WIDTH = 320; // Card2D "large"
 const SORT_OPTIONS = [
   { value: "name", label: "Nom" },
   { value: "mana_cost", label: "Coût en mana" },
@@ -31,6 +32,14 @@ const SORT_OPTIONS = [
 ];
 const RARITY_ORDER = { common: 0, uncommon: 1, rare: 2, legendary: 3 };
 const CARD_TYPES = ["creature", "spell", "equipment", "building"];
+
+// Deck list row colors per card type, matching each type's card
+const TYPE_ROW_STYLES = {
+  creature: "border-l-gray-400 bg-gray-400/10",
+  spell: "border-l-purple-500 bg-purple-500/10",
+  equipment: "border-l-amber-500 bg-amber-500/10",
+  building: "border-l-teal-500 bg-teal-500/10",
+};
 const RARITIES = ["common", "uncommon", "rare", "legendary"];
 const CARD_TYPE_LABELS = {
   creature: "Créature",
@@ -72,7 +81,9 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
   const [error, setError] = useState("");
   const [showSaveForm, setShowSaveForm] = useState(false);
   const [deckName, setDeckName] = useState("");
-  const [previewCardId, setPreviewCardId] = useState(null);
+  // { card, left, top } - fixed-position preview of a deck-list card, anchored to
+  // its row (fixed so the list's scroll/overflow clipping can't hide it).
+  const [preview, setPreview] = useState(null);
   const previewTimeoutRef = useRef(null);
   const [saving, setSaving] = useState(false);
   const [sortBy, setSortBy] = useState("name");
@@ -188,6 +199,9 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
   }
 
   function removeCard(cardId) {
+    // The row unmounts without a mouseleave, so close its preview here.
+    clearTimeout(previewTimeoutRef.current);
+    setPreview(null);
     setDeckEntries((prev) => {
       const next = { ...prev };
       delete next[cardId];
@@ -218,14 +232,20 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
     }));
   }
 
-  function handlePreviewEnter(cardId) {
+  function handlePreviewEnter(card, rowEl) {
     clearTimeout(previewTimeoutRef.current);
-    previewTimeoutRef.current = setTimeout(() => setPreviewCardId(cardId), PREVIEW_DELAY_MS);
+    const rect = rowEl.getBoundingClientRect();
+    const height = PREVIEW_CARD_WIDTH * CARD_H;
+    const top = Math.min(Math.max(8, rect.top + rect.height / 2 - height / 2), window.innerHeight - height - 8);
+    previewTimeoutRef.current = setTimeout(
+      () => setPreview({ card, left: rect.left - 12, top }),
+      PREVIEW_DELAY_MS,
+    );
   }
 
   function handlePreviewLeave() {
     clearTimeout(previewTimeoutRef.current);
-    setPreviewCardId(null);
+    setPreview(null);
   }
 
   // Sends only the card quantities that actually changed since the deck was
@@ -388,7 +408,7 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
                     key={card.id}
                     card={card}
                     onClick={() => addCard(card)}
-                    className="cursor-pointer transition hover:-translate-y-1"
+                    className="cursor-pointer transition duration-200 hover:z-20 hover:scale-[1.6] hover:delay-300 hover:shadow-2xl hover:shadow-black/70"
                   />
                 ))}
                 {Array.from({ length: placeholderCount }).map((_, i) => (
@@ -512,20 +532,14 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
               {Object.values(deckEntries).map(({ card, quantity }) => (
                 <li
                   key={card.id}
-                  className="flex items-center justify-between gap-2 border-b border-white/5 pb-1.5"
+                  onMouseEnter={(e) => handlePreviewEnter(card, e.currentTarget)}
+                  onMouseLeave={handlePreviewLeave}
+                  className={`flex items-center justify-between gap-2 rounded-md border-l-4 px-2 py-1.5 ${
+                    TYPE_ROW_STYLES[card.card_type] ?? "border-l-white/20 bg-white/5"
+                  }`}
                 >
-                  <span
-                    className="relative min-w-0 flex-1 truncate text-sm font-medium text-white/90"
-                    title={card.name}
-                    onMouseEnter={() => handlePreviewEnter(card.id)}
-                    onMouseLeave={handlePreviewLeave}
-                  >
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-white/90" title={card.name}>
                     {card.name}
-                    {previewCardId === card.id && (
-                      <div className="pointer-events-none absolute right-full top-1/2 z-30 -translate-y-1/2 pr-2.5">
-                        <Card card={card} />
-                      </div>
-                    )}
                   </span>
                   <div className="flex flex-shrink-0 items-center gap-1">
                     <button
@@ -559,6 +573,15 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
           </div>
         </div>
       </main>
+
+      {preview && (
+        <div
+          className="pointer-events-none fixed z-40 -translate-x-full shadow-2xl shadow-black/70"
+          style={{ left: preview.left, top: preview.top }}
+        >
+          <Card card={preview.card} size="large" />
+        </div>
+      )}
 
       {showSaveForm && (
         <div
