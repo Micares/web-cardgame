@@ -3,7 +3,7 @@ import { LEGAL_PATHS } from "./legalPaths";
 
 const SITE = {
   name: "Work: The Assembly",
-  editorName: "Micare",
+  editorName: "Mouhamed El Mamy",
   contactEmail: "admin@worktheassembly.com",
   hostName: "Railway Corporation",
   hostAddress: "Railway Corp, Ballindamm 39, 20095 Hambourg, Allemagne",

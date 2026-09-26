@@ -139,6 +139,28 @@ function wrapLines(ctx, text, maxWidth) {
   return lines;
 }
 
+const TYPE_LABELS = {
+  creature: "Créature",
+  spell: "Sort",
+  equipment: "Équipement",
+  building: "Bâtiment",
+};
+
+// Small card type caption centered at the very bottom, between the creature stat badges.
+function drawTypeLabel(ctx, cardType) {
+  const label = TYPE_LABELS[cardType];
+  if (!label) return;
+  ctx.font = `700 17px ${CARD_FONT}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#1b130c";
+  ctx.shadowColor = "rgba(255, 250, 240, 0.9)";
+  ctx.shadowBlur = 4;
+  ctx.fillText(label.toUpperCase(), TEX_W / 2, TEX_H * 0.952);
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+}
+
 const DESC_SIZE_CREATURE = 30;
 const DESC_SIZE_OTHER = 34;
 
@@ -228,7 +250,7 @@ function frontCacheKey(card, images, baseAttack, baseDefense) {
     ...(card.keywords || []).map((k) => k.name),
     ...(card.effects || []).map((e) => `${e.trigger}:${e.name}`),
   ].join(",");
-  return `${card.id}:${card.name}:${card.attack}/${card.defense}:${baseAttack}/${baseDefense}:${card.mana_cost}:${card.description}:${abilityKey}:${images.illustration?.src ?? ""}`;
+  return `${card.id}:${card.card_type}:${card.name}:${card.attack}/${card.defense}:${baseAttack}/${baseDefense}:${card.mana_cost}:${card.description}:${abilityKey}:${images.illustration?.src ?? ""}`;
 }
 
 function getCardFrontCanvas(card, images) {
@@ -278,6 +300,8 @@ function getCardFrontCanvas(card, images) {
   const y = illustrationBottom + 24;
   const afterAbilities = drawAbilities(ctx, card, bodyX, y, bodyW);
   drawDescription(ctx, card, TEX_W / 2, afterAbilities + 18, bodyW, bodyMaxY, isCreature);
+
+  drawTypeLabel(ctx, card.card_type);
 
   if (isCreature) {
     const statR = TEX_W * 0.115;
