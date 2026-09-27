@@ -34,6 +34,7 @@ export default function GuildPoster({
   icon: Icon,
   accent = "indigo",
   scene,
+  badge,
   children,
 }) {
   const colors = ACCENTS[accent];
@@ -70,6 +71,7 @@ export default function GuildPoster({
             className={`absolute -bottom-20 -right-10 h-56 w-56 rounded-full ${colors.orb} blur-3xl transition-transform duration-700 group-hover:-translate-x-6 group-hover:-translate-y-4`}
           />
           <div className="absolute inset-0">{scene}</div>
+          {badge && <div className="absolute right-3 top-3 z-30">{badge}</div>}
           {/* fade into the text block */}
           <div
             aria-hidden="true"

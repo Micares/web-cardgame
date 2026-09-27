@@ -11,6 +11,7 @@ import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
 import LegalPage from "./pages/LegalPage";
+import GuidePage from "./pages/GuidePage";
 import { LEGAL_PATHS } from "./pages/legalPaths";
 
 function initialPreAuthRoute() {
@@ -132,6 +133,8 @@ function App() {
 
   if (page === "deckbuilder") {
     pageContent = (<DeckBuilderPage token={token} user={user} onLogout={handleLogout} onUpdateUser={handleUpdateUser} onBack={() => setPage("home")}/>);
+  } else if (page === "guide") {
+    pageContent = (<GuidePage token={token} user={user} onLogout={handleLogout} onUpdateUser={handleUpdateUser} onBack={() => setPage("home")}/>);
   } else if (page === "admin") {
     if (user.role !== "admin") {
       setPage("home");
@@ -201,6 +204,7 @@ function App() {
         onLogout={handleLogout}
         onUpdateUser={handleUpdateUser}
         onOpenDeckBuilder={() => setPage("deckbuilder")}
+        onOpenGuide={() => setPage("guide")}
         onOpenAdmin={user.role === "admin" ? () => setPage("admin") : undefined}
         onCreateRoom={() => {
           setJoinGameId(null);
