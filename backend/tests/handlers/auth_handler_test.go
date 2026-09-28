@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"context"
 	"database/sql"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,7 @@ import (
 
 	db "github.com/Micares/web-cardgame/database/generated"
 	"github.com/Micares/web-cardgame/internal/handlers"
+	"github.com/Micares/web-cardgame/internal/middleware"
 	"github.com/Micares/web-cardgame/internal/repository"
 	"github.com/Micares/web-cardgame/internal/services"
 )
@@ -122,5 +124,90 @@ func TestLogin(t *testing.T) {
 	b := post(h.Login, `{"email":"ghost@example.com","password":"nope"}`).Body.String()
 	if a != b {
 		t.Errorf("login error differs between wrong password (%q) and unknown email (%q)", a, b)
+	}
+}
+
+func TestForgotPassword(t *testing.T) {
+	h, _, _ := setup(t)
+	// Only the unknown-email path: the known-email path would send a real email.
+	if got := post(h.ForgotPassword, `{"email":"ghost@example.com"}`).Code; got != http.StatusOK {
+		t.Errorf("unknown email must still answer 200 (no enumeration), got %d", got)
+	}
+	if got := post(h.ForgotPassword, `{}`).Code; got != http.StatusBadRequest {
+		t.Errorf("empty email: status = %d, want 400", got)
+	}
+}
+
+func TestResetPassword(t *testing.T) {
+	h, repo, auth := setup(t)
+
+	tests := []struct {
+		name string
+		body string
+	}{
+		{"password too short", `{"token":"valid-reset","new_password":"123"}`},
+		{"missing token", `{"new_password":"brand-new-pass"}`},
+		{"unknown or expired token", `{"token":"forged","new_password":"brand-new-pass"}`},
+		{"stored hash is not accepted as token", `{"token":"` + auth.HashToken("valid-reset") + `","new_password":"brand-new-pass"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := post(h.ResetPassword, tt.body).Code; got != http.StatusBadRequest {
+				t.Errorf("status = %d, want 400", got)
+			}
+			if len(repo.updatedPassword) != 0 {
+				t.Errorf("password must not change on a rejected request")
+			}
+		})
+	}
+
+	t.Run("valid token works once, then is rejected", func(t *testing.T) {
+		body := `{"token":"valid-reset","new_password":"brand-new-pass"}`
+		if got := post(h.ResetPassword, body).Code; got != http.StatusOK {
+			t.Fatalf("first use: status = %d, want 200", got)
+		}
+		stored := repo.updatedPassword[1]
+		if stored == "" || stored == "brand-new-pass" || !auth.CheckPassword("brand-new-pass", stored) {
+			t.Errorf("password must be stored as a bcrypt hash of the new password")
+		}
+		if got := post(h.ResetPassword, body).Code; got != http.StatusBadRequest {
+			t.Errorf("token reuse: status = %d, want 400", got)
+		}
+	})
+}
+
+func TestVerifyEmail(t *testing.T) {
+	h, _, _ := setup(t)
+
+	if got := post(h.VerifyEmail, `{"token":"forged"}`).Code; got != http.StatusBadRequest {
+		t.Errorf("forged token: status = %d, want 400", got)
+	}
+	if got := post(h.VerifyEmail, `{}`).Code; got != http.StatusBadRequest {
+		t.Errorf("missing token: status = %d, want 400", got)
+	}
+	if got := post(h.VerifyEmail, `{"token":"valid-verify"}`).Code; got != http.StatusOK {
+		t.Errorf("valid token: status = %d, want 200", got)
+	}
+}
+
+func TestResendVerification(t *testing.T) {
+	h, repo, _ := setup(t)
+
+	rec := httptest.NewRecorder()
+	h.ResendVerification(rec, httptest.NewRequest(http.MethodPost, "/", nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Errorf("no user in context: status = %d, want 401", rec.Code)
+	}
+
+	// Already-verified user returns early, so no email is sent.
+	u := repo.usersByID[1]
+	u.EmailVerified = true
+	repo.usersByID[1] = u
+	req := httptest.NewRequest(http.MethodPost, "/", nil).WithContext(
+		context.WithValue(context.Background(), middleware.UserIDKey, int64(1)))
+	rec = httptest.NewRecorder()
+	h.ResendVerification(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Errorf("verified user: status = %d, want 200", rec.Code)
 	}
 }
