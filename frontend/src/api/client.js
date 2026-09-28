@@ -36,8 +36,11 @@ async function request(path, { method = "GET", token, body } = {}) {
 }
 
 export const api = {
-  register: (username, email, password) =>
-    request("/auth/register", { method: "POST", body: { username, email, password } }),
+  register: (username, email, password, acceptTerms, isOver13) =>
+    request("/auth/register", {
+      method: "POST",
+      body: { username, email, password, accept_terms: acceptTerms, is_over_13: isOver13 },
+    }),
   login: (email, password) =>
     request("/auth/login", { method: "POST", body: { email, password } }),
   forgotPassword: (email) =>
@@ -52,6 +55,9 @@ export const api = {
   resendVerification: (token) => request("/auth/resend-verification", { method: "POST", token }),
   updateProfile: (token, username, email) =>
     request("/users/me", { method: "PATCH", token, body: { username, email } }),
+  exportMyData: (token) => request("/users/me/export", { token }),
+  deleteAccount: (token, password) =>
+    request("/users/me", { method: "DELETE", token, body: { password } }),
   changePassword: (token, currentPassword, newPassword) =>
     request("/users/me/password", {
       method: "POST",

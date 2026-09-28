@@ -5,7 +5,7 @@ import ParallaxBackground from "../components/ParallaxBackground";
 import GuildPoster from "../components/GuildPoster";
 import AnnouncementBanner from "../components/AnnouncementBanner";
 import { DeckFanScene, DuelScene, ForgeScene } from "../components/PosterScenes";
-import { ArrowLeft, Layers, ShieldCheck, Swords, Users } from "lucide-react";
+ import { ArrowLeft, BookOpen, Layers, ShieldCheck, Swords, Users } from "lucide-react";
 
 export default function HomePage({
   user,
@@ -13,6 +13,7 @@ export default function HomePage({
   onLogout,
   onUpdateUser,
   onOpenDeckBuilder,
+  onOpenGuide,
   onOpenAdmin,
   onCreateRoom,
   onJoinRoom,
@@ -76,6 +77,16 @@ export default function HomePage({
             icon={Swords}
             accent="indigo"
             scene={<DuelScene />}
+            badge={
+              <button
+                type="button"
+                onClick={onOpenGuide}
+                className="flex appearance-none items-center gap-1.5 rounded-full border border-indigo-300/40 bg-neutral-950/70 px-3 py-1 text-xs font-semibold text-indigo-100 shadow-lg backdrop-blur-sm transition hover:border-indigo-300 hover:bg-indigo-500/30"
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                Comment jouer ?
+              </button>
+            }
           >
             {playMode === null && (
               <>

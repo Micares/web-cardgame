@@ -19,9 +19,11 @@ type UserProfile struct {
 }
 
 type RegisterRequest struct {
-	Username string `json:"username"`
-	Email    string `json:"email"`
-	Password string `json:"password"`
+	Username    string `json:"username"`
+	Email       string `json:"email"`
+	Password    string `json:"password"`
+	AcceptTerms bool   `json:"accept_terms"`
+	IsOver13    bool   `json:"is_over_13"`
 }
 
 type AuthResponse struct {
@@ -55,4 +57,8 @@ type ResetPasswordRequest struct {
 
 type VerifyEmailRequest struct {
 	Token string `json:"token"`
+}
+
+type DeleteAccountRequest struct {
+	Password string `json:"password"`
 }

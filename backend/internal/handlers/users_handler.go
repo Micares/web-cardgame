@@ -3,8 +3,10 @@ package handlers
 import (
 	"database/sql"
 	"errors"
+	"log"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/Micares/web-cardgame/internal/middleware"
 	"github.com/Micares/web-cardgame/internal/models"
@@ -188,4 +190,145 @@ func (h *UserHandler) friendshipStatus(viewerID, targetID int64) string {
 	default:
 		return "none"
 	}
+}
+
+// DeleteAccount permanently erases the caller's account (GDPR art. 17).
+// The password is required again so a stolen session token alone cannot wipe
+// the account. Decks, friendships, messages and game participations go with
+// it through ON DELETE CASCADE.
+func (h *UserHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	req, ok := decodeJSON[models.DeleteAccountRequest](w, r)
+	if !ok {
+		return
+	}
+
+	dbUser, err := h.repo.GetUserByID(userID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			http.Error(w, "user not found", http.StatusNotFound)
+			return
+		}
+		serverErr(w, err)
+		return
+	}
+	if !h.auth.CheckPassword(req.Password, dbUser.PasswordHash) {
+		http.Error(w, "incorrect password", http.StatusUnauthorized)
+		return
+	}
+
+	if err := h.repo.DeleteUser(userID); err != nil {
+		http.Error(w, "could not delete account", http.StatusInternalServerError)
+		return
+	}
+
+	// The account is already gone; a leftover file is worth a log line, not a failed request.
+	if h.imageStore != nil && dbUser.AvatarUrl.Valid {
+		if err := h.imageStore.DeleteUserAvatar(r.Context(), dbUser.AvatarUrl.String); err != nil {
+			log.Printf("users: could not delete avatar of deleted user %d: %v", userID, err)
+		}
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+type exportDeckCard struct {
+	Name     string `json:"name"`
+	Quantity int32  `json:"quantity"`
+}
+
+type exportDeck struct {
+	Name      string           `json:"name"`
+	Type      string           `json:"type"`
+	CreatedAt time.Time        `json:"created_at"`
+	Cards     []exportDeckCard `json:"cards"`
+}
+
+type exportMessage struct {
+	Direction string    `json:"direction"` // "sent" or "received"
+	OtherUser int64     `json:"other_user_id"`
+	Content   string    `json:"content"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type exportFriend struct {
+	Username string `json:"username"`
+	Status   string `json:"status"`
+}
+
+type accountExport struct {
+	ExportedAt time.Time       `json:"exported_at"`
+	Account    models.User     `json:"account"`
+	Decks      []exportDeck    `json:"decks"`
+	Friends    []exportFriend  `json:"friends"`
+	Messages   []exportMessage `json:"messages"`
+}
+
+// ExportData returns everything the service stores about the caller as JSON
+// (GDPR art. 15 and 20). Credentials (password hash, tokens) are left out on purpose.
+func (h *UserHandler) ExportData(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	dbUser, err := h.repo.GetUserByID(userID)
+	if serverErr(w, err) {
+		return
+	}
+
+	decks, err := h.repo.ListDecksByUser(userID)
+	if serverErr(w, err) {
+		return
+	}
+	out := accountExport{
+		ExportedAt: time.Now().UTC(),
+		Account:    toModelUser(dbUser),
+		Decks:      make([]exportDeck, 0, len(decks)),
+		Friends:    []exportFriend{},
+		Messages:   []exportMessage{},
+	}
+	for _, d := range decks {
+		rows, err := h.repo.ListCardsByDeck(d.ID)
+		if serverErr(w, err) {
+			return
+		}
+		deck := exportDeck{Name: d.Name, Type: d.Type, CreatedAt: d.CreatedAt, Cards: make([]exportDeckCard, len(rows))}
+		for i, row := range rows {
+			deck.Cards[i] = exportDeckCard{Name: row.Name, Quantity: row.Quantity}
+		}
+		out.Decks = append(out.Decks, deck)
+	}
+
+	friendships, err := h.repo.ListFriendshipsWithUsers(userID)
+	if serverErr(w, err) {
+		return
+	}
+	for _, f := range friendships {
+		other := f.Username1
+		if f.UserID1 == userID {
+			other = f.Username2
+		}
+		out.Friends = append(out.Friends, exportFriend{Username: other, Status: f.Status})
+	}
+
+	messages, err := h.repo.ListMessagesByUser(userID)
+	if serverErr(w, err) {
+		return
+	}
+	for _, m := range messages {
+		msg := exportMessage{Direction: "received", OtherUser: m.SenderID, Content: m.Content, CreatedAt: m.CreatedAt}
+		if m.SenderID == userID {
+			msg.Direction, msg.OtherUser = "sent", m.RecipientID
+		}
+		out.Messages = append(out.Messages, msg)
+	}
+
+	w.Header().Set("Content-Disposition", `attachment; filename="mes-donnees.json"`)
+	writeJSON(w, http.StatusOK, out)
 }

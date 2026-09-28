@@ -79,6 +79,11 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !req.AcceptTerms || !req.IsOver13 {
+		http.Error(w, "you must accept the terms and be at least 13 years old", http.StatusBadRequest)
+		return
+	}
+
 	hash, err := h.auth.HashPassword(req.Password)
 	if serverErr(w, err) {
 		return

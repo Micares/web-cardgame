@@ -118,3 +118,15 @@ func (s *ImageStore) uploadCardAsset(
 	}
 	return fmt.Sprintf("%s/%s", s.publicURL, key), nil
 }
+
+func (s *ImageStore) DeleteUserAvatar(ctx context.Context, avatarURL string) error {
+	i := strings.LastIndex(avatarURL, "/avatars/")
+	if i < 0 {
+		return nil
+	}
+	key := avatarURL[i+1:]
+	if strings.Contains(key, "..") {
+		return nil
+	}
+	return s.client.RemoveObject(ctx, s.bucket, key, minio.RemoveObjectOptions{})
+}

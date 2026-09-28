@@ -2,7 +2,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
 import * as THREE from "three";
-import cardFrontImg from "../../assets/CardFront.webp";
+import { FRAME_URLS, framesFromList } from "../blueprint/cardFrames";
 import cardBackImg from "../../assets/CardBack.webp";
 import placeholderIllustration from "../../assets/GoblinTest.webp";
 import attackBadgeImg from "../../assets/Attaque.webp";
@@ -197,9 +197,19 @@ function SceneContent({
   handGlow,
   onViewPile,
 }) {
-  const [frontTexture, backTexture, illustrationTexture, attackTexture, defenseTexture, manaTexture] =
+  const [
+    creatureFrame,
+    spellFrame,
+    equipmentFrame,
+    buildingFrame,
+    backTexture,
+    illustrationTexture,
+    attackTexture,
+    defenseTexture,
+    manaTexture,
+  ] =
     useTexture([
-      cardFrontImg,
+      ...FRAME_URLS,
       cardBackImg,
       placeholderIllustration,
       attackBadgeImg,
@@ -208,14 +218,14 @@ function SceneContent({
     ]);
   const images = useMemo(
     () => ({
-      frame: frontTexture.image,
+      frames: framesFromList([creatureFrame, spellFrame, equipmentFrame, buildingFrame].map((t) => t.image)),
       back: backTexture.image,
       illustration: illustrationTexture.image,
       attackBadge: attackTexture.image,
       defenseBadge: defenseTexture.image,
       manaBadge: manaTexture.image,
     }),
-    [frontTexture, backTexture, illustrationTexture, attackTexture, defenseTexture, manaTexture]
+    [creatureFrame, spellFrame, equipmentFrame, buildingFrame, backTexture, illustrationTexture, attackTexture, defenseTexture, manaTexture]
   );
 
   const viewport = useThree((s) => s.viewport);

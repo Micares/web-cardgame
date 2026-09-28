@@ -94,8 +94,6 @@ func main() {
 	http.Handle("GET /games/{id}", middleware.Chain(http.HandlerFunc(gameHandler.GetGame), cors))
 	http.Handle("GET /games/{id}/players", middleware.Chain(http.HandlerFunc(gameHandler.GetPlayers), cors))
 
-	http.Handle("GET /decks/{id}/cards", middleware.Chain(http.HandlerFunc(deckHandler.ListCards), cors))
-
 	http.Handle("GET /keywords", middleware.Chain(http.HandlerFunc(keywordHandler.ListKeywords), cors))
 	http.Handle("GET /effects", middleware.Chain(http.HandlerFunc(effectHandler.ListEffects), cors))
 	http.Handle("GET /announcements", middleware.Chain(http.HandlerFunc(announcementHandler.ListAnnouncements), cors))
@@ -176,6 +174,9 @@ func main() {
 	http.Handle("DELETE /decks/{id}", middleware.Chain(
 		http.HandlerFunc(deckHandler.DeleteDeck), cors, middleware.AuthMiddleware,
 	))
+	http.Handle("GET /decks/{id}/cards", middleware.Chain(
+		http.HandlerFunc(deckHandler.ListCards), cors, middleware.AuthMiddleware,
+	))
 	http.Handle("POST /decks/{id}/cards", middleware.Chain(
 		http.HandlerFunc(deckHandler.SetCardQuantity), cors, middleware.AuthMiddleware,
 	))
@@ -209,6 +210,12 @@ func main() {
 	))
 	http.Handle("PATCH /users/me", middleware.Chain(
 		http.HandlerFunc(userHandler.UpdateProfile), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("DELETE /users/me", middleware.Chain(
+		http.HandlerFunc(userHandler.DeleteAccount), cors, middleware.AuthMiddleware,
+	))
+	http.Handle("GET /users/me/export", middleware.Chain(
+		http.HandlerFunc(userHandler.ExportData), cors, middleware.AuthMiddleware,
 	))
 	http.Handle("POST /users/me/password", middleware.Chain(
 		http.HandlerFunc(userHandler.ChangePassword), cors, middleware.AuthMiddleware,
