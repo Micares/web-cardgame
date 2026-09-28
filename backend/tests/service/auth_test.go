@@ -78,3 +78,41 @@ func TestGenerateTokenRejected(t *testing.T) {
 		t.Error("token verified under the wrong secret")
 	}
 }
+
+func TestGenerateOpaqueTokenIsRandomAndURLSafe(t *testing.T) {
+	s := &services.AuthService{}
+	seen := make(map[string]bool)
+
+	for i := 0; i < 100; i++ {
+		token, err := s.GenerateOpaqueToken()
+		if err != nil {
+			t.Fatalf("GenerateOpaqueToken: %v", err)
+		}
+		if token == "" {
+			t.Fatal("token is empty")
+		}
+		if seen[token] {
+			t.Fatalf("token collision after %d calls: %q", i, token)
+		}
+		seen[token] = true
+		for _, r := range token {
+			if r == '+' || r == '/' || r == '=' {
+				t.Fatalf("token %q contains non-URL-safe base64 character %q", token, r)
+			}
+		}
+	}
+}
+
+func TestHashTokenIsDeterministicAndDistinct(t *testing.T) {
+	s := &services.AuthService{}
+
+	if s.HashToken("same-token") != s.HashToken("same-token") {
+		t.Error("HashToken is not deterministic")
+	}
+	if s.HashToken("token-a") == s.HashToken("token-b") {
+		t.Error("different tokens hashed to the same value")
+	}
+	if s.HashToken("plaintext-token") == "plaintext-token" {
+		t.Error("HashToken returned the input unchanged")
+	}
+}
