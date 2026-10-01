@@ -485,7 +485,7 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
   const sceneNames = { [user.id]: user.username, ...names };
 
   return (
-    <div className="relative h-screen w-full overflow-hidden bg-neutral-950 text-white">
+    <div className="fixed inset-0 overflow-hidden bg-neutral-950 text-white">
       <div className="absolute inset-0">
         <GameScene
           state={state}

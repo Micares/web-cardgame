@@ -104,7 +104,7 @@ export default function AuthPage({ onAuth, onForgotPassword }) {
       <ParallaxBackground opacity={0.9} tint="#7c8fff" parallaxStrength={1} />
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_0%,rgba(10,10,14,0.55)_55%,rgba(10,10,14,0.92)_100%)]" />
 
-      <div className="relative z-10 flex min-h-screen w-full items-center justify-center p-4">
+      <div className="relative z-10 flex min-h-screen w-full items-start justify-center px-4 pb-4 pt-[8vh]">
         <div className="w-full max-w-md rounded-2xl border border-white/10 bg-white/[0.06] p-8 shadow-2xl shadow-black/60 backdrop-blur-xl sm:p-10">
           <div className="mb-6 flex flex-col items-center text-center">
             <GameLogo3D size={56} className="mb-2" />
