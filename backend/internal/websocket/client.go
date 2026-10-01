@@ -216,22 +216,8 @@ func (c *Client) writePump() {
 				return
 			}
 
-			// Get a writer for the next message
-			w, err := c.conn.NextWriter(websocket.TextMessage)
-			if err != nil {
-				return
-			}
-			w.Write(message)
-
-			// Batch any queued messages into the same WebSocket frame
-			// This improves performance when messages arrive faster than we send
-			n := len(c.send)
-			for i := 0; i < n; i++ {
-				w.Write([]byte{'\n'})
-				w.Write(<-c.send)
-			}
-
-			if err := w.Close(); err != nil {
+			// One message per frame: the client JSON.parses each frame whole
+			if err := c.conn.WriteMessage(websocket.TextMessage, message); err != nil {
 				return
 			}
 
