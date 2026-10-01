@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { api, setAuthExpiredHandler } from "./api/client";
 import AuthPage from "./pages/AuthPage";
 import HomePage from "./pages/HomePage";
@@ -53,6 +53,12 @@ function App() {
     setUser(null);
     setPage("home");
   }
+
+  // Pages are swapped in place (no router), so the previous page's scroll
+  // position would carry over and shift the new one. Reset it before paint.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [page]);
 
   useEffect(() => {
     setAuthExpiredHandler(handleLogout);
