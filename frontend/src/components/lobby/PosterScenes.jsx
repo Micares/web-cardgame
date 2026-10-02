@@ -1,5 +1,5 @@
 import { ShieldCheck, Swords } from "lucide-react";
-import Card2D from "./Card2D";
+import Card2D from "../shared/Card2D";
 
 // Illustration scenes for the home-page posters. Each one fills the 16:9 art
 // area of a GuildPoster and reacts to the tile's `group` hover.

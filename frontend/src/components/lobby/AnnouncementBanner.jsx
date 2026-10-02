@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Megaphone } from "lucide-react";
-import { api } from "../api/client";
+import { api } from "../../api/client";
 
 const POLL_INTERVAL_MS = 60_000;
 const ROTATE_INTERVAL_MS = 6_000;

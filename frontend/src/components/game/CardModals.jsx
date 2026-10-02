@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import Card2D from "./Card2D";
+import Card2D from "../shared/Card2D";
 
 // Full-screen backdrop showing one card large enough to actually read its
 // text — opened by clicking any visible Card3D on the board/in hand.

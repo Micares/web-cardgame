@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowLeft, Settings } from "lucide-react";
-import Drawer from "./Drawer";
+import Drawer from "../drawer/Drawer";
 
 export default function FloatingHeader({
   title,

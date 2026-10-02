@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { AlertCircle, Camera, CheckCircle2, Download, Trash2, X } from "lucide-react";
-import { api } from "../api/client";
+import { api } from "../../api/client";
 
 // Account settings: avatar, username/email, and password
 export default function AccountSettingsModal({ token, user, onClose, onUpdateUser, onAccountDeleted }) {

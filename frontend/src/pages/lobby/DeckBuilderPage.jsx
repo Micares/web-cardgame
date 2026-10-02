@@ -10,9 +10,9 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../../api/client";
-import Card from "../../components/Card2D";
-import ParallaxBackground from "../../components/ParallaxBackground";
-import FloatingHeader from "../../components/FloatingHeader";
+import Card from "../../components/shared/Card2D";
+import ParallaxBackground from "../../components/shared/ParallaxBackground";
+import FloatingHeader from "../../components/lobby/FloatingHeader";
 import { CARD_H } from "../../components/blueprint/layout";
 
 const DECK_TYPE_MAX_SIZE = { duel: 40, assembly: 60 };

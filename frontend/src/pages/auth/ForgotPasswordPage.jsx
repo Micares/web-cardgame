@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { AlertCircle, ArrowLeft, CheckCircle2, LoaderCircle } from "lucide-react";
 import { api } from "../../api/client";
-import ParallaxBackground from "../../components/ParallaxBackground";
-import GameLogo3D from "../../components/GameLogo3D";
+import ParallaxBackground from "../../components/shared/ParallaxBackground";
+import GameLogo3D from "../../components/auth/GameLogo3D";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, LoaderCircle } from "lucide-react";
 import { api } from "../../api/client";
-import ParallaxBackground from "../../components/ParallaxBackground";
-import GameLogo3D from "../../components/GameLogo3D";
+import ParallaxBackground from "../../components/shared/ParallaxBackground";
+import GameLogo3D from "../../components/auth/GameLogo3D";
 
 export default function VerifyEmailPage({ token, onDone }) {
   const [status, setStatus] = useState(token ? "pending" : "invalid");

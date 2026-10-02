@@ -3,13 +3,13 @@ import {ChevronLeft,ChevronRight,Droplet,Heart,Shield,SkipForward,Skull,Swords,T
 import { connectToGame } from "../../api/socket";
 import { api } from "../../api/client";
 import { useAudio } from "../../audio/AudioProvider";
-import GameScene from "../../components/game3d/GameScene";
-import ParallaxBackground from "../../components/ParallaxBackground";
-import Drawer from "../../components/Drawer";
-import PhaseTimer from "../../components/PhaseTimer";
-import ProfileModal from "../../components/ProfileModal";
-import { CardZoomModal, CardListModal } from "../../components/CardModals";
-import Card2D from "../../components/Card2D";
+import GameScene from "../../components/game/game3d/GameScene";
+import ParallaxBackground from "../../components/shared/ParallaxBackground";
+import Drawer from "../../components/drawer/Drawer";
+import PhaseTimer from "../../components/game/PhaseTimer";
+import ProfileModal from "../../components/shared/ProfileModal";
+import { CardZoomModal, CardListModal } from "../../components/game/CardModals";
+import Card2D from "../../components/shared/Card2D";
 import { buildSeats } from "../../components/blueprint/layout";
 import { cardTargetPool, isValidTarget } from "../../components/blueprint/targeting";
 

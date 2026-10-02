@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
-import bgImg from "../assets/parallax/bg.png";
-import farBuildingsImg from "../assets/parallax/far-buildings.png";
-import buildingsImg from "../assets/parallax/buildings.png";
-import foregroundImg from "../assets/parallax/skill-foreground.png";
+import bgImg from "../../assets/parallax/bg.png";
+import farBuildingsImg from "../../assets/parallax/far-buildings.png";
+import buildingsImg from "../../assets/parallax/buildings.png";
+import foregroundImg from "../../assets/parallax/skill-foreground.png";
 
 // Full-screen pixel-art city backdrop shared by every full-bleed page: four
 // stacked layers (sky → far buildings → buildings → foreground) that drift

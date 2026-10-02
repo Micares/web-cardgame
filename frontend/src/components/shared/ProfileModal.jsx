@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, Trophy, UserPlus, Users, X } from "lucide-react";
-import { api } from "../api/client";
+import { api } from "../../api/client";
 
 // Player profile popup: avatar, username, ELO, and a friend action button
 // reflecting the caller's relationship with that player. Opened from an

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Send, X } from "lucide-react";
-import { api } from "../api/client";
-import { connectToChat } from "../api/socket";
+import { api } from "../../api/client";
+import { connectToChat } from "../../api/socket";
 
 // Small floating chat widget for a single friend conversation, docked next
 // to the Drawer. History loads once via REST; new messages arrive live over

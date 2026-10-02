@@ -2,12 +2,12 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
 import * as THREE from "three";
-import { FRAME_URLS, framesFromList } from "../blueprint/cardFrames";
-import cardBackImg from "../../assets/cards/CardBack.webp";
-import placeholderIllustration from "../../assets/cards/GoblinTest.webp";
-import attackBadgeImg from "../../assets/cards/Attaque.webp";
-import defenseBadgeImg from "../../assets/cards/Defense.webp";
-import manaBadgeImg from "../../assets/cards/Mana.webp";
+import { FRAME_URLS, framesFromList } from "../../blueprint/cardFrames";
+import cardBackImg from "../../../assets/cards/CardBack.webp";
+import placeholderIllustration from "../../../assets/cards/GoblinTest.webp";
+import attackBadgeImg from "../../../assets/cards/Attaque.webp";
+import defenseBadgeImg from "../../../assets/cards/Defense.webp";
+import manaBadgeImg from "../../../assets/cards/Mana.webp";
 import Card3D from "./Card3D";
 import PlayerZone from "./PlayerZone";
 import Arrow3D from "./Arrow3D";
@@ -21,7 +21,7 @@ import {
   zoneToWorld,
   pointInWorldRect,
   computeBoardPositions,
-} from "../blueprint/layout";
+} from "../../blueprint/layout";
 
 // World distance (= pixels at ortho zoom 1) the pointer must travel from the
 // press point before a hand-card press becomes a play-drag instead of a

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { CARD_W, CARD_H } from "../blueprint/layout";
-import {getCardFrontTexture,getCardFrontTextureGlow,getCardBackTexture,loadIllustration,} from "../blueprint/cardTextures";
+import { CARD_W, CARD_H } from "../../blueprint/layout";
+import {getCardFrontTexture,getCardFrontTextureGlow,getCardBackTexture,loadIllustration,} from "../../blueprint/cardTextures";
 
 const POS_LAMBDA = 11;
 const ROT_LAMBDA = 13;

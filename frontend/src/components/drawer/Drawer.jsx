@@ -14,8 +14,8 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
-import { api } from "../api/client";
-import { useAudio } from "../audio/AudioProvider";
+import { api } from "../../api/client";
+import { useAudio } from "../../audio/AudioProvider";
 import AccountSettingsModal from "./AccountSettingsModal";
 import ChatPanel from "./ChatPanel";
 
