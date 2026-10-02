@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import {ChevronLeft,ChevronRight,Droplet,Heart,Shield,SkipForward,Skull,Swords,Trophy,} from "lucide-react";
-import { connectToGame } from "../api/socket";
-import { api } from "../api/client";
-import { useAudio } from "../audio/AudioProvider";
-import GameScene from "../components/game3d/GameScene";
-import ParallaxBackground from "../components/ParallaxBackground";
-import Drawer from "../components/Drawer";
-import PhaseTimer from "../components/PhaseTimer";
-import ProfileModal from "../components/ProfileModal";
-import { CardZoomModal, CardListModal } from "../components/CardModals";
-import Card2D from "../components/Card2D";
-import { buildSeats } from "../components/game3d/layout";
-import { cardTargetPool, isValidTarget } from "../components/game3d/targeting";
+import { connectToGame } from "../../api/socket";
+import { api } from "../../api/client";
+import { useAudio } from "../../audio/AudioProvider";
+import GameScene from "../../components/game3d/GameScene";
+import ParallaxBackground from "../../components/ParallaxBackground";
+import Drawer from "../../components/Drawer";
+import PhaseTimer from "../../components/PhaseTimer";
+import ProfileModal from "../../components/ProfileModal";
+import { CardZoomModal, CardListModal } from "../../components/CardModals";
+import Card2D from "../../components/Card2D";
+import { buildSeats } from "../../components/blueprint/layout";
+import { cardTargetPool, isValidTarget } from "../../components/blueprint/targeting";
 
 const PHASE_LABELS = {
   main: "Phase principale",

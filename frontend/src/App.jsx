@@ -1,18 +1,18 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import { api, setAuthExpiredHandler } from "./api/client";
-import AuthPage from "./pages/AuthPage";
-import HomePage from "./pages/HomePage";
-import DeckBuilderPage from "./pages/DeckBuilderPage";
-import RoomPage from "./pages/RoomPage";
-import GamePage from "./pages/GamePage";
-import AdminPage from "./pages/AdminPage";
-import MatchmakingPage from "./pages/MatchmakingPage";
-import ForgotPasswordPage from "./pages/ForgotPasswordPage";
-import ResetPasswordPage from "./pages/ResetPasswordPage";
-import VerifyEmailPage from "./pages/VerifyEmailPage";
-import LegalPage from "./pages/LegalPage";
-import GuidePage from "./pages/GuidePage";
-import { LEGAL_PATHS } from "./pages/legalPaths";
+import AuthPage from "./pages/auth/AuthPage";
+import HomePage from "./pages/lobby/HomePage";
+import DeckBuilderPage from "./pages/lobby/DeckBuilderPage";
+import RoomPage from "./pages/lobby/RoomPage";
+import GamePage from "./pages/game/GamePage";
+import AdminPage from "./pages/lobby/AdminPage";
+import MatchmakingPage from "./pages/lobby/MatchmakingPage";
+import ForgotPasswordPage from "./pages/auth/ForgotPasswordPage";
+import ResetPasswordPage from "./pages/auth/ResetPasswordPage";
+import VerifyEmailPage from "./pages/auth/VerifyEmailPage";
+import LegalPage from "./pages/legal/LegalPage";
+import GuidePage from "./pages/lobby/GuidePage";
+import { LEGAL_PATHS } from "./pages/legal/legalPaths";
 
 function initialPreAuthRoute() {
   const path = window.location.pathname;

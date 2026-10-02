@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { AlertCircle, CheckCircle2, Eye, EyeOff, LoaderCircle } from "lucide-react";
-import { api } from "../api/client";
-import ParallaxBackground from "../components/ParallaxBackground";
-import GameLogo3D from "../components/GameLogo3D";
+import { api } from "../../api/client";
+import ParallaxBackground from "../../components/ParallaxBackground";
+import GameLogo3D from "../../components/GameLogo3D";
 
 const MIN_PASSWORD_LEN = 6;
 

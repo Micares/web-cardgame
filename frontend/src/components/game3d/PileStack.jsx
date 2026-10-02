@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Html, useCursor } from "@react-three/drei";
-import { CARD_W, CARD_H } from "./layout";
+import { CARD_W, CARD_H } from "../blueprint/layout";
 import { getCardFrontTexture, getCardBackTexture } from "../blueprint/cardTextures";
 
 // A pile of cards (pioche / défausse) drawn flat, screen-aligned: a couple of

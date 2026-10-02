@@ -5,7 +5,7 @@ import * as THREE from "three";
 import Card3D from "./Card3D";
 import PileStack from "./PileStack";
 import { OpponentHand } from "./HandFan";
-import { CARD_W, CARD_H, BOARD_CARD_H, PILE_CARD_H, cardScale, zoneToWorld } from "./layout";
+import { CARD_W, CARD_H, BOARD_CARD_H, PILE_CARD_H, cardScale, zoneToWorld } from "../blueprint/layout";
 import { getGlowTexture } from "../blueprint/cardTextures";
 
 const ENGAGED_TILT = -Math.PI / 15;

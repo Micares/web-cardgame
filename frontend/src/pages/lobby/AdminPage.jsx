@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { FilePlus2, FolderOpen, ImageUp, Megaphone, Music, Send, X } from "lucide-react";
-import { api } from "../api/client";
-import Card from "../components/Card2D";
-import ParallaxBackground from "../components/ParallaxBackground";
-import FloatingHeader from "../components/FloatingHeader";
+import { api } from "../../api/client";
+import Card from "../../components/Card2D";
+import ParallaxBackground from "../../components/ParallaxBackground";
+import FloatingHeader from "../../components/FloatingHeader";
 
 const TABS = [
   { id: "cards", label: "Cartes" },

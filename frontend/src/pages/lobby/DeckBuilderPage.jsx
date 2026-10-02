@@ -9,11 +9,11 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { api } from "../api/client";
-import Card from "../components/Card2D";
-import ParallaxBackground from "../components/ParallaxBackground";
-import FloatingHeader from "../components/FloatingHeader";
-import { CARD_H } from "../components/game3d/layout";
+import { api } from "../../api/client";
+import Card from "../../components/Card2D";
+import ParallaxBackground from "../../components/ParallaxBackground";
+import FloatingHeader from "../../components/FloatingHeader";
+import { CARD_H } from "../../components/blueprint/layout";
 
 const DECK_TYPE_MAX_SIZE = { duel: 40, assembly: 60 };
 const DECK_TYPE_LABELS = { duel: "Duel", assembly: "Assembly" };

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useThree } from "@react-three/fiber";
 import { useCursor } from "@react-three/drei";
 import Card3D from "./Card3D";
-import { CARD_H, HAND_CARD_H, OPP_HAND_CARD_H, cardScale } from "./layout";
+import { CARD_H, HAND_CARD_H, OPP_HAND_CARD_H, cardScale } from "../blueprint/layout";
 
 const FAN_STEP = 0.085;
 const FAN_MAX_SPREAD = 0.55;

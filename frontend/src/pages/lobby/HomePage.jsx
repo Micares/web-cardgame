@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { api } from "../api/client";
-import FloatingHeader from "../components/FloatingHeader";
-import ParallaxBackground from "../components/ParallaxBackground";
-import GuildPoster from "../components/GuildPoster";
-import AnnouncementBanner from "../components/AnnouncementBanner";
-import { DeckFanScene, DuelScene, ForgeScene } from "../components/PosterScenes";
+import { api } from "../../api/client";
+import FloatingHeader from "../../components/FloatingHeader";
+import ParallaxBackground from "../../components/ParallaxBackground";
+import GuildPoster from "../../components/GuildPoster";
+import AnnouncementBanner from "../../components/AnnouncementBanner";
+import { DeckFanScene, DuelScene, ForgeScene } from "../../components/PosterScenes";
  import { ArrowLeft, BookOpen, Layers, ShieldCheck, Swords, Users } from "lucide-react";
 
 export default function HomePage({

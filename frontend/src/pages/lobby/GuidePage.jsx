@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { ChevronRight, Clock, Gem, Hand, Heart, Layers, Shield, Skull, Sparkles, Swords, X } from "lucide-react";
-import { api } from "../api/client";
-import FloatingHeader from "../components/FloatingHeader";
-import ParallaxBackground from "../components/ParallaxBackground";
-import Card2D from "../components/Card2D";
+import { api } from "../../api/client";
+import FloatingHeader from "../../components/FloatingHeader";
+import ParallaxBackground from "../../components/ParallaxBackground";
+import Card2D from "../../components/Card2D";
 
 const TABS = [
   { id: "rules", label: "Règles" },

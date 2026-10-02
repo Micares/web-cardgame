@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { FRAME_URLS, framesFromList } from "./blueprint/cardFrames";
-import cardBackImg from "../assets/CardBack.webp";
-import placeholderIllustration from "../assets/GoblinTest.webp";
-import attackBadgeImg from "../assets/Attaque.webp";
-import defenseBadgeImg from "../assets/Defense.webp";
-import manaBadgeImg from "../assets/Mana.webp";
+import cardBackImg from "../assets/cards/CardBack.webp";
+import placeholderIllustration from "../assets/cards/GoblinTest.webp";
+import attackBadgeImg from "../assets/cards/Attaque.webp";
+import defenseBadgeImg from "../assets/cards/Defense.webp";
+import manaBadgeImg from "../assets/cards/Mana.webp";
 import { getCardFrontTexture, getCardBackTexture, loadIllustration } from "./blueprint/cardTextures";
-import { CARD_H } from "./game3d/layout";
+import { CARD_H } from "./blueprint/layout";
 
 const WIDTH_PX = { default: 160, small: 96, medium: 116, large: 320 };
 

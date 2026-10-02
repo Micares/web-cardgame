@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Play, Swords } from "lucide-react";
-import { api } from "../api/client";
-import { connectToGame } from "../api/socket";
-import ParallaxBackground from "../components/ParallaxBackground";
-import FloatingHeader from "../components/FloatingHeader";
+import { api } from "../../api/client";
+import { connectToGame } from "../../api/socket";
+import ParallaxBackground from "../../components/ParallaxBackground";
+import FloatingHeader from "../../components/FloatingHeader";
 
 const POLL_INTERVAL_MS = 2000;
 

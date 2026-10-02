@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Layers, Loader2, Search, Swords } from "lucide-react";
-import { api } from "../api/client";
-import ParallaxBackground from "../components/ParallaxBackground";
-import ProfileModal from "../components/ProfileModal";
-import FloatingHeader from "../components/FloatingHeader";
+import { api } from "../../api/client";
+import ParallaxBackground from "../../components/ParallaxBackground";
+import ProfileModal from "../../components/ProfileModal";
+import FloatingHeader from "../../components/FloatingHeader";
 
 const MODE_LABELS = { duel: "Duel", assembly: "Assembly" };
 const MODE_DECK_SIZE = { duel: 40, assembly: 60 };
