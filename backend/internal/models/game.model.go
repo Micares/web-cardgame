@@ -26,6 +26,10 @@ type CreateGameRequest struct {
 	DeckSize        int32 `json:"deck_size"`
 }
 
+type JoinGameRequest struct {
+	Code string `json:"code"`
+}
+
 // TODO [KAN-10] : make status an enum
 type UpdateStatusRequest struct {
 	Status string `json:"status"`

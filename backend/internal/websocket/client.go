@@ -1,8 +1,10 @@
 package websocket
 
 import (
+	"crypto/rand"
 	"log"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -42,6 +44,7 @@ type Client struct {
 type Hub struct {
 	roomsMu    sync.RWMutex
 	rooms      map[string]*Room // roomID -> Room
+	joinCodes  map[string]string // private-room join code -> roomID, guarded by roomsMu
 	clients    map[*Client]bool
 	broadcast  chan []byte
 	register   chan *Client
@@ -52,6 +55,7 @@ type Hub struct {
 func newHub(repo repository.Repository) *Hub {
 	return &Hub{
 		rooms:      make(map[string]*Room),
+		joinCodes:  make(map[string]string),
 		clients:    make(map[*Client]bool),
 		broadcast:  make(chan []byte),
 		register:   make(chan *Client),
@@ -120,6 +124,52 @@ func (h *Hub) RemoveRoom(id string) {
 	h.roomsMu.Lock()
 	defer h.roomsMu.Unlock()
 	delete(h.rooms, id)
+	for code, roomID := range h.joinCodes {
+		if roomID == id {
+			delete(h.joinCodes, code)
+		}
+	}
+}
+
+// joinCodeAlphabet leaves out look-alike characters (0/O, 1/I/L) so a code
+// read aloud or copied by hand is hard to get wrong.
+const joinCodeAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+const joinCodeLength = 6
+
+// CreatePrivateRoom creates the room like CreateRoom and also generates the
+// unique join code players must enter to join it. The code lives as long as the room.
+func (h *Hub) CreatePrivateRoom(id string) (*Room, string) {
+	room := h.CreateRoom(id, false)
+
+	h.roomsMu.Lock()
+	defer h.roomsMu.Unlock()
+	for {
+		code := randomJoinCode()
+		if _, taken := h.joinCodes[code]; !taken {
+			h.joinCodes[code] = id
+			return room, code
+		}
+	}
+}
+
+// RoomIDForCode resolves a private-room join code (case-insensitive) to its room ID.
+func (h *Hub) RoomIDForCode(code string) (string, bool) {
+	h.roomsMu.RLock()
+	defer h.roomsMu.RUnlock()
+	id, ok := h.joinCodes[strings.ToUpper(strings.TrimSpace(code))]
+	return id, ok
+}
+
+func randomJoinCode() string {
+	buf := make([]byte, joinCodeLength)
+	if _, err := rand.Read(buf); err != nil {
+		panic("crypto/rand unavailable: " + err.Error())
+	}
+	for i, b := range buf {
+		buf[i] = joinCodeAlphabet[int(b)%len(joinCodeAlphabet)]
+	}
+	return string(buf)
 }
 
 // run starts the hub's main loop - call this in a goroutine
