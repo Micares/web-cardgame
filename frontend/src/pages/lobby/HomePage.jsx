@@ -19,7 +19,7 @@ export default function HomePage({
   onJoinRoom,
   onStartMatchmaking,
 }) {
-  const [joinId, setJoinId] = useState("");
+  const [joinCode, setJoinCode] = useState("");
   const [playMode, setPlayMode] = useState(null); // null | "private" | "matchmaking"
   const [deckCards, setDeckCards] = useState([]);
 
@@ -47,8 +47,9 @@ export default function HomePage({
 
   function handleJoin(e) {
     e.preventDefault();
-    if (!joinId.trim()) return;
-    onJoinRoom(joinId.trim());
+    const code = joinCode.trim().toUpperCase();
+    if (!code) return;
+    onJoinRoom(code);
   }
 
   return (
@@ -123,10 +124,13 @@ export default function HomePage({
                 </div>
                 <form onSubmit={handleJoin} className="flex gap-2">
                   <input
-                    placeholder="ID de la partie"
-                    value={joinId}
-                    onChange={(e) => setJoinId(e.target.value)}
-                    className="w-full min-w-0 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white placeholder-white/30 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
+                    placeholder="Code de la partie"
+                    value={joinCode}
+                    maxLength={6}
+                    autoComplete="off"
+                    spellCheck={false}
+                    onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                    className="w-full min-w-0 rounded-lg font-mono tracking-widest border border-white/10 bg-white/5 px-3 py-2 text-sm text-white placeholder-white/30 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30"
                   />
                   <button
                     type="submit"

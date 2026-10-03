@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Play, Swords } from "lucide-react";
+import { ArrowLeft, Check, Copy, Play, Swords } from "lucide-react";
 import { api } from "../../api/client";
 import { connectToGame } from "../../api/socket";
 import ParallaxBackground from "../../components/shared/ParallaxBackground";
@@ -29,13 +29,15 @@ function Field({ label, children }) {
 export default function RoomPage({
   token,
   user,
-  joinGameId,
+  joinCode,
   onStart,
   onExit,
   onLogout,
   onUpdateUser,
 }) {
   const [gameId, setGameId] = useState(null);
+  const [roomCode, setRoomCode] = useState(joinCode);
+  const [codeCopied, setCodeCopied] = useState(false);
   const [game, setGame] = useState(null);
   const [players, setPlayers] = useState([]);
   const [myDecks, setMyDecks] = useState([]);
@@ -65,12 +67,12 @@ export default function RoomPage({
 
     (async () => {
       try {
-        if (joinGameId) {
-          await api.joinGame(token, joinGameId);
-          setGameId(Number(joinGameId));
+        if (joinCode) {
+          const player = await api.joinGame(token, joinCode);
+          setGameId(player.game_id);
         } else {
           const newGame = await api.createGame(token, settingsRef.current);
-          await api.joinGame(token, newGame.id);
+          setRoomCode(newGame.join_code);
           setGameId(newGame.id);
           setSettingsReady(true);
         }
@@ -83,7 +85,7 @@ export default function RoomPage({
       .listDecks(token)
       .then((data) => setMyDecks(data || []))
       .catch((err) => setError(err.message));
-  }, [token, joinGameId]);
+  }, [token, joinCode]);
 
   useEffect(() => {
     if (!gameId) return undefined;
@@ -170,6 +172,16 @@ export default function RoomPage({
     }
   }
 
+  async function handleCopyCode() {
+    try {
+      await navigator.clipboard.writeText(roomCode);
+      setCodeCopied(true);
+      setTimeout(() => setCodeCopied(false), 1500);
+    } catch {
+      // Clipboard unavailable (e.g. non-HTTPS): the code stays visible to copy by hand.
+    }
+  }
+
   function updateSetting(key, value) {
     if (key === "mode") {
       setSettings((prev) => ({ ...prev, mode: value, ...GAME_MODE_PRESETS[value] }));
@@ -184,7 +196,7 @@ export default function RoomPage({
         <ParallaxBackground opacity={0.45} tint="#7c8fff" parallaxStrength={0.3} />
         <div className="relative z-10 flex flex-col items-center gap-3 text-center">
           <p className="text-sm text-white/60">
-            {joinGameId ? "Connexion à la salle…" : "Création de la salle…"}
+            {joinCode ? "Connexion à la salle…" : "Création de la salle…"}
           </p>
           {error && (
             <p className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
@@ -217,7 +229,7 @@ export default function RoomPage({
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,transparent_0%,rgba(10,10,14,0.55)_60%,rgba(8,6,5,0.92)_100%)]" />
 
       <FloatingHeader
-        title={`Salle #${gameId}`}
+        title="Partie privée"
         onBack={onExit}
         user={user}
         token={token}
@@ -230,6 +242,28 @@ export default function RoomPage({
           <p className="mb-4 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
             {error}
           </p>
+        )}
+
+        {roomCode && (
+          <div className="mb-6 flex flex-col items-center gap-2 text-center">
+            <p className="text-xs font-semibold uppercase tracking-widest text-white/50">
+              Code de la partie
+            </p>
+            <button
+              type="button"
+              onClick={handleCopyCode}
+              title="Copier le code"
+              className="flex appearance-none items-center gap-3 rounded-xl border border-indigo-300/30 bg-indigo-500/10 px-5 py-3 font-mono text-2xl font-bold tracking-[0.3em] text-white transition hover:border-indigo-300 hover:bg-indigo-500/20"
+            >
+              {roomCode}
+              {codeCopied ? (
+                <Check className="h-5 w-5 text-emerald-400" />
+              ) : (
+                <Copy className="h-5 w-5 text-white/60" />
+              )}
+            </button>
+            <p className="text-xs text-white/40">Partage ce code pour inviter tes amis.</p>
+          </div>
         )}
 
         <div className="mb-6 flex flex-wrap justify-center gap-4">

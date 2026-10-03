@@ -42,7 +42,7 @@ function App() {
   const [preAuthRoute] = useState(initialPreAuthRoute);
   const [page, setPage] = useState(preAuthRoute.page);
   const [gameId, setGameId] = useState(null);
-  const [joinGameId, setJoinGameId] = useState(null);
+  const [joinCode, setJoinCode] = useState(null);
   const [matchmakingMode, setMatchmakingMode] = useState(null);
   const [checkingActiveGame, setCheckingActiveGame] = useState(true);
 
@@ -154,13 +154,13 @@ function App() {
         user={user}
         onLogout={handleLogout}
         onUpdateUser={handleUpdateUser}
-        joinGameId={joinGameId}
+        joinCode={joinCode}
         onStart={(id) => {
           setGameId(id);
           setPage("game");
         }}
         onExit={() => {
-          setJoinGameId(null);
+          setJoinCode(null);
           setPage("home");
         }}
       />
@@ -213,11 +213,11 @@ function App() {
         onOpenGuide={() => setPage("guide")}
         onOpenAdmin={user.role === "admin" ? () => setPage("admin") : undefined}
         onCreateRoom={() => {
-          setJoinGameId(null);
+          setJoinCode(null);
           setPage("room");
         }}
-        onJoinRoom={(id) => {
-          setJoinGameId(id);
+        onJoinRoom={(code) => {
+          setJoinCode(code);
           setPage("room");
         }}
         onStartMatchmaking={(mode) => {
