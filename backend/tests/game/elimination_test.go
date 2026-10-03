@@ -1,6 +1,7 @@
 package game_test
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/Micares/web-cardgame/internal/game"
@@ -38,5 +39,41 @@ func TestDefeatedPlayerIsSkippedInTurnOrder(t *testing.T) {
 	}
 	if !seen[1] || !seen[3] {
 		t.Errorf("both surviving players should have taken turns, saw %v", seen)
+	}
+}
+
+// An eliminated player is out of the game: they can't be attacked, and the
+// creatures left on their board can't be chosen as targets.
+func TestEliminatedPlayerIsOutOfPlay(t *testing.T) {
+	s := newTripleState()
+	leftover := models.Card{ID: 710, Name: "leftover", CardType: "creature", Defense: 3, InstanceID: 900}
+	s.Players[3].Board = append(s.Players[3].Board, leftover)
+	s.Players[3].Life = 0
+
+	zap := models.Card{
+		ID: 711, Name: "zap", CardType: "spell",
+		Effects: []models.CardEffect{{
+			Effect:         models.Effect{Name: "deal_damage"},
+			Trigger:        models.TriggerOnCast,
+			TargetSelector: models.TargetChosenEnemy,
+			Params:         json.RawMessage(`{"amount":1}`),
+		}},
+	}
+	s.Players[1].Hand = append(s.Players[1].Hand, zap, chargeCreature(712, 2, 2))
+
+	if s.PlayCard(1, 711, leftover.InstanceID) {
+		t.Errorf("a creature on an eliminated player's board must not be targetable")
+	}
+	if !s.PlayCard(1, 712, 0) {
+		t.Fatalf("playing the creature should succeed")
+	}
+	attacker, _ := findBoardCardByID(s.Players[1].Board, 712)
+
+	s.NextPhase() // main -> combat
+	if s.DeclareAttack(1, 3, []int64{attacker.InstanceID}) {
+		t.Errorf("an eliminated player must not be attackable")
+	}
+	if !s.DeclareAttack(1, 2, []int64{attacker.InstanceID}) {
+		t.Errorf("attacking a living opponent should succeed")
 	}
 }

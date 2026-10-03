@@ -62,6 +62,9 @@ func (s *State) DeclareAttack(playerAttackerID int64, playerDefenderID int64, at
 	if attacker == nil || defender == nil {
 		return false
 	}
+	if playerDefenderID == playerAttackerID || defender.isDefeated() {
+		return false // only a living opponent can be attacked
+	}
 
 	requested := append([]int64(nil), attackerCardIDs...)
 	seen := make(map[int64]bool, len(requested))

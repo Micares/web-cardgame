@@ -423,7 +423,8 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
 
   function onToggleBoardCard(playerId, instanceId) {
     if (pendingCardPlay) {
-      if (isValidTarget(pendingCardPlay.pool, playerId, user.id)) {
+      const target = state.Players[playerId]?.Board?.find((c) => c.instance_id === instanceId);
+      if (target?.card_type === "creature" && isValidTarget(pendingCardPlay.pool, playerId, user.id)) {
         playCardSound(pendingCardPlay.card);
         playCard(pendingCardPlay.card.id, instanceId);
         setPendingCardPlay(null);
@@ -453,6 +454,10 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
     for (const id of turnOrder) {
       if (isValidTarget(pendingCardPlay.pool, id, user.id)) {
         boardSelectable[id] = true;
+        // Only creatures can be chosen - buildings and equipment aren't targets.
+        boardSelectableIds[id] = (state.Players[id]?.Board ?? [])
+          .filter((c) => c.card_type === "creature")
+          .map((c) => c.instance_id);
       }
     }
   }

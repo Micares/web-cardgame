@@ -32,13 +32,18 @@ func chosenTargetSelector(card models.Card) (models.TargetSelector, bool) {
 }
 
 // validChosenTarget reports whether targetInstanceID is a creature currently
-// on a board that matches selector's pool from controller's point of view.
+// on a living player's board that matches selector's pool from controller's
+// point of view. Buildings and equipment can never be chosen, and an
+// eliminated player's board is out of play.
 func (s *State) validChosenTarget(controller int64, selector models.TargetSelector, targetInstanceID int64) bool {
 	if targetInstanceID == 0 {
 		return false
 	}
 	for pid, p := range s.Players {
-		if _, ok := p.findBoardCard(targetInstanceID); ok {
+		if card, ok := p.findBoardCard(targetInstanceID); ok {
+			if card.CardType != "creature" || p.isDefeated() {
+				return false
+			}
 			switch selector {
 			case models.TargetChosenAlly:
 				return pid == controller
