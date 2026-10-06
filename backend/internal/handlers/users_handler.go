@@ -113,6 +113,7 @@ func (h *UserHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	req.Email = normalizeEmail(req.Email)
 	if req.Username == "" || req.Email == "" {
 		http.Error(w, "username and email are required", http.StatusBadRequest)
 		return

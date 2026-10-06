@@ -73,6 +73,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	req.Email = normalizeEmail(req.Email)
 
 	if req.Username == "" || req.Email == "" || req.Password == "" {
 		http.Error(w, "username, email and password are required", http.StatusBadRequest)
@@ -119,6 +120,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	req.Email = normalizeEmail(req.Email)
 
 	if req.Email == "" || req.Password == "" {
 		http.Error(w, "email and password are required", http.StatusBadRequest)
@@ -158,6 +160,7 @@ func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	req.Email = normalizeEmail(req.Email)
 	if req.Email == "" {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return

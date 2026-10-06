@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 )
 
 // parseIDParam extracts an int64 path parameter, writing a 400 response and
@@ -42,4 +43,8 @@ func serverErr(w http.ResponseWriter, err error) bool {
 		return true
 	}
 	return false
+}
+
+func normalizeEmail(email string) string {
+	return strings.ToLower(strings.TrimSpace(email))
 }
