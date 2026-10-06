@@ -112,6 +112,7 @@ export default function RoomPage({
     if (!gameId) return undefined;
     const socket = connectToGame(gameId, token);
     socket.on("game_state", () => onStartRef.current(gameId));
+    socket.on("rejected", () => setError("Cette salle n'existe plus."));
     return () => socket.close();
   }, [gameId, token]);
 

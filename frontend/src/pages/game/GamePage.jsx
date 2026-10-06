@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import {ChevronLeft,ChevronRight,Droplet,Heart,Shield,SkipForward,Skull,Swords,Trophy,} from "lucide-react";
-import { connectToGame } from "../../api/socket";
+import {ArrowLeft,ChevronLeft,ChevronRight,Droplet,Heart,Shield,SkipForward,Skull,Swords,Trophy,WifiOff,} from "lucide-react";
+import { CLOSE_UNAUTHORIZED, connectToGame } from "../../api/socket";
 import { api } from "../../api/client";
 import { useAudio } from "../../audio/AudioProvider";
 import GameScene from "../../components/game/game3d/GameScene";
@@ -20,6 +20,25 @@ const PHASE_LABELS = {
   end: "Fin de tour",
 };
 const PHASE_ORDER = ["main", "combat", "main2", "end"];
+
+function rejectionMessage(code) {
+  return code === CLOSE_UNAUTHORIZED
+    ? "Votre session a expiré. Reconnectez-vous."
+    : "Cette partie n'existe plus";
+}
+
+function BackHomeButton({ onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="mt-2 flex appearance-none items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-medium text-white/80 transition hover:border-indigo-400 hover:text-white"
+    >
+      <ArrowLeft className="h-4 w-4" />
+      Retour à l'accueil
+    </button>
+  );
+}
 
 function StatBar({ value, max, gradient, icon: Icon, iconColor }) {
   const pct = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
@@ -173,6 +192,10 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
   // click a hand card to sacrifice for it.
   const [overflowKeepMode, setOverflowKeepMode] = useState(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
+  // true while the socket is down and retrying; rejectedCode is set once the
+  // server refused the connection for good (room gone, session expired).
+  const [disconnected, setDisconnected] = useState(false);
+  const [rejectedCode, setRejectedCode] = useState(null);
   const socketRef = useRef(null);
   const { playCardSound } = useAudio();
   const heardCardsRef = useRef(null);
@@ -192,6 +215,12 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
     socket.on("error", (_payload, err) => setError(err || "Unknown error"));
     socket.on("game_over", (payload) => {
       setGameOver(payload);
+      setPhaseEndsAt(null);
+    });
+    socket.on("open", () => setDisconnected(false));
+    socket.on("close", () => setDisconnected(true));
+    socket.on("rejected", (code) => {
+      setRejectedCode(code);
       setPhaseEndsAt(null);
     });
 
@@ -271,12 +300,24 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
       <div className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-neutral-950 p-4 text-white">
         <ParallaxBackground opacity={0.5} tint="#c96a6a" parallaxStrength={0.25} />
         <div className="relative z-10 flex flex-col items-center gap-3 text-center">
-          <p className="text-sm text-white/60">Connexion à la partie {gameId}…</p>
+          {rejectedCode ? (
+            <p className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+              {rejectionMessage(rejectedCode)}
+            </p>
+          ) : (
+            <>
+              <p className="text-sm text-white/60">Connexion à la partie {gameId}…</p>
+              {disconnected && (
+                <p className="text-xs text-white/40">Le serveur ne répond pas, nouvelle tentative…</p>
+              )}
+            </>
+          )}
           {error && (
             <p className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
               {error}
             </p>
           )}
+          <BackHomeButton onClick={onExit} />
         </div>
       </div>
     );
@@ -286,7 +327,10 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
   if (!me) {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-neutral-950 text-white">
-        <p className="text-sm text-white/60">Vous ne participez pas à cette partie.</p>
+        <div className="flex flex-col items-center gap-3 text-center">
+          <p className="text-sm text-white/60">Vous ne participez pas à cette partie.</p>
+          <BackHomeButton onClick={onExit} />
+        </div>
       </div>
     );
   }
@@ -600,6 +644,12 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
       </div>
 
       <div className="pointer-events-none absolute inset-x-0 top-28 z-20 flex flex-col items-center gap-2 px-4">
+        {disconnected && !rejectedCode && !gameOver && (
+          <p className="flex animate-[hud-in_.3s_ease-out_both] items-center gap-2 rounded-xl border border-amber-400/30 border-l-2 border-l-amber-400 bg-neutral-950/70 px-4 py-2 text-sm text-amber-100 shadow-lg shadow-black/40 backdrop-blur-md">
+            <WifiOff className="h-4 w-4 flex-shrink-0 text-amber-300" />
+            Connexion perdue, reconnexion…
+          </p>
+        )}
         {error && (
           <p className="pointer-events-auto animate-[hud-in_.3s_ease-out_both] rounded-xl border border-red-400/30 border-l-2 border-l-red-400 bg-neutral-950/70 px-4 py-2 text-sm text-red-200 shadow-lg shadow-black/40 backdrop-blur-md">
             {error}
@@ -761,6 +811,16 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
                 Quitter la partie
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {rejectedCode && !gameOver && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+          <div className="flex w-full max-w-sm animate-[hud-pop_.35s_cubic-bezier(.2,.8,.2,1)_both] flex-col items-center gap-3 rounded-3xl border border-red-400/30 bg-neutral-950/80 p-6 text-center shadow-2xl shadow-black/60 backdrop-blur-xl">
+            <h3 className="text-base font-semibold text-white">Partie indisponible</h3>
+            <p className="text-sm text-white/60">{rejectionMessage(rejectedCode)}</p>
+            <BackHomeButton onClick={onExit} />
           </div>
         </div>
       )}

@@ -31,6 +31,16 @@ const (
 	// Maximum message size allowed from client - prevents memory exhaustion attacks
 	maxMessageSize = 512 * 1024 // 512KB
 )
+const (
+	CloseUnauthorized = 4401
+	CloseRoomNotFound = 4404
+)
+
+// CloseWith sends a close frame carrying code and reason, then drops the connection.
+func CloseWith(conn *websocket.Conn, code int, reason string) {
+	conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(code, reason), time.Now().Add(writeWait))
+	conn.Close()
+}
 
 type Client struct {
 	hub    *Hub
@@ -43,7 +53,7 @@ type Client struct {
 // Hub maintains the set of active clients and all active rooms.
 type Hub struct {
 	roomsMu    sync.RWMutex
-	rooms      map[string]*Room // roomID -> Room
+	rooms      map[string]*Room  // roomID -> Room
 	joinCodes  map[string]string // private-room join code -> roomID, guarded by roomsMu
 	clients    map[*Client]bool
 	broadcast  chan []byte
@@ -84,13 +94,13 @@ func (h *Hub) Connect(conn *websocket.Conn, userID int64, roomID string) {
 		roomID: roomID,
 		send:   make(chan []byte, 256),
 	}
-	h.register <- c
-	if room, ok := h.GetRoom(roomID); ok {
-		if !room.Join(c) {
-			// second check: the room may have self-removed
-			log.Printf("room %s no longer available for client %d", roomID, userID)
-		}
+	room, ok := h.GetRoom(roomID)
+	if !ok || !room.Join(c) {
+		log.Printf("room %s no longer available for client %d", roomID, userID)
+		CloseWith(conn, CloseRoomNotFound, "room not found")
+		return
 	}
+	h.register <- c
 	go c.writePump()
 	go c.readPump()
 }

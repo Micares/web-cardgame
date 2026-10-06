@@ -10,8 +10,14 @@ function wsOrigin() {
 const RECONNECT_BASE_MS = 500;
 const RECONNECT_MAX_MS = 10000;
 
+export const CLOSE_UNAUTHORIZED = 4401;
+export const CLOSE_ROOM_NOT_FOUND = 4404;
+const isRejection = (code) => code >= 4000 && code < 5000;
+
 function createReconnectingSocket(buildUrl, messageTypes) {
-  const listeners = Object.fromEntries([...messageTypes, "open", "close"].map((t) => [t, []]));
+  const listeners = Object.fromEntries(
+    [...messageTypes, "open", "close", "rejected"].map((t) => [t, []]),
+  );
   let socket = null;
   let closedByCaller = false;
   let attempt = 0;
@@ -25,9 +31,13 @@ function createReconnectingSocket(buildUrl, messageTypes) {
       listeners.open.forEach((cb) => cb());
     });
 
-    socket.addEventListener("close", () => {
+    socket.addEventListener("close", (event) => {
       listeners.close.forEach((cb) => cb());
       if (closedByCaller) return;
+      if (isRejection(event.code)) {
+        listeners.rejected.forEach((cb) => cb(event.code, event.reason));
+        return;
+      }
       const delay = Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** attempt);
       attempt += 1;
       reconnectTimer = setTimeout(connect, delay);

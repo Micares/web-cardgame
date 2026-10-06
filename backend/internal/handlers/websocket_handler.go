@@ -46,7 +46,7 @@ func NewWebSocketHandler(hub *ws.Hub, allowedOrigins []string) *WebSocketHandler
 func (h *WebSocketHandler) ServeWS(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromRequest(r)
 	if !ok {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		h.reject(w, r, ws.CloseUnauthorized, "unauthorized")
 		return
 	}
 
@@ -56,7 +56,8 @@ func (h *WebSocketHandler) ServeWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, exists := h.hub.GetRoom(roomID); !exists {
-		http.Error(w, "room not found", http.StatusNotFound)
+		// e.g. the match ended, or the server restarted and lost its in-memory rooms
+		h.reject(w, r, ws.CloseRoomNotFound, "room not found")
 		return
 	}
 	conn, err := h.upgrader.Upgrade(w, r, nil)
@@ -68,13 +69,21 @@ func (h *WebSocketHandler) ServeWS(w http.ResponseWriter, r *http.Request) {
 	h.hub.Connect(conn, userID, roomID)
 }
 
+func (h *WebSocketHandler) reject(w http.ResponseWriter, r *http.Request, code int, reason string) {
+	conn, err := h.upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		return // Upgrade has already written an HTTP error response
+	}
+	ws.CloseWith(conn, code, reason)
+}
+
 // ServeChatWS connects the authenticated user to their personal chat room,
 // creating it on first connect (unlike game rooms, which must already exist
 // - a chat room has no game.State and isn't tied to a room ID from the URL).
 func (h *WebSocketHandler) ServeChatWS(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromRequest(r)
 	if !ok {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		h.reject(w, r, ws.CloseUnauthorized, "unauthorized")
 		return
 	}
 
