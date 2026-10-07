@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // parseIDParam extracts an int64 path parameter, writing a 400 response and
@@ -47,4 +48,32 @@ func serverErr(w http.ResponseWriter, err error) bool {
 
 func normalizeEmail(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))
+}
+
+const (
+	minPasswordLen = 6
+	maxPasswordLen = 72 // bytes; bcrypt rejects anything longer
+	minUsernameLen = 3
+	maxUsernameLen = 50  // users.username is VARCHAR(50)
+	maxEmailLen    = 255 // users.email is VARCHAR(255)
+)
+
+func validatePassword(password string) string {
+	if len(password) < minPasswordLen {
+		return "password must be at least 6 characters"
+	}
+	if len(password) > maxPasswordLen {
+		return "password must be at most 72 bytes"
+	}
+	return ""
+}
+
+func validateAccountFields(username, email string) string {
+	if n := utf8.RuneCountInString(username); n < minUsernameLen || n > maxUsernameLen {
+		return "username must be between 3 and 50 characters"
+	}
+	if utf8.RuneCountInString(email) > maxEmailLen {
+		return "email must be at most 255 characters"
+	}
+	return ""
 }
