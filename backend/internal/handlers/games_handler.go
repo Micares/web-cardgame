@@ -325,6 +325,10 @@ func (h *GameHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "status is required", http.StatusBadRequest)
 		return
 	}
+	if req.Status != "ongoing" {
+		http.Error(w, "only \"ongoing\" can be requested; a game ends when a winner is decided", http.StatusBadRequest)
+		return
+	}
 	players, err := h.repo.GetPlayersByGame(id)
 	if serverErr(w, err) {
 		return
@@ -333,18 +337,22 @@ func (h *GameHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden: not a participant of this game", http.StatusForbidden)
 		return
 	}
-	if req.Status == "ongoing" {
-		currentGame, err := h.repo.GetGame(id)
-		if err != nil {
-			http.Error(w, "game not found", http.StatusNotFound)
-			return
-		}
-		if currentGame.Status != "ongoing" {
-			if err := h.startGame(currentGame, players); err != nil {
-				http.Error(w, err.Error(), http.StatusBadRequest)
-				return
-			}
-		}
+	currentGame, err := h.repo.GetGame(id)
+	if err != nil {
+		http.Error(w, "game not found", http.StatusNotFound)
+		return
+	}
+	if currentGame.Status != "pending" {
+		http.Error(w, "game has already started or finished", http.StatusConflict)
+		return
+	}
+	if len(players) != int(currentGame.NumberOfPlayers) {
+		http.Error(w, fmt.Sprintf("game is not full: %d/%d players", len(players), currentGame.NumberOfPlayers), http.StatusConflict)
+		return
+	}
+	if err := h.startGame(currentGame, players); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
 	}
 	updatedGame, err := h.repo.UpdateGameStatus(id, req.Status)
 	if err != nil {
