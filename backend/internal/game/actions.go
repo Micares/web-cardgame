@@ -66,10 +66,14 @@ func (s *State) DeclareAttack(playerAttackerID int64, playerDefenderID int64, at
 		return false // only a living opponent can be attacked
 	}
 
-	requested := append([]int64(nil), attackerCardIDs...)
-	seen := make(map[int64]bool, len(requested))
-	for _, id := range requested {
-		seen[id] = true
+	// Drop repeated IDs: listing a creature twice must not let it hit twice.
+	requested := make([]int64, 0, len(attackerCardIDs))
+	seen := make(map[int64]bool, len(attackerCardIDs))
+	for _, id := range attackerCardIDs {
+		if !seen[id] {
+			seen[id] = true
+			requested = append(requested, id)
+		}
 	}
 	for _, card := range attacker.Board {
 		if HasKeyword(card, KeywordRage) && canAttack(card) && !seen[card.InstanceID] {
