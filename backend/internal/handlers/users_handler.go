@@ -38,6 +38,9 @@ func (h *UserHandler) UploadAvatar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// ParseMultipartForm's limit only caps memory (the rest spills to disk),
+	// so cap the body itself; the extra 64KB is room for the multipart framing.
+	r.Body = http.MaxBytesReader(w, r.Body, maxAvatarBytes+64<<10)
 	if err := r.ParseMultipartForm(maxAvatarBytes); err != nil {
 		http.Error(w, "upload too large or invalid", http.StatusBadRequest)
 		return
