@@ -50,7 +50,7 @@ const RARITY_STYLES = {
 // French label per keyword, plus a short note only where the catalog
 // description alone doesn't say how the engine really applies it.
 const KEYWORD_INFO = {
-  taunt: { label: "Provocation", detail: "Elles doivent toutes bloquer avant les autres créatures." },
+  guard: { label: "Bloqueuse" },
   charge: { label: "Charge" },
   windfury: { label: "Furie des vents" },
   stealth: { label: "Camouflage", detail: "Se révèle en attaquant ou en bloquant." },

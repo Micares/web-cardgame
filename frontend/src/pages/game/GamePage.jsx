@@ -349,14 +349,12 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
     !pendingCardPlay &&
     !overflowCard;
   const iAmDefenderPending = pending?.DefenderID === user.id;
-  const hasReadyAttacker = (me.Board ?? []).some(
-    (c) => c.card_type === "creature" && c.engaged,
-  );
+  // Guard creatures stay engaged (they can still block) but never attack.
+  const canCardAttack = (c) =>
+    c.card_type === "creature" && c.engaged && !(c.keywords ?? []).some((k) => k.name === "guard");
+  const hasReadyAttacker = (me.Board ?? []).some(canCardAttack);
   const hasForcedRageAttacker = (me.Board ?? []).some(
-    (c) =>
-      c.card_type === "creature" &&
-      c.engaged &&
-      (c.keywords ?? []).some((k) => k.name === "rage"),
+    (c) => canCardAttack(c) && (c.keywords ?? []).some((k) => k.name === "rage"),
   );
   const canDeclareAttack = isMyTurn && state.Phase === "combat" && !pending;
   const mustDeclareBlocks = state.Phase === "combat" && iAmDefenderPending;
@@ -478,8 +476,9 @@ export default function GamePage({ token, user, gameId, onExit, onLogout, onUpda
     if (playerId === user.id) {
       const card = me.Board?.find((c) => c.instance_id === instanceId);
       if (!card?.engaged) return;
-      if (canDeclareAttack) toggleAttacker(instanceId);
-      else if (mustDeclareBlocks) toggleMyBlockerCandidate(instanceId);
+      if (canDeclareAttack) {
+        if (canCardAttack(card)) toggleAttacker(instanceId);
+      } else if (mustDeclareBlocks) toggleMyBlockerCandidate(instanceId);
     } else if (
       mustDeclareBlocks &&
       playerId === pending.AttackerID &&
