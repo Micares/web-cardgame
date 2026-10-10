@@ -351,6 +351,10 @@ func (h *GameHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.startGame(currentGame, players); err != nil {
+		if errors.Is(err, errGameAlreadyStarted) {
+			http.Error(w, "game has already started or finished", http.StatusConflict)
+			return
+		}
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
@@ -361,6 +365,9 @@ func (h *GameHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, toModelGame(updatedGame))
 }
+
+// errGameAlreadyStarted means a concurrent request installed the room's match first.
+var errGameAlreadyStarted = errors.New("game has already started")
 
 func (h *GameHandler) startGame(gameRow db.Game, players []db.GetPlayersByGameRow) error {
 	gameID := gameRow.ID
@@ -399,7 +406,9 @@ func (h *GameHandler) startGame(gameRow db.Game, players []db.GetPlayersByGameRo
 		ManaPerTurn:  int(gameRow.ManaPerTurn),
 		MaxMana:      int(gameRow.MaxMana),
 	}
-	room.SetState(game.NewState(gameID, statePlayers, turnOrder, h.cardCatalog(), rules))
+	if !room.SetState(game.NewState(gameID, statePlayers, turnOrder, h.cardCatalog(), rules)) {
+		return errGameAlreadyStarted
+	}
 	return nil
 }
 
