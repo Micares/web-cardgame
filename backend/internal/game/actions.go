@@ -126,9 +126,6 @@ func (s *State) DeclareBlock(playerDefenderID int64, blocks map[int64]int64) boo
 	if defender == nil || s.Players[s.PendingAttackerID] == nil {
 		return false
 	}
-	if !validTauntAssignment(defender, blocks) {
-		return false // an available taunt creature was left out of the block assignment
-	}
 	// Declaring blocks is a deliberate action: it keeps an otherwise idle
 	// defender off the inactivity-forfeit track.
 	delete(s.idleTimeouts, playerDefenderID)
@@ -150,6 +147,7 @@ func (s *State) resolveBlocks(playerDefenderID int64, blocks map[int64]int64) bo
 	defender := s.Players[playerDefenderID]
 
 	attackedIDs := s.PendingAttackerCardIDs
+	blocks = assignGuards(attacker, defender, attackedIDs, blocks)
 
 	// Mark the attackers as having attacked, so they can't be declared again this turn.
 	for _, id := range attackedIDs {
@@ -239,21 +237,33 @@ func (s *State) resolveBlocks(playerDefenderID int64, blocks map[int64]int64) bo
 	return true
 }
 
-// validTauntAssignment enforces that every taunt creature able to block is
-// used as a blocker for some attacker before the declaration is accepted -
-// the closest equivalent, in a defender-assigns-blockers engine, to taunt
-// forcing the attacker to go through it first.
-func validTauntAssignment(defender *Player, blocks map[int64]int64) bool {
-	usedBlockers := make(map[int64]bool, len(blocks))
-	for _, blockerID := range blocks {
-		usedBlockers[blockerID] = true
-	}
-	for _, card := range defender.Board {
-		if HasKeyword(card, KeywordTaunt) && canBlock(card) && !usedBlockers[card.InstanceID] {
-			return false
+func assignGuards(attacker, defender *Player, attackedIDs []int64, blocks map[int64]int64) map[int64]int64 {
+	assigned := make(map[int64]int64, len(attackedIDs))
+	used := make(map[int64]bool, len(attackedIDs))
+	for _, attackerID := range attackedIDs {
+		blockerID, ok := blocks[attackerID]
+		if !ok || used[blockerID] {
+			continue
+		}
+		if card, found := defender.findBoardCard(blockerID); found && canBlock(card) {
+			assigned[attackerID] = blockerID
+			used[blockerID] = true
 		}
 	}
-	return true
+	for _, card := range defender.Board {
+		if !HasKeyword(card, KeywordGuard) || !canBlock(card) || used[card.InstanceID] {
+			continue
+		}
+		for _, attackerID := range attackedIDs {
+			if _, blocked := assigned[attackerID]; blocked || !attacker.hasBoardCard(attackerID) {
+				continue
+			}
+			assigned[attackerID] = card.InstanceID
+			used[card.InstanceID] = true
+			break
+		}
+	}
+	return assigned
 }
 
 func (s *State) EndTurn(playerID int64) bool {

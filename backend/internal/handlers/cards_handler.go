@@ -267,7 +267,7 @@ func (h *CardHandler) UploadCardSound(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, toModelCard(card))
 }
 
-// AddCardKeyword grants a card a keyword from the catalog (e.g. taunt, charge).
+// AddCardKeyword grants a card a keyword from the catalog (e.g. guard, charge).
 func (h *CardHandler) AddCardKeyword(w http.ResponseWriter, r *http.Request) {
 	cardID, ok := parseIDParam(w, r, "id", "card id")
 	if !ok {
