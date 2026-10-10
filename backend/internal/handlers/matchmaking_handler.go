@@ -38,7 +38,12 @@ type queueEntry struct {
 	deckID   int64
 	elo      int32
 	joinedAt time.Time
+	lastSeen time.Time // last status poll, used to drop inactive players from the queue
 }
+
+// queueEntryTTL drops a player whose client stopped polling (tab closed,
+// refresh, logout) so nobody gets matched against an absent opponent.
+const queueEntryTTL = 10 * time.Second
 
 type Matchmaker struct {
 	mu      sync.Mutex
@@ -80,12 +85,15 @@ func (m *Matchmaker) leave(userID int64) {
 	}
 }
 
+// isQueued reports whether userID is waiting in a queue, and counts the
+// check as a sign of life for that entry.
 func (m *Matchmaker) isQueued(userID int64) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, entries := range m.queues {
 		for _, e := range entries {
 			if e.userID == userID {
+				e.lastSeen = time.Now()
 				return true
 			}
 		}
@@ -106,7 +114,13 @@ func (m *Matchmaker) takeResult(userID int64) (int64, bool) {
 func (m *Matchmaker) popGroup(mode MatchmakingMode, n int) []*queueEntry {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	entries := m.queues[mode]
+	entries := m.queues[mode][:0]
+	for _, e := range m.queues[mode] {
+		if time.Since(e.lastSeen) <= queueEntryTTL {
+			entries = append(entries, e)
+		}
+	}
+	m.queues[mode] = entries
 	if len(entries) < n {
 		return nil
 	}
@@ -177,7 +191,8 @@ func (h *GameHandler) JoinMatchmaking(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.matchmaker.join(mode, &queueEntry{userID: userID, deckID: req.DeckID, elo: user.Elo, joinedAt: time.Now()})
+	now := time.Now()
+	h.matchmaker.join(mode, &queueEntry{userID: userID, deckID: req.DeckID, elo: user.Elo, joinedAt: now, lastSeen: now})
 	h.tryMatch(mode)
 
 	writeJSON(w, http.StatusOK, map[string]bool{"queued": true})
