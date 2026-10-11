@@ -36,6 +36,7 @@ func maxAttacks(card models.Card) int32 {
 	}
 	return 1
 }
+
 // canAttack reports whether card may be declared as an attacker - guard
 // creatures only ever defend, even if otherwise engaged.
 func canAttack(card models.Card) bool {
