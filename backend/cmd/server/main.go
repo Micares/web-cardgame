@@ -134,7 +134,7 @@ func main() {
 	http.Handle("POST /games/create", middleware.Chain(
 		http.HandlerFunc(gameHandler.CreateGame), cors, middleware.AuthMiddleware,
 	))
-	http.Handle("POST /games/{id}/join", middleware.Chain(
+	http.Handle("POST /games/join", middleware.Chain(
 		http.HandlerFunc(gameHandler.JoinGame), cors, middleware.AuthMiddleware,
 	))
 	http.Handle("POST /games/{id}/status", middleware.Chain(

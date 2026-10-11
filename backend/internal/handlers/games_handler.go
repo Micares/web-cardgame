@@ -138,7 +138,19 @@ func (h *GameHandler) cardCatalog() game.CatalogCardProvider {
 	}
 }
 
+type privateGameResponse struct {
+	models.Game
+	JoinCode string `json:"join_code"`
+}
+
+// CreateGame creates a private game, seats the creator in position 1 and
+// returns the generated join code, the only way for others to join it.
 func (h *GameHandler) CreateGame(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
 	req, ok := decodeJSON[models.CreateGameRequest](w, r)
 	if !ok {
 		return
@@ -152,8 +164,12 @@ func (h *GameHandler) CreateGame(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not create game", http.StatusInternalServerError)
 		return
 	}
-	h.hub.CreateRoom(strconv.FormatInt(game.ID, 10), false)
-	writeJSON(w, http.StatusCreated, toModelGame(game))
+	if _, err := h.repo.AddPlayerToGame(game.ID, userID, 1); err != nil {
+		http.Error(w, "could not join game", http.StatusInternalServerError)
+		return
+	}
+	_, code := h.hub.CreatePrivateRoom(strconv.FormatInt(game.ID, 10))
+	writeJSON(w, http.StatusCreated, privateGameResponse{Game: toModelGame(game), JoinCode: code})
 }
 
 func (h *GameHandler) GetGame(w http.ResponseWriter, r *http.Request) {
@@ -169,14 +185,25 @@ func (h *GameHandler) GetGame(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, toModelGame(game))
 }
 
+// JoinGame seats the caller in the private game matching the join code they entered.
 func (h *GameHandler) JoinGame(w http.ResponseWriter, r *http.Request) {
 	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
 	if !ok {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	gameID, ok := parseIDParam(w, r, "id", "game id")
+	req, ok := decodeJSON[models.JoinGameRequest](w, r)
 	if !ok {
+		return
+	}
+	roomID, ok := h.hub.RoomIDForCode(req.Code)
+	if !ok {
+		http.Error(w, "invalid join code", http.StatusNotFound)
+		return
+	}
+	gameID, err := strconv.ParseInt(roomID, 10, 64)
+	if err != nil {
+		http.Error(w, "invalid join code", http.StatusNotFound)
 		return
 	}
 	game, err := h.repo.GetGame(gameID)
@@ -184,8 +211,16 @@ func (h *GameHandler) JoinGame(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "game not found", http.StatusNotFound)
 		return
 	}
+	if game.Status == "ongoing" || game.EndedAt.Valid {
+		http.Error(w, "game has already started", http.StatusConflict)
+		return
+	}
 	players, err := h.repo.GetPlayersByGame(gameID)
 	if serverErr(w, err) {
+		return
+	}
+	if isParticipant(players, userID) {
+		http.Error(w, "you are already in this game", http.StatusConflict)
 		return
 	}
 	taken := make(map[int32]bool, len(players))
@@ -290,6 +325,10 @@ func (h *GameHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "status is required", http.StatusBadRequest)
 		return
 	}
+	if req.Status != "ongoing" {
+		http.Error(w, "only \"ongoing\" can be requested; a game ends when a winner is decided", http.StatusBadRequest)
+		return
+	}
 	players, err := h.repo.GetPlayersByGame(id)
 	if serverErr(w, err) {
 		return
@@ -298,18 +337,26 @@ func (h *GameHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden: not a participant of this game", http.StatusForbidden)
 		return
 	}
-	if req.Status == "ongoing" {
-		currentGame, err := h.repo.GetGame(id)
-		if err != nil {
-			http.Error(w, "game not found", http.StatusNotFound)
+	currentGame, err := h.repo.GetGame(id)
+	if err != nil {
+		http.Error(w, "game not found", http.StatusNotFound)
+		return
+	}
+	if currentGame.Status != "pending" {
+		http.Error(w, "game has already started or finished", http.StatusConflict)
+		return
+	}
+	if len(players) != int(currentGame.NumberOfPlayers) {
+		http.Error(w, fmt.Sprintf("game is not full: %d/%d players", len(players), currentGame.NumberOfPlayers), http.StatusConflict)
+		return
+	}
+	if err := h.startGame(currentGame, players); err != nil {
+		if errors.Is(err, errGameAlreadyStarted) {
+			http.Error(w, "game has already started or finished", http.StatusConflict)
 			return
 		}
-		if currentGame.Status != "ongoing" {
-			if err := h.startGame(currentGame, players); err != nil {
-				http.Error(w, err.Error(), http.StatusBadRequest)
-				return
-			}
-		}
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
 	}
 	updatedGame, err := h.repo.UpdateGameStatus(id, req.Status)
 	if err != nil {
@@ -318,6 +365,9 @@ func (h *GameHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, toModelGame(updatedGame))
 }
+
+// errGameAlreadyStarted means a concurrent request installed the room's match first.
+var errGameAlreadyStarted = errors.New("game has already started")
 
 func (h *GameHandler) startGame(gameRow db.Game, players []db.GetPlayersByGameRow) error {
 	gameID := gameRow.ID
@@ -356,7 +406,9 @@ func (h *GameHandler) startGame(gameRow db.Game, players []db.GetPlayersByGameRo
 		ManaPerTurn:  int(gameRow.ManaPerTurn),
 		MaxMana:      int(gameRow.MaxMana),
 	}
-	room.SetState(game.NewState(gameID, statePlayers, turnOrder, h.cardCatalog(), rules))
+	if !room.SetState(game.NewState(gameID, statePlayers, turnOrder, h.cardCatalog(), rules)) {
+		return errGameAlreadyStarted
+	}
 	return nil
 }
 
@@ -427,6 +479,15 @@ func (h *GameHandler) SetPlayerDeck(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.DeckID == 0 {
 		http.Error(w, "deck_id is required", http.StatusBadRequest)
+		return
+	}
+	deck, err := h.repo.GetDeck(req.DeckID)
+	if err != nil {
+		http.Error(w, "deck not found", http.StatusNotFound)
+		return
+	}
+	if deck.UserID != userID {
+		http.Error(w, "forbidden: not your deck", http.StatusForbidden)
 		return
 	}
 	player, err := h.repo.SetPlayerDeck(gameID, userID, req.DeckID)

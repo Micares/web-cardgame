@@ -18,7 +18,6 @@ import (
 const (
 	verificationTokenTTL = 24 * time.Hour
 	resetTokenTTL        = 1 * time.Hour
-	minPasswordLen       = 6
 )
 
 type AuthHandler struct {
@@ -73,9 +72,19 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	req.Email = normalizeEmail(req.Email)
+	req.Username = strings.TrimSpace(req.Username)
 
 	if req.Username == "" || req.Email == "" || req.Password == "" {
 		http.Error(w, "username, email and password are required", http.StatusBadRequest)
+		return
+	}
+	if msg := validateAccountFields(req.Username, req.Email); msg != "" {
+		http.Error(w, msg, http.StatusBadRequest)
+		return
+	}
+	if msg := validatePassword(req.Password); msg != "" {
+		http.Error(w, msg, http.StatusBadRequest)
 		return
 	}
 
@@ -119,6 +128,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	req.Email = normalizeEmail(req.Email)
 
 	if req.Email == "" || req.Password == "" {
 		http.Error(w, "email and password are required", http.StatusBadRequest)
@@ -158,6 +168,7 @@ func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	req.Email = normalizeEmail(req.Email)
 	if req.Email == "" {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
@@ -186,8 +197,8 @@ func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
-	if len(req.NewPassword) < minPasswordLen {
-		http.Error(w, "password must be at least 6 characters", http.StatusBadRequest)
+	if msg := validatePassword(req.NewPassword); msg != "" {
+		http.Error(w, msg, http.StatusBadRequest)
 		return
 	}
 

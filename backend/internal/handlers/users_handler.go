@@ -38,6 +38,9 @@ func (h *UserHandler) UploadAvatar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// ParseMultipartForm's limit only caps memory (the rest spills to disk),
+	// so cap the body itself; the extra 64KB is room for the multipart framing.
+	r.Body = http.MaxBytesReader(w, r.Body, maxAvatarBytes+64<<10)
 	if err := r.ParseMultipartForm(maxAvatarBytes); err != nil {
 		http.Error(w, "upload too large or invalid", http.StatusBadRequest)
 		return
@@ -113,8 +116,14 @@ func (h *UserHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	req.Email = normalizeEmail(req.Email)
+	req.Username = strings.TrimSpace(req.Username)
 	if req.Username == "" || req.Email == "" {
 		http.Error(w, "username and email are required", http.StatusBadRequest)
+		return
+	}
+	if msg := validateAccountFields(req.Username, req.Email); msg != "" {
+		http.Error(w, msg, http.StatusBadRequest)
 		return
 	}
 
@@ -131,8 +140,6 @@ func (h *UserHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, toModelUser(dbUser))
 }
 
-const minChangePasswordLen = 6
-
 func (h *UserHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
 	if !ok {
@@ -144,8 +151,8 @@ func (h *UserHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if len(req.NewPassword) < minChangePasswordLen {
-		http.Error(w, "password must be at least 6 characters", http.StatusBadRequest)
+	if msg := validatePassword(req.NewPassword); msg != "" {
+		http.Error(w, msg, http.StatusBadRequest)
 		return
 	}
 

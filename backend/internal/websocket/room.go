@@ -20,6 +20,11 @@ type actionMessage struct {
 	raw    []byte
 }
 
+type stateRequest struct {
+	state *game.State
+	reply chan bool
+}
+
 type connectionQuery struct {
 	userID int64
 	reply  chan bool
@@ -33,7 +38,7 @@ type Room struct {
 	unregister     chan *Client
 	broadcast      chan []byte
 	actions        chan actionMessage
-	setState       chan *game.State
+	setState       chan stateRequest
 	queryConn      chan connectionQuery
 	repo           repository.Repository
 	state          *game.State
@@ -56,7 +61,7 @@ func NewRoom(id string, repo repository.Repository, ranked bool) *Room {
 		unregister:   make(chan *Client),
 		broadcast:    make(chan []byte),
 		actions:      make(chan actionMessage),
-		setState:     make(chan *game.State),
+		setState:     make(chan stateRequest),
 		queryConn:    make(chan connectionQuery),
 		repo:         repo,
 		phaseExpired: make(chan uint64, 1),
@@ -104,12 +109,17 @@ func (r *Room) Run() {
 		case msg := <-r.broadcast:
 			r.broadcastRaw(msg)
 
-		case s := <-r.setState:
-			r.state = s
+		case req := <-r.setState:
+			// Two concurrent starts (a double click, or both players pressing
+			// Start) can both pass the handler's "pending" check but only the
+			// first state may win, or the second would replace the live match.
+			if r.state != nil {
+				req.reply <- false
+				continue
+			}
+			r.state = req.state
+			req.reply <- true
 			// Push the freshly-started match to whoever is already connected
-			// (e.g. still sitting on the room/lobby screen) - without this,
-			// only a client that (re)registers *after* this point would ever
-			// see it, via the register case above.
 			r.broadcastState()
 			r.PhaseTimer()
 
@@ -143,17 +153,25 @@ func (r *Room) Join(c *Client) bool {
 	}
 }
 
-// Leave enqueues a client removal (goroutine-safe).
+// Leave enqueues a client removal (goroutine-safe). A no-op once the room has shut down.
 func (r *Room) Leave(c *Client) {
-	r.unregister <- c
+	select {
+	case r.unregister <- c:
+	case <-r.closed:
+	}
 }
 
 // Broadcast enqueues a message to all clients in the room (goroutine-safe).
+// A no-op once the room has shut down.
 func (r *Room) Broadcast(msg []byte) {
-	r.broadcast <- msg
+	select {
+	case r.broadcast <- msg:
+	case <-r.closed:
+	}
 }
 
-// SendTo sends a message to a specific client in the room (goroutine-safe).
+// SendTo sends a message to a specific client in the room. Only safe to call
+// from within Run()'s own goroutine, since it touches r.clients directly.
 func (r *Room) SendTo(userID int64, msg []byte) {
 	for client := range r.clients {
 		if client.userID == userID {
@@ -175,13 +193,23 @@ func (r *Room) IsConnected(userID int64) bool {
 }
 
 // SetState installs the live game.State for this room once a match starts (goroutine-safe).
-func (r *Room) SetState(s *game.State) {
-	r.setState <- s
+// Returns false if a match was already installed or the room has shut down.
+func (r *Room) SetState(s *game.State) bool {
+	reply := make(chan bool, 1)
+	select {
+	case r.setState <- stateRequest{state: s, reply: reply}:
+		return <-reply
+	case <-r.closed:
+		return false
+	}
 }
 
 // Dispatch enqueues a raw client message for parsing/handling inside Run() (goroutine-safe).
 func (r *Room) Dispatch(sender *Client, raw []byte) {
-	r.actions <- actionMessage{sender: sender, raw: raw}
+	select {
+	case r.actions <- actionMessage{sender: sender, raw: raw}:
+	case <-r.closed:
+	}
 }
 
 // broadcastRaw sends msg directly to every client in the room. Only safe to call
@@ -382,7 +410,7 @@ func (r *Room) handleChatMessage(sender *Client, msg Message) {
 
 	r.broadcastRaw(data)
 	if recipientRoom, ok := sender.hub.GetRoom(PersonalRoomID(payload.RecipientID)); ok {
-		recipientRoom.SendTo(payload.RecipientID, data)
+		go recipientRoom.Broadcast(data)
 	}
 }
 
@@ -483,10 +511,10 @@ func (r *Room) handlePhaseTimeout(id uint64) {
 	if r.state.PendingAttack {
 		r.state.ResolveBlockTimeout(r.state.PendingDefenderID)
 	} else {
-		// Just advance one phase (NextPhase ends the turn from the end phase).
+		// Just advance one phase (TimeoutPhase ends the turn from the end phase).
 		// Going through the public EndTurn would count as a player action and
 		// reset the inactivity tracker, which a timeout must not do.
-		r.state.NextPhase()
+		r.state.TimeoutPhase()
 	}
 
 	r.phaseSig = ""

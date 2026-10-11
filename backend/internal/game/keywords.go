@@ -4,7 +4,7 @@ import "github.com/Micares/web-cardgame/internal/models"
 
 // Keyword names, matching the seeded rows in the keywords table.
 const (
-	KeywordTaunt     = "taunt"
+	KeywordGuard     = "guard"
 	KeywordCharge    = "charge"
 	KeywordWindfury  = "windfury"
 	KeywordStealth   = "stealth"
@@ -36,7 +36,13 @@ func maxAttacks(card models.Card) int32 {
 	}
 	return 1
 }
+
+// canAttack reports whether card may be declared as an attacker - guard
+// creatures only ever defend, even if otherwise engaged.
 func canAttack(card models.Card) bool {
+	if HasKeyword(card, KeywordGuard) {
+		return false
+	}
 	return engaged(card)
 }
 func engaged(card models.Card) bool {

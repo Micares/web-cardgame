@@ -68,6 +68,18 @@ func (s *State) MarkActed() {
 	delete(s.idleTimeouts, s.CurrentPlayer)
 }
 
+// TimeoutPhase advances one phase when the phase clock runs out. Unlike
+// NextPhase it doesn't wait on rage creatures in combat: an idle player can't
+// be made to attack, so waiting would freeze the match forever.
+func (s *State) TimeoutPhase() {
+	if s.Phase == PhaseCombat && !s.PendingAttack {
+		s.resetCombatDamage()
+		s.Phase = PhaseAfterMain
+		return
+	}
+	s.NextPhase()
+}
+
 func (s *State) NextPhase() {
 	switch s.Phase {
 	case PhaseMain:

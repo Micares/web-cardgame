@@ -120,7 +120,7 @@ export const api = {
     }),
   getGame: (token, gameId) => request(`/games/${gameId}`, { token }),
   getPlayers: (token, gameId) => request(`/games/${gameId}/players`, { token }),
-  joinGame: (token, gameId) => request(`/games/${gameId}/join`, { method: "POST", token }),
+  joinGame: (token, code) => request("/games/join", { method: "POST", token, body: { code } }),
   setPlayerDeck: (token, gameId, userId, deckId) =>
     request(`/games/${gameId}/set_deck/${userId}`, {
       method: "POST",
