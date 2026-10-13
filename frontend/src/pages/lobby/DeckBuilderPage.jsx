@@ -77,7 +77,6 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
   const [selectedDeckId, setSelectedDeckId] = useState(null);
   const [deckType, setDeckType] = useState("duel");
   const [deckEntries, setDeckEntries] = useState({});
-  const [initialEntries, setInitialEntries] = useState({});
   const [error, setError] = useState("");
   const [showSaveForm, setShowSaveForm] = useState(false);
   const [deckName, setDeckName] = useState("");
@@ -159,7 +158,6 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
     setSelectedDeckId(null);
     setDeckType("duel");
     setDeckEntries({});
-    setInitialEntries({});
     setDeckName("");
     setError("");
   }
@@ -173,7 +171,6 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
         entries[card.id] = { card, quantity };
       });
       setDeckEntries(entries);
-      setInitialEntries(entries);
       setSelectedDeckId(deck.id);
       setDeckType(deck.type || "duel");
       setDeckName(deck.name);
@@ -248,20 +245,9 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
     setPreview(null);
   }
 
-  // Sends only the card quantities that actually changed since the deck was
-  // loaded (or nothing, for a brand-new deck), including removals (quantity 0).
-  async function persistDeckCards(deckId) {
-    for (const cardIdStr of Object.keys(initialEntries)) {
-      if (!deckEntries[cardIdStr]) {
-        await api.setCardQuantity(token, deckId, Number(cardIdStr), 0);
-      }
-    }
-    for (const entry of Object.values(deckEntries)) {
-      const previousQuantity = initialEntries[entry.card.id]?.quantity;
-      if (previousQuantity !== entry.quantity) {
-        await api.setCardQuantity(token, deckId, entry.card.id, entry.quantity);
-      }
-    }
+  // The full card list, sent in one request when saving a deck. Each entry is { card_id, quantity }.
+  function deckCardsPayload() {
+    return Object.values(deckEntries).map(({ card, quantity }) => ({ card_id: card.id, quantity }));
   }
 
   function handleSaveClick() {
@@ -282,8 +268,7 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
     setSaving(true);
     setError("");
     try {
-      await persistDeckCards(selectedDeckId);
-      setInitialEntries(deckEntries);
+      await api.setDeckCards(token, selectedDeckId, deckCardsPayload());
       refreshDecks();
     } catch (err) {
       setError(err.message);
@@ -297,10 +282,8 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
     setSaving(true);
     setError("");
     try {
-      const deck = await api.createDeck(token, deckName.trim(), deckType);
-      await persistDeckCards(deck.id);
+      const deck = await api.createDeck(token, deckName.trim(), deckType, deckCardsPayload());
       setSelectedDeckId(deck.id);
-      setInitialEntries(deckEntries);
       setShowSaveForm(false);
       refreshDecks();
     } catch (err) {

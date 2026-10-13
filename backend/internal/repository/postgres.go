@@ -10,11 +10,25 @@ import (
 )
 
 type PostgresRepository struct {
+	conn    *sql.DB
 	queries *db.Queries
 }
 
 func NewPostgresRepository(conn *sql.DB) *PostgresRepository {
-	return &PostgresRepository{queries: db.New(conn)}
+	return &PostgresRepository{conn: conn, queries: db.New(conn)}
+}
+
+// withTx runs fn inside a transaction, committing only if fn succeeds.
+func (r *PostgresRepository) withTx(fn func(q *db.Queries) error) error {
+	tx, err := r.conn.BeginTx(context.Background(), nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := fn(r.queries.WithTx(tx)); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // Users
@@ -154,12 +168,23 @@ func (r *PostgresRepository) UpdateCardSound(id int64, soundURL string) (db.Card
 
 //Decks
 
-func (r *PostgresRepository) CreateDeck(userID int64, name string, deckType string) (db.Deck, error) {
-	return r.queries.CreateDeck(context.Background(), db.CreateDeckParams{
-		UserID: userID,
-		Name:   name,
-		Type:   deckType,
+// CreateDeck creates the deck and its cards in one transaction, so a failed
+// card insert never leaves a half-filled deck behind.
+func (r *PostgresRepository) CreateDeck(userID int64, name string, deckType string, cards []DeckCardInput) (db.Deck, error) {
+	var deck db.Deck
+	err := r.withTx(func(q *db.Queries) error {
+		var err error
+		deck, err = q.CreateDeck(context.Background(), db.CreateDeckParams{
+			UserID: userID,
+			Name:   name,
+			Type:   deckType,
+		})
+		if err != nil {
+			return err
+		}
+		return insertDeckCards(q, deck.ID, cards)
 	})
+	return deck, err
 }
 
 func (r *PostgresRepository) GetDeck(id int64) (db.Deck, error) {
@@ -191,6 +216,38 @@ func (r *PostgresRepository) RemoveCardFromDeck(deckID, cardID int64) error {
 
 func (r *PostgresRepository) ListCardsByDeck(deckID int64) ([]db.ListCardsByDeckRow, error) {
 	return r.queries.ListCardsByDeck(context.Background(), deckID)
+}
+
+// ReplaceDeckCards swaps the deck's whole card list for cards in one transaction.
+func (r *PostgresRepository) ReplaceDeckCards(deckID int64, cards []DeckCardInput) error {
+	return r.withTx(func(q *db.Queries) error {
+		current, err := q.ListCardsByDeck(context.Background(), deckID)
+		if err != nil {
+			return err
+		}
+		for _, row := range current {
+			if err := q.RemoveCardFromDeck(context.Background(), db.RemoveCardFromDeckParams{
+				DeckID: deckID,
+				CardID: row.ID,
+			}); err != nil {
+				return err
+			}
+		}
+		return insertDeckCards(q, deckID, cards)
+	})
+}
+
+func insertDeckCards(q *db.Queries, deckID int64, cards []DeckCardInput) error {
+	for _, c := range cards {
+		if _, err := q.AddCardToDeck(context.Background(), db.AddCardToDeckParams{
+			DeckID:   deckID,
+			CardID:   c.CardID,
+			Quantity: c.Quantity,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (r *PostgresRepository) UpdateCardQuantity(deckID, cardID int64, quantity int32) (db.DeckCard, error) {

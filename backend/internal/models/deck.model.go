@@ -19,8 +19,13 @@ type CardInDeck struct {
 }
 
 type CreateDeckRequest struct {
-	Name string `json:"name"`
-	Type string `json:"type"`
+	Name  string            `json:"name"`
+	Type  string            `json:"type"`
+	Cards []DeckCardRequest `json:"cards"`
+}
+
+type SetDeckCardsRequest struct {
+	Cards []DeckCardRequest `json:"cards"`
 }
 
 type DeckCardRequest struct {

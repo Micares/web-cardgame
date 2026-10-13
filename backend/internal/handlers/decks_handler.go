@@ -94,12 +94,46 @@ func (h *DeckHandler) CreateDeck(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `type must be "duel" or "assembly"`, http.StatusBadRequest)
 		return
 	}
-	deck, err := h.repo.CreateDeck(userID, req.Name, req.Type)
+	cards, total, err := validateDeckCards(req.Type, req.Cards)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	deck, err := h.repo.CreateDeck(userID, req.Name, req.Type, cards)
 	if err != nil {
 		http.Error(w, "could not create deck", http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, http.StatusCreated, toModelDeck(deck))
+	modelDeck := toModelDeck(deck)
+	modelDeck.CardCount = total
+	writeJSON(w, http.StatusCreated, modelDeck)
+}
+
+func validateDeckCards(deckType string, reqCards []models.DeckCardRequest) ([]repository.DeckCardInput, int32, error) {
+	cards := make([]repository.DeckCardInput, 0, len(reqCards))
+	seen := make(map[int64]bool, len(reqCards))
+	var total int32
+	for _, c := range reqCards {
+		if c.CardID == 0 {
+			return nil, 0, errors.New("card_id is required")
+		}
+		if seen[c.CardID] {
+			return nil, 0, fmt.Errorf("card %d is listed more than once", c.CardID)
+		}
+		seen[c.CardID] = true
+		if c.Quantity < 1 {
+			return nil, 0, errors.New("quantity must be at least 1")
+		}
+		if c.Quantity > maxCopiesPerCard {
+			return nil, 0, fmt.Errorf("cannot have more than %d copies of the same card", maxCopiesPerCard)
+		}
+		total += c.Quantity
+		cards = append(cards, repository.DeckCardInput{CardID: c.CardID, Quantity: c.Quantity})
+	}
+	if maxSize, ok := deckTypeMaxSize[deckType]; ok && total > maxSize {
+		return nil, 0, fmt.Errorf("a %s deck can have at most %d cards total", deckType, maxSize)
+	}
+	return cards, total, nil
 }
 
 func (h *DeckHandler) GetDeck(w http.ResponseWriter, r *http.Request) {
@@ -252,6 +286,43 @@ func (h *DeckHandler) SetCardQuantity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, toDeckCardResponse(deckCard))
+}
+
+// SetDeckCards replaces the deck's whole card list in one request, so the deck
+// builder saves with a single call instead of one per changed card.
+func (h *DeckHandler) SetDeckCards(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	deckID, ok := parseIDParam(w, r, "id", "deck id")
+	if !ok {
+		return
+	}
+	deck, err := h.repo.GetDeck(deckID)
+	if err != nil {
+		http.Error(w, "deck not found", http.StatusNotFound)
+		return
+	}
+	if deck.UserID != userID {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	req, ok := decodeJSON[models.SetDeckCardsRequest](w, r)
+	if !ok {
+		return
+	}
+	cards, _, err := validateDeckCards(deck.Type, req.Cards)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if err := h.repo.ReplaceDeckCards(deckID, cards); err != nil {
+		http.Error(w, "could not save deck cards", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *DeckHandler) RemoveCard(w http.ResponseWriter, r *http.Request) {
