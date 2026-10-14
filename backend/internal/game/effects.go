@@ -531,20 +531,7 @@ func (s *State) resolveEffect(item pendingEffect) {
 			if t.playerID == item.controller {
 				continue // can't steal your own creature
 			}
-			owner := s.Players[t.playerID]
-			newController := s.Players[item.controller]
-			if owner == nil || newController == nil {
-				continue
-			}
-			card, ok := owner.removeBoardCard(t.card.InstanceID)
-			if !ok {
-				continue
-			}
-			// Equipment is tied to the board it was played on, not the
-			// creature itself - it falls off (and is destroyed) rather
-			// than following the creature to its new controller.
-			s.detachEquipmentOf(card.InstanceID)
-			newController.Board = append(newController.Board, card)
+			s.changeController(t.playerID, item.controller, t.card.InstanceID)
 		}
 
 	case "copy_card":
@@ -630,4 +617,50 @@ func (s *State) resolveTransform(item pendingEffect, params map[string]any) {
 		card.BaseAttack = card.Attack
 		card.BaseDefense = card.Defense
 	}
+}
+
+func (s *State) changeController(fromID, toID, instanceID int64) {
+	from, to := s.Players[fromID], s.Players[toID]
+	if from == nil || to == nil {
+		return
+	}
+	s.detachEquipmentOf(instanceID)
+
+	forEachAura := func(fn func(target *models.Card, ce models.CardEffect, sourceInstanceID int64)) {
+		for sourceOwner, sp := range s.Players {
+			for _, source := range sp.Board {
+				for _, ce := range source.Effects {
+					if ce.Trigger != models.TriggerStatic {
+						continue
+					}
+					for targetOwner, tp := range s.Players {
+						for i := range tp.Board {
+							target := &tp.Board[i]
+							if target.CardType != "creature" || target.InstanceID == source.InstanceID ||
+								(source.InstanceID != instanceID && target.InstanceID != instanceID) ||
+								!standingAuraMatches(ce.TargetSelector, sourceOwner, targetOwner) {
+								continue
+							}
+							fn(target, ce, source.InstanceID)
+						}
+					}
+				}
+			}
+		}
+	}
+
+	forEachAura(func(target *models.Card, ce models.CardEffect, sourceInstanceID int64) {
+		switch ce.Name {
+		case "buff_stat", "grant_keyword":
+			target.Modifiers = filterModifiers(target.Modifiers, sourceInstanceID, target)
+		case "prevent_damage":
+			target.Shield = max(0, target.Shield-paramInt(paramsOf(ce.Params), "amount", 0))
+		}
+	})
+	card, ok := from.removeBoardCard(instanceID)
+	if !ok {
+		return // an equipment's on_death effect already took it out
+	}
+	to.Board = append(to.Board, card)
+	forEachAura(applyStaticModifier)
 }
