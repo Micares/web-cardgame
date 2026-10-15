@@ -44,6 +44,7 @@ function App() {
   const [gameId, setGameId] = useState(null);
   const [joinCode, setJoinCode] = useState(null);
   const [matchmakingMode, setMatchmakingMode] = useState(null);
+  const [adminTab, setAdminTab] = useState("cards");
   const [checkingActiveGame, setCheckingActiveGame] = useState(true);
 
   function handleLogout() {
@@ -146,7 +147,7 @@ function App() {
       setPage("home");
       return null;
     }
-    pageContent = (<AdminPage token={token} user={user} onLogout={handleLogout} onUpdateUser={handleUpdateUser} onBack={() => setPage("home")}/>);
+    pageContent = (<AdminPage token={token} user={user} onLogout={handleLogout} onUpdateUser={handleUpdateUser} initialTab={adminTab} onBack={() => setPage("home")}/>);
   } else if (page === "room") {
     pageContent = (
       <RoomPage
@@ -211,7 +212,14 @@ function App() {
         onUpdateUser={handleUpdateUser}
         onOpenDeckBuilder={() => setPage("deckbuilder")}
         onOpenGuide={() => setPage("guide")}
-        onOpenAdmin={user.role === "admin" ? () => setPage("admin") : undefined}
+        onOpenAdmin={
+          user.role === "admin"
+            ? (tab) => {
+                setAdminTab(tab);
+                setPage("admin");
+              }
+            : undefined
+        }
         onCreateRoom={() => {
           setJoinCode(null);
           setPage("room");

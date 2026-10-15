@@ -5,7 +5,7 @@ import ParallaxBackground from "../../components/shared/ParallaxBackground";
 import GuildPoster from "../../components/lobby/GuildPoster";
 import AnnouncementBanner from "../../components/lobby/AnnouncementBanner";
 import { DeckFanScene, DuelScene, ForgeScene } from "../../components/lobby/PosterScenes";
- import { ArrowLeft, BookOpen, Layers, ShieldCheck, Swords, Users } from "lucide-react";
+ import { ArrowLeft, BookOpen, Layers, Megaphone, ShieldCheck, Swords, Users } from "lucide-react";
 
 export default function HomePage({
   user,
@@ -206,7 +206,7 @@ export default function HomePage({
           {onOpenAdmin && (
             <GuildPoster
               title="Administration"
-              description="Crée ou modifie les cartes du catalogue."
+              description="Crée ou modifie les cartes du catalogue et publie des annonces."
               eyebrow="Console"
               icon={ShieldCheck}
               accent="rose"
@@ -214,10 +214,18 @@ export default function HomePage({
             >
               <button
                 type="button"
-                onClick={onOpenAdmin}
+                onClick={() => onOpenAdmin("cards")}
                 className="w-full appearance-none rounded-lg bg-rose-500 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-400"
               >
                 Gérer les cartes
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenAdmin("announcements")}
+                className="flex w-full appearance-none items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/5 py-2.5 text-sm font-semibold text-white transition hover:border-rose-400"
+              >
+                <Megaphone className="h-4 w-4" />
+                Publier une annonce
               </button>
             </GuildPoster>
           )}
