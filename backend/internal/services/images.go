@@ -4,6 +4,8 @@ package services
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"log"
@@ -86,23 +88,26 @@ func (s *ImageStore) ensureBucket(ctx context.Context) {
 func (s *ImageStore) UploadCardIllustration(
 	ctx context.Context, cardID int64, filename, contentType string, size int64, reader io.Reader,
 ) (string, error) {
-	return s.uploadCardAsset(ctx, "cards", cardID, filename, contentType, size, reader)
+	return s.uploadAsset(ctx, "cards", cardID, filename, contentType, size, reader)
 }
 
 func (s *ImageStore) UploadCardSound(
 	ctx context.Context, cardID int64, filename, contentType string, size int64, reader io.Reader,
 ) (string, error) {
-	return s.uploadCardAsset(ctx, "card-sounds", cardID, filename, contentType, size, reader)
+	return s.uploadAsset(ctx, "card-sounds", cardID, filename, contentType, size, reader)
 }
 
 func (s *ImageStore) UploadUserAvatar(
 	ctx context.Context, userID int64, filename, contentType string, size int64, reader io.Reader,
 ) (string, error) {
-	return s.uploadCardAsset(ctx, "avatars", userID, filename, contentType, size, reader)
+	return s.uploadAsset(ctx, "avatars", userID, filename, contentType, size, reader)
 }
 
-func (s *ImageStore) uploadCardAsset(
-	ctx context.Context, prefix string, cardID int64, filename, contentType string, size int64, reader io.Reader,
+// assetPrefixes are the folders this store writes to, and the only ones DeleteAsset may touch.
+var assetPrefixes = []string{"cards/", "card-sounds/", "avatars/"}
+
+func (s *ImageStore) uploadAsset(
+	ctx context.Context, prefix string, ownerID int64, filename, contentType string, size int64, reader io.Reader,
 ) (string, error) {
 	ext := filepath.Ext(filename)
 	if ext == "" {
@@ -110,7 +115,13 @@ func (s *ImageStore) uploadCardAsset(
 			ext = exts[0]
 		}
 	}
-	key := fmt.Sprintf("%s/%d%s", prefix, cardID, ext)
+	// Every upload gets its own key, hence its own URL: reusing "cards/7.png"
+	// let the browser and the frontend's caches keep showing the replaced file.
+	suffix := make([]byte, 6)
+	if _, err := rand.Read(suffix); err != nil {
+		return "", err
+	}
+	key := fmt.Sprintf("%s/%d-%s%s", prefix, ownerID, hex.EncodeToString(suffix), ext)
 
 	_, err := s.client.PutObject(ctx, s.bucket, key, reader, size, minio.PutObjectOptions{ContentType: contentType})
 	if err != nil {
@@ -119,14 +130,17 @@ func (s *ImageStore) uploadCardAsset(
 	return fmt.Sprintf("%s/%s", s.publicURL, key), nil
 }
 
-func (s *ImageStore) DeleteUserAvatar(ctx context.Context, avatarURL string) error {
-	i := strings.LastIndex(avatarURL, "/avatars/")
-	if i < 0 {
+// DeleteAsset removes a file previously returned by one of the Upload methods.
+// URLs that don't point into one of this store's folders are ignored.
+func (s *ImageStore) DeleteAsset(ctx context.Context, assetURL string) error {
+	key, ok := strings.CutPrefix(assetURL, s.publicURL+"/")
+	if !ok || strings.Contains(key, "..") {
 		return nil
 	}
-	key := avatarURL[i+1:]
-	if strings.Contains(key, "..") {
-		return nil
+	for _, prefix := range assetPrefixes {
+		if strings.HasPrefix(key, prefix) {
+			return s.client.RemoveObject(ctx, s.bucket, key, minio.RemoveObjectOptions{})
+		}
 	}
-	return s.client.RemoveObject(ctx, s.bucket, key, minio.RemoveObjectOptions{})
+	return nil
 }
