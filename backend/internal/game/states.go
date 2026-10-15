@@ -139,7 +139,11 @@ func (s *State) endTurn() {
 	s.tallyInactivity(s.CurrentPlayer)
 	s.fireTrigger(models.TriggerOnTurnEnd, boardTriggerSources(player, s.CurrentPlayer))
 	s.tickModifiers(player)
+	s.passTurn()
+}
 
+// passTurn hands the turn to the next player still in the game and starts it.
+func (s *State) passTurn() {
 	for i := 0; i < len(s.TurnOrder); i++ {
 		s.currentIdx = (s.currentIdx + 1) % len(s.TurnOrder)
 		if next := s.Players[s.TurnOrder[s.currentIdx]]; next != nil && !next.isDefeated() {
@@ -160,7 +164,8 @@ func (s *State) tallyInactivity(playerID int64) {
 	}
 	s.idleTimeouts[playerID]++
 	if s.idleTimeouts[playerID] >= maxIdleTimeouts {
-		s.Forfeit(playerID)
+		// endTurn passes the turn right after this, so only eliminate here.
+		s.Players[playerID].Life = 0
 	}
 }
 

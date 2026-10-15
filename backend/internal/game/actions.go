@@ -317,5 +317,25 @@ func (s *State) Forfeit(playerID int64) bool {
 		return false
 	}
 	player.Life = 0
+
+	if s.PendingAttack && (s.PendingAttackerID == playerID || s.PendingDefenderID == playerID) {
+		s.PendingAttack = false
+		s.PendingAttackerID = 0
+		s.PendingDefenderID = 0
+		s.PendingAttackerCardIDs = nil
+	}
+	if s.CurrentPlayer == playerID && s.livingPlayers() > 1 {
+		s.passTurn()
+	}
 	return true
+}
+
+func (s *State) livingPlayers() int {
+	n := 0
+	for _, p := range s.Players {
+		if !p.isDefeated() {
+			n++
+		}
+	}
+	return n
 }
