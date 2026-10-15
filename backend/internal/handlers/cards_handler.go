@@ -288,7 +288,7 @@ func (h *CardHandler) AddCardKeyword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.WriteHeader(http.StatusCreated)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *CardHandler) RemoveCardKeyword(w http.ResponseWriter, r *http.Request) {
@@ -337,7 +337,7 @@ func (h *CardHandler) AddCardEffect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.WriteHeader(http.StatusCreated)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *CardHandler) UpdateCardEffect(w http.ResponseWriter, r *http.Request) {
@@ -366,7 +366,7 @@ func (h *CardHandler) UpdateCardEffect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.WriteHeader(http.StatusOK)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // RemoveCardEffect takes an effect instance away from a card, identified by
