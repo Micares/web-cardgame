@@ -180,6 +180,9 @@ func main() {
 	http.Handle("POST /decks/{id}/cards", middleware.Chain(
 		http.HandlerFunc(deckHandler.SetCardQuantity), cors, middleware.AuthMiddleware,
 	))
+	http.Handle("PUT /decks/{id}/cards", middleware.Chain(
+		http.HandlerFunc(deckHandler.SetDeckCards), cors, middleware.AuthMiddleware,
+	))
 	http.Handle("DELETE /decks/{id}/cards/{card_id}", middleware.Chain(
 		http.HandlerFunc(deckHandler.RemoveCard), cors, middleware.AuthMiddleware,
 	))

@@ -7,6 +7,12 @@ import (
 	db "github.com/Micares/web-cardgame/database/generated"
 )
 
+// DeckCardInput is one card and its quantity, for writing a whole deck at once.
+type DeckCardInput struct {
+	CardID   int64
+	Quantity int32
+}
+
 // Repository interface for database operations
 type Repository interface {
 	// User operations
@@ -32,7 +38,7 @@ type Repository interface {
 	UpdateCardSound(id int64, soundURL string) (db.Card, error)
 
 	// Deck operations
-	CreateDeck(userID int64, name string, deckType string) (db.Deck, error)
+	CreateDeck(userID int64, name string, deckType string, cards []DeckCardInput) (db.Deck, error)
 	GetDeck(id int64) (db.Deck, error)
 	ListDecksByUser(userID int64) ([]db.Deck, error)
 	DeleteDeck(id int64) error
@@ -42,6 +48,7 @@ type Repository interface {
 	RemoveCardFromDeck(deckID, cardID int64) error
 	ListCardsByDeck(deckID int64) ([]db.ListCardsByDeckRow, error)
 	UpdateCardQuantity(deckID, cardID int64, quantity int32) (db.DeckCard, error)
+	ReplaceDeckCards(deckID int64, cards []DeckCardInput) error
 
 	// Game operations
 	CreateGame(numberOfPlayers, startingLife, startingMana, maxMana, manaPerTurn, deckSize int32) (db.Game, error)

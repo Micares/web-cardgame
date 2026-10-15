@@ -95,15 +95,11 @@ export const api = {
     request(`/cards/${cardId}/effects/${cardEffectId}`, { method: "DELETE", token }),
 
   listDecks: (token) => request("/decks", { token }),
-  createDeck: (token, name, type) =>
-    request("/decks/create", { method: "POST", token, body: { name, type } }),
+  createDeck: (token, name, type, cards = []) =>
+    request("/decks/create", { method: "POST", token, body: { name, type, cards } }),
   getDeck: (token, deckId) => request(`/decks/${deckId}`, { token }),
-  setCardQuantity: (token, deckId, cardId, quantity) =>
-    request(`/decks/${deckId}/cards`, {
-      method: "POST",
-      token,
-      body: { card_id: cardId, quantity },
-    }),
+  setDeckCards: (token, deckId, cards) =>
+    request(`/decks/${deckId}/cards`, { method: "PUT", token, body: { cards } }),
 
   createGame: (token, settings) =>
     request("/games/create", {

@@ -12,10 +12,18 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+const personalRoomPrefix = "user:"
+
 // PersonalRoomID names the per-user room a chat connection joins - not tied
 // to any game, created on demand the first time a user opens the chat.
 func PersonalRoomID(userID int64) string {
-	return "user:" + strconv.FormatInt(userID, 10)
+	return personalRoomPrefix + strconv.FormatInt(userID, 10)
+}
+
+// IsPersonalRoomID reports whether roomID names someone's personal chat room.
+// Those rooms are only reachable through /ws/me, never by ID.
+func IsPersonalRoomID(roomID string) bool {
+	return strings.HasPrefix(roomID, personalRoomPrefix)
 }
 
 const (

@@ -3,6 +3,7 @@ package handlers_test
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -22,6 +23,8 @@ type deckRepo struct {
 	removed     int
 	quantitySet int
 	createdBy   int64
+	createdWith []repository.DeckCardInput
+	replaced    []repository.DeckCardInput
 }
 
 func (r *deckRepo) GetDeck(id int64) (db.Deck, error) {
@@ -42,9 +45,14 @@ func (r *deckRepo) UpdateCardQuantity(deckID, cardID int64, q int32) (db.DeckCar
 	r.quantitySet++
 	return db.DeckCard{DeckID: deckID, CardID: cardID, Quantity: q}, nil
 }
-func (r *deckRepo) CreateDeck(userID int64, name, typ string) (db.Deck, error) {
+func (r *deckRepo) CreateDeck(userID int64, name, typ string, cards []repository.DeckCardInput) (db.Deck, error) {
 	r.createdBy = userID
+	r.createdWith = cards
 	return db.Deck{ID: 11, UserID: userID, Name: name, Type: typ}, nil
+}
+func (r *deckRepo) ReplaceDeckCards(deckID int64, cards []repository.DeckCardInput) error {
+	r.replaced = cards
+	return nil
 }
 
 func newDeckRepo() *deckRepo {
@@ -81,6 +89,9 @@ func TestDeckOwnership(t *testing.T) {
 		{"SetCardQuantity", func(h *handlers.DeckHandler, u int64) *httptest.ResponseRecorder {
 			return call(h.SetCardQuantity, u, `{"card_id":5,"quantity":2}`, deckParams)
 		}},
+		{"SetDeckCards", func(h *handlers.DeckHandler, u int64) *httptest.ResponseRecorder {
+			return call(h.SetDeckCards, u, `{"cards":[{"card_id":5,"quantity":2}]}`, deckParams)
+		}},
 		{"ListCards", func(h *handlers.DeckHandler, u int64) *httptest.ResponseRecorder {
 			return call(h.ListCards, u, "", deckParams)
 		}},
@@ -102,7 +113,7 @@ func TestDeckOwnership(t *testing.T) {
 			if got := tt.run(h, 2).Code; got != http.StatusForbidden {
 				t.Errorf("status = %d, want 403", got)
 			}
-			if len(repo.deleted) != 0 || repo.removed != 0 || repo.quantitySet != 0 {
+			if len(repo.deleted) != 0 || repo.removed != 0 || repo.quantitySet != 0 || repo.replaced != nil {
 				t.Errorf("a forbidden request must not modify the deck")
 			}
 		})
@@ -159,12 +170,78 @@ func TestDeckValidation(t *testing.T) {
 			t.Errorf("status = %d, want 400", got)
 		}
 	})
+	t.Run("CreateDeck saves the cards sent with it", func(t *testing.T) {
+		repo := newDeckRepo()
+		h := handlers.NewDeckHandler(repo)
+		rec := call(h.CreateDeck, 1, `{"name":"x","type":"duel","cards":[{"card_id":5,"quantity":2},{"card_id":6,"quantity":1}]}`, nil)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("status = %d, want 201", rec.Code)
+		}
+		if len(repo.createdWith) != 2 || repo.createdWith[0].CardID != 5 || repo.createdWith[0].Quantity != 2 {
+			t.Errorf("cards passed to the repository = %+v", repo.createdWith)
+		}
+		if !strings.Contains(rec.Body.String(), `"card_count":3`) {
+			t.Errorf("response should report 3 cards, got %s", rec.Body.String())
+		}
+	})
 	t.Run("CreateDeck ignores a spoofed user_id in the body", func(t *testing.T) {
 		repo := newDeckRepo()
 		h := handlers.NewDeckHandler(repo)
 		call(h.CreateDeck, 1, `{"name":"x","type":"duel","user_id":2}`, nil)
 		if repo.createdBy != 1 {
 			t.Errorf("deck created for user %d, want the authenticated user 1", repo.createdBy)
+		}
+	})
+}
+
+func TestDeckCardListValidation(t *testing.T) {
+	params := map[string]string{"id": "10"}
+	tooMany := make([]string, 11) // 11 cards x 4 copies = 44 > 40 for a duel deck
+	for i := range tooMany {
+		tooMany[i] = fmt.Sprintf(`{"card_id":%d,"quantity":4}`, i+1)
+	}
+	tests := []struct {
+		name  string
+		cards string
+	}{
+		{"more than 4 copies of a card", `[{"card_id":5,"quantity":5}]`},
+		{"zero quantity", `[{"card_id":5,"quantity":0}]`},
+		{"missing card id", `[{"quantity":2}]`},
+		{"same card listed twice", `[{"card_id":5,"quantity":1},{"card_id":5,"quantity":1}]`},
+		{"over the deck size limit", "[" + strings.Join(tooMany, ",") + "]"},
+	}
+	for _, tt := range tests {
+		t.Run("SetDeckCards "+tt.name, func(t *testing.T) {
+			repo := newDeckRepo()
+			h := handlers.NewDeckHandler(repo)
+			if got := call(h.SetDeckCards, 1, `{"cards":`+tt.cards+`}`, params).Code; got != http.StatusBadRequest {
+				t.Errorf("status = %d, want 400", got)
+			}
+			if repo.replaced != nil {
+				t.Errorf("invalid request must not reach the repository")
+			}
+		})
+		t.Run("CreateDeck "+tt.name, func(t *testing.T) {
+			repo := newDeckRepo()
+			h := handlers.NewDeckHandler(repo)
+			if got := call(h.CreateDeck, 1, `{"name":"x","type":"duel","cards":`+tt.cards+`}`, nil).Code; got != http.StatusBadRequest {
+				t.Errorf("status = %d, want 400", got)
+			}
+			if repo.createdBy != 0 {
+				t.Errorf("invalid request must not create a deck")
+			}
+		})
+	}
+
+	t.Run("SetDeckCards replaces the whole list", func(t *testing.T) {
+		repo := newDeckRepo()
+		h := handlers.NewDeckHandler(repo)
+		rec := call(h.SetDeckCards, 1, `{"cards":[{"card_id":5,"quantity":4},{"card_id":7,"quantity":1}]}`, params)
+		if rec.Code != http.StatusNoContent {
+			t.Fatalf("status = %d, want 204", rec.Code)
+		}
+		if len(repo.replaced) != 2 || repo.replaced[1].CardID != 7 {
+			t.Errorf("cards passed to the repository = %+v", repo.replaced)
 		}
 	})
 }

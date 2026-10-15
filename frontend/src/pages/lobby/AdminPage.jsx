@@ -241,8 +241,8 @@ function AnnouncementsPanel({ token }) {
   );
 }
 
-export default function AdminPage({ token, onBack, user, onLogout, onUpdateUser }) {
-  const [tab, setTab] = useState("cards");
+export default function AdminPage({ token, onBack, user, onLogout, onUpdateUser, initialTab = "cards" }) {
+  const [tab, setTab] = useState(initialTab);
   const [cards, setCards] = useState([]);
   const [keywords, setKeywords] = useState([]);
   const [effects, setEffects] = useState([]);
@@ -520,7 +520,7 @@ export default function AdminPage({ token, onBack, user, onLogout, onUpdateUser 
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,transparent_0%,rgba(10,10,14,0.55)_60%,rgba(8,6,5,0.92)_100%)]" />
 
       <FloatingHeader
-        title="Administration des cartes"
+        title="Administration"
         onBack={onBack}
         user={user}
         token={token}

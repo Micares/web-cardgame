@@ -30,6 +30,12 @@ const SORT_OPTIONS = [
   { value: "card_type", label: "Type" },
   { value: "rarity", label: "Rareté" },
 ];
+// How the "Mon deck" list is ordered. Choice order lives only in this page's
+// state: the API doesn't store it, so a loaded deck starts in the order it came back in.
+const DECK_SORT_OPTIONS = [
+  { value: "added", label: "Ordre d'ajout" },
+  { value: "name", label: "A → Z" },
+];
 const RARITY_ORDER = { common: 0, uncommon: 1, rare: 2, legendary: 3 };
 const CARD_TYPES = ["creature", "spell", "equipment", "building"];
 
@@ -77,7 +83,6 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
   const [selectedDeckId, setSelectedDeckId] = useState(null);
   const [deckType, setDeckType] = useState("duel");
   const [deckEntries, setDeckEntries] = useState({});
-  const [initialEntries, setInitialEntries] = useState({});
   const [error, setError] = useState("");
   const [showSaveForm, setShowSaveForm] = useState(false);
   const [deckName, setDeckName] = useState("");
@@ -92,6 +97,10 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
   const [search, setSearch] = useState("");
   const [filterType, setFilterType] = useState("all");
   const [filterRarity, setFilterRarity] = useState("all");
+  const [deckSort, setDeckSort] = useState("added");
+  const [lastAddedId, setLastAddedId] = useState(null);
+  const addSeqRef = useRef(0);
+  const lastRowRef = useRef(null);
 
   useEffect(() => {
     api
@@ -104,6 +113,11 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
 
   useEffect(() => () => clearTimeout(previewTimeoutRef.current), []);
 
+  // Keep the last added card visible in the deck list.
+  useEffect(() => {
+    lastRowRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [lastAddedId, deckSort]);
+
   function refreshDecks() {
     api
       .listDecks(token)
@@ -113,6 +127,9 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
 
   const totalCount = Object.values(deckEntries).reduce((sum, e) => sum + e.quantity, 0);
   const maxDeckSize = DECK_TYPE_MAX_SIZE[deckType] ?? DECK_TYPE_MAX_SIZE.duel;
+  const deckList = Object.values(deckEntries).sort((a, b) =>
+    deckSort === "name" ? a.card.name.localeCompare(b.card.name) : a.order - b.order,
+  );
 
   const trimmedSearch = search.trim().toLowerCase();
   const filteredCards = cards.filter((c) => {
@@ -159,7 +176,7 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
     setSelectedDeckId(null);
     setDeckType("duel");
     setDeckEntries({});
-    setInitialEntries({});
+    setLastAddedId(null);
     setDeckName("");
     setError("");
   }
@@ -170,10 +187,10 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
       const deck = await api.getDeck(token, deckId);
       const entries = {};
       (deck.cards || []).forEach(({ card, quantity }) => {
-        entries[card.id] = { card, quantity };
+        entries[card.id] = { card, quantity, order: ++addSeqRef.current };
       });
       setDeckEntries(entries);
-      setInitialEntries(entries);
+      setLastAddedId(null);
       setSelectedDeckId(deck.id);
       setDeckType(deck.type || "duel");
       setDeckName(deck.name);
@@ -192,16 +209,19 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
       return;
     }
     setError("");
+    const order = deckEntries[card.id]?.order ?? ++addSeqRef.current;
     setDeckEntries((prev) => ({
       ...prev,
-      [card.id]: { card, quantity: (prev[card.id]?.quantity || 0) + 1 },
+      [card.id]: { card, quantity: (prev[card.id]?.quantity || 0) + 1, order },
     }));
+    setLastAddedId(card.id);
   }
 
   function removeCard(cardId) {
     // The row unmounts without a mouseleave, so close its preview here.
     clearTimeout(previewTimeoutRef.current);
     setPreview(null);
+    if (lastAddedId === cardId) setLastAddedId(null);
     setDeckEntries((prev) => {
       const next = { ...prev };
       delete next[cardId];
@@ -230,6 +250,7 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
       ...prev,
       [cardId]: { ...prev[cardId], quantity: newQuantity },
     }));
+    if (delta > 0) setLastAddedId(cardId);
   }
 
   function handlePreviewEnter(card, rowEl) {
@@ -248,20 +269,9 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
     setPreview(null);
   }
 
-  // Sends only the card quantities that actually changed since the deck was
-  // loaded (or nothing, for a brand-new deck), including removals (quantity 0).
-  async function persistDeckCards(deckId) {
-    for (const cardIdStr of Object.keys(initialEntries)) {
-      if (!deckEntries[cardIdStr]) {
-        await api.setCardQuantity(token, deckId, Number(cardIdStr), 0);
-      }
-    }
-    for (const entry of Object.values(deckEntries)) {
-      const previousQuantity = initialEntries[entry.card.id]?.quantity;
-      if (previousQuantity !== entry.quantity) {
-        await api.setCardQuantity(token, deckId, entry.card.id, entry.quantity);
-      }
-    }
+  // The full card list, sent in one request when saving a deck. Each entry is { card_id, quantity }.
+  function deckCardsPayload() {
+    return Object.values(deckEntries).map(({ card, quantity }) => ({ card_id: card.id, quantity }));
   }
 
   function handleSaveClick() {
@@ -282,8 +292,7 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
     setSaving(true);
     setError("");
     try {
-      await persistDeckCards(selectedDeckId);
-      setInitialEntries(deckEntries);
+      await api.setDeckCards(token, selectedDeckId, deckCardsPayload());
       refreshDecks();
     } catch (err) {
       setError(err.message);
@@ -297,10 +306,8 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
     setSaving(true);
     setError("");
     try {
-      const deck = await api.createDeck(token, deckName.trim(), deckType);
-      await persistDeckCards(deck.id);
+      const deck = await api.createDeck(token, deckName.trim(), deckType, deckCardsPayload());
       setSelectedDeckId(deck.id);
-      setInitialEntries(deckEntries);
       setShowSaveForm(false);
       refreshDecks();
     } catch (err) {
@@ -490,9 +497,26 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
             </div>
 
             <div className="mb-3 flex flex-col gap-2.5">
-              <h3 className="text-sm font-semibold text-white">
-                Mon deck ({totalCount}/{maxDeckSize})
-              </h3>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-white">
+                  Mon deck ({totalCount}/{maxDeckSize})
+                </h3>
+                <div className="flex rounded-lg border border-white/10 bg-white/5 p-0.5" role="group" aria-label="Trier le deck">
+                  {DECK_SORT_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setDeckSort(opt.value)}
+                      aria-pressed={deckSort === opt.value}
+                      className={`appearance-none rounded-md px-2 py-1 text-[11px] font-medium transition ${
+                        deckSort === opt.value ? "bg-indigo-500 text-white" : "text-white/60 hover:text-white"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               {selectedDeckId === null ? (
                 <label className="flex items-center justify-between gap-2 text-xs text-white/60">
                   Type de deck
@@ -524,23 +548,29 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
             </div>
 
             <ul className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
-              {Object.values(deckEntries).length === 0 && (
+              {deckList.length === 0 && (
                 <li className="py-6 text-center text-sm text-white/40">
                   Cliquez sur une carte pour l'ajouter
                 </li>
               )}
-              {Object.values(deckEntries).map(({ card, quantity }) => (
+              {deckList.map(({ card, quantity }) => (
                 <li
                   key={card.id}
+                  ref={card.id === lastAddedId ? lastRowRef : undefined}
                   onMouseEnter={(e) => handlePreviewEnter(card, e.currentTarget)}
                   onMouseLeave={handlePreviewLeave}
                   className={`flex items-center justify-between gap-2 rounded-md border-l-4 px-2 py-1.5 ${
                     TYPE_ROW_STYLES[card.card_type] ?? "border-l-white/20 bg-white/5"
-                  }`}
+                  } ${card.id === lastAddedId ? "ring-1 ring-inset ring-indigo-400" : ""}`}
                 >
                   <span className="min-w-0 flex-1 truncate text-sm font-medium text-white/90" title={card.name}>
                     {card.name}
                   </span>
+                  {card.id === lastAddedId && (
+                    <span className="flex-shrink-0 rounded bg-indigo-500 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
+                      Dernière
+                    </span>
+                  )}
                   <div className="flex flex-shrink-0 items-center gap-1">
                     <button
                       type="button"
