@@ -55,6 +55,12 @@ func (h *WebSocketHandler) ServeWS(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "missing room id", http.StatusBadRequest)
 		return
 	}
+	// Personal chat rooms are only joinable via /ws/me as their owner; answering
+	// "not found" here also hides whether that user's chat is currently open.
+	if ws.IsPersonalRoomID(roomID) {
+		h.reject(w, r, ws.CloseRoomNotFound, "room not found")
+		return
+	}
 	if _, exists := h.hub.GetRoom(roomID); !exists {
 		// e.g. the match ended, or the server restarted and lost its in-memory rooms
 		h.reject(w, r, ws.CloseRoomNotFound, "room not found")
