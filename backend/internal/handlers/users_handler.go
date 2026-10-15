@@ -37,6 +37,10 @@ func (h *UserHandler) UploadAvatar(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "image storage is not configured", http.StatusServiceUnavailable)
 		return
 	}
+	previous, err := h.repo.GetUserByID(userID)
+	if serverErr(w, err) {
+		return
+	}
 
 	// ParseMultipartForm's limit only caps memory (the rest spills to disk),
 	// so cap the body itself; the extra 64KB is room for the multipart framing.
@@ -69,6 +73,7 @@ func (h *UserHandler) UploadAvatar(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not save avatar", http.StatusInternalServerError)
 		return
 	}
+	deleteReplacedAsset(r.Context(), h.imageStore, previous.AvatarUrl, url)
 
 	writeJSON(w, http.StatusOK, toModelUser(user))
 }
@@ -235,7 +240,7 @@ func (h *UserHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 
 	// The account is already gone; a leftover file is worth a log line, not a failed request.
 	if h.imageStore != nil && dbUser.AvatarUrl.Valid {
-		if err := h.imageStore.DeleteUserAvatar(r.Context(), dbUser.AvatarUrl.String); err != nil {
+		if err := h.imageStore.DeleteAsset(r.Context(), dbUser.AvatarUrl.String); err != nil {
 			log.Printf("users: could not delete avatar of deleted user %d: %v", userID, err)
 		}
 	}

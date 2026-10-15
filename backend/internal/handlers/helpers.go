@@ -1,12 +1,28 @@
 package handlers
 
 import (
+	"context"
+	"database/sql"
 	"encoding/json"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/Micares/web-cardgame/internal/services"
 )
+
+// deleteReplacedAsset removes the stored file a new upload replaced. The new
+// URL is already saved by then, so a failure only leaves an orphan file behind.
+func deleteReplacedAsset(ctx context.Context, store *services.ImageStore, previous sql.NullString, current string) {
+	if !previous.Valid || previous.String == "" || previous.String == current {
+		return
+	}
+	if err := store.DeleteAsset(ctx, previous.String); err != nil {
+		log.Printf("storage: could not delete replaced file %s: %v", previous.String, err)
+	}
+}
 
 // parseIDParam extracts an int64 path parameter, writing a 400 response and
 // returning ok=false if it's missing or not a valid integer.

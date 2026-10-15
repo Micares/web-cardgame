@@ -191,6 +191,11 @@ func (h *CardHandler) UploadCardIllustration(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
+	previous, err := h.repo.GetCard(cardID)
+	if err != nil {
+		http.Error(w, "card not found", http.StatusNotFound)
+		return
+	}
 
 	if err := r.ParseMultipartForm(maxAssetBytes); err != nil {
 		http.Error(w, "upload too large or invalid", http.StatusBadRequest)
@@ -220,6 +225,7 @@ func (h *CardHandler) UploadCardIllustration(w http.ResponseWriter, r *http.Requ
 		http.Error(w, "could not save illustration", http.StatusInternalServerError)
 		return
 	}
+	deleteReplacedAsset(r.Context(), h.imageStore, previous.IllustrationUrl, url)
 
 	writeJSON(w, http.StatusOK, toModelCard(card))
 }
@@ -232,6 +238,11 @@ func (h *CardHandler) UploadCardSound(w http.ResponseWriter, r *http.Request) {
 
 	cardID, ok := parseIDParam(w, r, "id", "card id")
 	if !ok {
+		return
+	}
+	previous, err := h.repo.GetCard(cardID)
+	if err != nil {
+		http.Error(w, "card not found", http.StatusNotFound)
 		return
 	}
 
@@ -263,6 +274,7 @@ func (h *CardHandler) UploadCardSound(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not save sound", http.StatusInternalServerError)
 		return
 	}
+	deleteReplacedAsset(r.Context(), h.imageStore, previous.SoundUrl, url)
 
 	writeJSON(w, http.StatusOK, toModelCard(card))
 }
