@@ -26,7 +26,8 @@ var deckTypeMaxSize = map[string]int32{
 }
 
 type DeckHandler struct {
-	repo repository.Repository
+	repo      repository.Repository
+	botUserID int64
 }
 
 func NewDeckHandler(repo repository.Repository) *DeckHandler {
@@ -77,11 +78,15 @@ func toDeckCardResponse(dc db.DeckCard) deckCardResponse {
 }
 
 func (h *DeckHandler) CreateDeck(w http.ResponseWriter, r *http.Request) {
-	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
-	if !ok {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
+	if userID, ok := r.Context().Value(middleware.UserIDKey).(int64); ok {
+		h.createDeckFor(w, r, userID)
 		return
 	}
+	http.Error(w, "unauthorized", http.StatusUnauthorized)
+}
+
+// createDeckFor is CreateDeck acting on userID's decks: the caller's own, or the bot's for the admin routes.
+func (h *DeckHandler) createDeckFor(w http.ResponseWriter, r *http.Request, userID int64) {
 	req, ok := decodeJSON[models.CreateDeckRequest](w, r)
 	if !ok {
 		return
@@ -137,11 +142,15 @@ func validateDeckCards(deckType string, reqCards []models.DeckCardRequest) ([]re
 }
 
 func (h *DeckHandler) GetDeck(w http.ResponseWriter, r *http.Request) {
-	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
-	if !ok {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
+	if userID, ok := r.Context().Value(middleware.UserIDKey).(int64); ok {
+		h.getDeckFor(w, r, userID)
 		return
 	}
+	http.Error(w, "unauthorized", http.StatusUnauthorized)
+}
+
+// getDeckFor is GetDeck acting on userID's decks: the caller's own, or the bot's for the admin routes.
+func (h *DeckHandler) getDeckFor(w http.ResponseWriter, r *http.Request, userID int64) {
 	id, ok := parseIDParam(w, r, "id", "deck id")
 	if !ok {
 		return
@@ -172,11 +181,15 @@ func (h *DeckHandler) GetDeck(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *DeckHandler) ListDecks(w http.ResponseWriter, r *http.Request) {
-	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
-	if !ok {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
+	if userID, ok := r.Context().Value(middleware.UserIDKey).(int64); ok {
+		h.listDecksFor(w, r, userID)
 		return
 	}
+	http.Error(w, "unauthorized", http.StatusUnauthorized)
+}
+
+// listDecksFor is ListDecks acting on userID's decks: the caller's own, or the bot's for the admin routes.
+func (h *DeckHandler) listDecksFor(w http.ResponseWriter, r *http.Request, userID int64) {
 	decks, err := h.repo.ListDecksByUser(userID)
 	if serverErr(w, err) {
 		return
@@ -196,11 +209,15 @@ func (h *DeckHandler) ListDecks(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *DeckHandler) DeleteDeck(w http.ResponseWriter, r *http.Request) {
-	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
-	if !ok {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
+	if userID, ok := r.Context().Value(middleware.UserIDKey).(int64); ok {
+		h.deleteDeckFor(w, r, userID)
 		return
 	}
+	http.Error(w, "unauthorized", http.StatusUnauthorized)
+}
+
+// deleteDeckFor is DeleteDeck acting on userID's decks: the caller's own, or the bot's for the admin routes.
+func (h *DeckHandler) deleteDeckFor(w http.ResponseWriter, r *http.Request, userID int64) {
 	id, ok := parseIDParam(w, r, "id", "deck id")
 	if !ok {
 		return
@@ -291,11 +308,15 @@ func (h *DeckHandler) SetCardQuantity(w http.ResponseWriter, r *http.Request) {
 // SetDeckCards replaces the deck's whole card list in one request, so the deck
 // builder saves with a single call instead of one per changed card.
 func (h *DeckHandler) SetDeckCards(w http.ResponseWriter, r *http.Request) {
-	userID, ok := r.Context().Value(middleware.UserIDKey).(int64)
-	if !ok {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
+	if userID, ok := r.Context().Value(middleware.UserIDKey).(int64); ok {
+		h.setDeckCardsFor(w, r, userID)
 		return
 	}
+	http.Error(w, "unauthorized", http.StatusUnauthorized)
+}
+
+// setDeckCardsFor is SetDeckCards acting on userID's decks: the caller's own, or the bot's for the admin routes.
+func (h *DeckHandler) setDeckCardsFor(w http.ResponseWriter, r *http.Request, userID int64) {
 	deckID, ok := parseIDParam(w, r, "id", "deck id")
 	if !ok {
 		return
