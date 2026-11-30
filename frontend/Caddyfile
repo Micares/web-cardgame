@@ -19,6 +19,7 @@ route {
 	reverse_proxy /users* {$BACKEND_URL}
 	reverse_proxy /messages* {$BACKEND_URL}
 	reverse_proxy /announcements* {$BACKEND_URL}
+	reverse_proxy /admin/* {$BACKEND_URL}
 	reverse_proxy /ws* {$BACKEND_URL}
 
 	root * /app/dist

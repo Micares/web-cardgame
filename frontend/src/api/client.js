@@ -101,6 +101,16 @@ export const api = {
   setDeckCards: (token, deckId, cards) =>
     request(`/decks/${deckId}/cards`, { method: "PUT", token, body: { cards } }),
 
+  // Admin: the decks the bot ("Automate") picks from at random for each game.
+  listBotDecks: (token) => request("/admin/bot/decks", { token }),
+  createBotDeck: (token, name, type, cards = []) =>
+    request("/admin/bot/decks", { method: "POST", token, body: { name, type, cards } }),
+  getBotDeck: (token, deckId) => request(`/admin/bot/decks/${deckId}`, { token }),
+  setBotDeckCards: (token, deckId, cards) =>
+    request(`/admin/bot/decks/${deckId}/cards`, { method: "PUT", token, body: { cards } }),
+  deleteBotDeck: (token, deckId) =>
+    request(`/admin/bot/decks/${deckId}`, { method: "DELETE", token }),
+
   createGame: (token, settings) =>
     request("/games/create", {
       method: "POST",
@@ -147,6 +157,9 @@ export const api = {
     request("/matchmaking/join", { method: "POST", token, body: { mode, deck_id: deckId } }),
   leaveMatchmaking: (token) => request("/matchmaking/leave", { method: "POST", token }),
   getMatchmakingStatus: (token) => request("/matchmaking/status", { token }),
+  // Starts an unranked duel against the bot right away; resolves to { game_id }.
+  playBot: (token, deckId) =>
+    request("/matchmaking/bot", { method: "POST", token, body: { deck_id: deckId } }),
   getMatchHistory: (token) => request("/matchmaking/history", { token }),
 
   listFriends: (token) => request("/friends", { token }),

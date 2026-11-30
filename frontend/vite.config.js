@@ -20,6 +20,7 @@ export default defineConfig({
       '/messages': 'http://localhost:8080',
       '/users': 'http://localhost:8080',
       '/announcements': 'http://localhost:8080',
+      '/admin/': 'http://localhost:8080',
       '/ws': {
         target: 'ws://localhost:8080',
         ws: true,

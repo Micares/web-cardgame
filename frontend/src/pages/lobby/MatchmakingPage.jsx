@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Layers, Loader2, Search, Swords } from "lucide-react";
+import { ArrowLeft, Bot, Layers, Loader2, Search, Swords } from "lucide-react";
 import { api } from "../../api/client";
 import ParallaxBackground from "../../components/shared/ParallaxBackground";
 import ProfileModal from "../../components/shared/ProfileModal";
@@ -97,6 +97,8 @@ export default function MatchmakingPage({
   const [decks, setDecks] = useState(null); // null = loading
   const [selectedDeckId, setSelectedDeckId] = useState(null);
   const [searching, setSearching] = useState(false);
+  const [startingBot, setStartingBot] = useState(false);
+  const [botInSeconds, setBotInSeconds] = useState(null); // countdown to the bot fallback while queued
   const [error, setError] = useState("");
   const [history, setHistory] = useState([]);
   const [profileUserId, setProfileUserId] = useState(null);
@@ -134,7 +136,9 @@ export default function MatchmakingPage({
         if (status.game_id) {
           clearInterval(interval);
           onMatchFoundRef.current(status.game_id);
+          return;
         }
+        setBotInSeconds(status.bot_in_seconds ?? null);
       } catch (err) {
         setError(err.message);
         setSearching(false);
@@ -145,11 +149,24 @@ export default function MatchmakingPage({
 
   async function handleSearch() {
     setError("");
+    setBotInSeconds(null);
     try {
       await api.joinMatchmaking(token, mode, selectedDeckId);
       setSearching(true);
     } catch (err) {
       setError(err.message);
+    }
+  }
+
+  async function handlePlayBot() {
+    setError("");
+    setStartingBot(true);
+    try {
+      const { game_id: gameId } = await api.playBot(token, selectedDeckId);
+      onMatchFoundRef.current(gameId);
+    } catch (err) {
+      setError(err.message);
+      setStartingBot(false);
     }
   }
 
@@ -228,6 +245,17 @@ export default function MatchmakingPage({
               <Search className="h-4 w-4" />
               Rechercher une partie
             </button>
+            {mode === "duel" && (
+              <button
+                type="button"
+                onClick={handlePlayBot}
+                disabled={startingBot}
+                className="-mt-2 flex w-full appearance-none items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/5 py-2.5 text-sm font-medium text-white/80 transition hover:border-indigo-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {startingBot ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bot className="h-4 w-4" />}
+                Affronter l'Automate
+              </button>
+            )}
           </>
         )}
 
@@ -238,6 +266,14 @@ export default function MatchmakingPage({
               <Swords className="h-4 w-4" />
               Recherche d'un adversaire de niveau similaire…
             </p>
+            {botInSeconds !== null && (
+              <p className="flex items-center gap-1.5 text-xs text-white/50">
+                <Bot className="h-3.5 w-3.5" />
+                {botInSeconds > 0
+                  ? `Sans adversaire d'ici ${botInSeconds} s, l'Automate vous affrontera (partie non classée).`
+                  : "L'Automate arrive…"}
+              </p>
+            )}
             <button
               type="button"
               onClick={handleCancel}

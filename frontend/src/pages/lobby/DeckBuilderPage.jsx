@@ -7,6 +7,7 @@ import {
   Minus,
   Plus,
   Search,
+  Trash2,
   X,
 } from "lucide-react";
 import { api } from "../../api/client";
@@ -60,6 +61,23 @@ const RARITY_LABELS = {
   legendary: "Légendaire",
 };
 
+// Where decks are loaded from and saved to: the player's own decks, or (for
+// admins, with botMode) the decks the bot picks from at random each game.
+const PLAYER_DECKS = {
+  list: api.listDecks,
+  get: api.getDeck,
+  create: api.createDeck,
+  setCards: api.setDeckCards,
+};
+const BOT_DECKS = {
+  list: api.listBotDecks,
+  get: api.getBotDeck,
+  create: api.createBotDeck,
+  setCards: api.setBotDeckCards,
+  remove: api.deleteBotDeck,
+};
+const BOT_DECK_SIZE = DECK_TYPE_MAX_SIZE.duel;
+
 function compareCards(a, b, sortBy) {
   switch (sortBy) {
     case "mana_cost":
@@ -77,7 +95,8 @@ function compareCards(a, b, sortBy) {
   }
 }
 
-export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdateUser }) {
+export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdateUser, botMode = false }) {
+  const deckApi = botMode ? BOT_DECKS : PLAYER_DECKS;
   const [cards, setCards] = useState([]);
   const [decks, setDecks] = useState([]);
   const [selectedDeckId, setSelectedDeckId] = useState(null);
@@ -119,8 +138,8 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
   }, [lastAddedId, deckSort]);
 
   function refreshDecks() {
-    api
-      .listDecks(token)
+    deckApi
+      .list(token)
       .then((data) => setDecks(data || []))
       .catch((err) => setError(err.message));
   }
@@ -184,7 +203,7 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
   async function loadDeck(deckId) {
     setError("");
     try {
-      const deck = await api.getDeck(token, deckId);
+      const deck = await deckApi.get(token, deckId);
       const entries = {};
       (deck.cards || []).forEach(({ card, quantity }) => {
         entries[card.id] = { card, quantity, order: ++addSeqRef.current };
@@ -292,7 +311,23 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
     setSaving(true);
     setError("");
     try {
-      await api.setDeckCards(token, selectedDeckId, deckCardsPayload());
+      await deckApi.setCards(token, selectedDeckId, deckCardsPayload());
+      refreshDecks();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteDeck() {
+    const deck = decks.find((d) => d.id === selectedDeckId);
+    if (!deck || !window.confirm(`Supprimer le deck « ${deck.name} » ?`)) return;
+    setSaving(true);
+    setError("");
+    try {
+      await deckApi.remove(token, deck.id);
+      startNewDeck();
       refreshDecks();
     } catch (err) {
       setError(err.message);
@@ -306,7 +341,7 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
     setSaving(true);
     setError("");
     try {
-      const deck = await api.createDeck(token, deckName.trim(), deckType, deckCardsPayload());
+      const deck = await deckApi.create(token, deckName.trim(), deckType, deckCardsPayload());
       setSelectedDeckId(deck.id);
       setShowSaveForm(false);
       refreshDecks();
@@ -323,7 +358,7 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,transparent_0%,rgba(10,10,14,0.55)_60%,rgba(8,6,5,0.92)_100%)]" />
 
       <FloatingHeader
-        title="Deck Builder"
+        title={botMode ? "Decks de l'Automate" : "Deck Builder"}
         onBack={onBack}
         user={user}
         token={token}
@@ -332,6 +367,12 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
       />
 
       <main className="relative z-10 mx-auto max-w-6xl px-4 pb-8 pt-24">
+        {botMode && (
+          <p className="mb-4 rounded-lg border border-indigo-400/30 bg-indigo-500/10 px-3 py-2 text-sm text-indigo-100">
+            À chaque partie, l'Automate pioche au hasard un de ses decks Duel complets ({BOT_DECK_SIZE} cartes).
+            S'il n'en a aucun, il joue une copie du deck de son adversaire.
+          </p>
+        )}
         {error && (
           <p className="mb-4 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
             {error}
@@ -462,7 +503,7 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
             <div className="absolute inset-0 flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-sm">
             <div className="mb-4 border-b border-white/10 pb-4">
               <h3 className="mb-2 text-sm font-semibold uppercase tracking-widest text-white/50">
-                Mes decks
+                {botMode ? "Decks de l'Automate" : "Mes decks"}
               </h3>
               <ul className="flex max-h-40 flex-col gap-1 overflow-y-auto">
                 <li>
@@ -490,6 +531,11 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
                       }`}
                     >
                       {deck.name}
+                      {botMode && deck.card_count !== BOT_DECK_SIZE && (
+                        <span className="ml-1.5 text-xs text-amber-300/80">
+                          (incomplet : {deck.card_count}/{BOT_DECK_SIZE})
+                        </span>
+                      )}
                     </button>
                   </li>
                 ))}
@@ -499,7 +545,7 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
             <div className="mb-3 flex flex-col gap-2.5">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-white">
-                  Mon deck ({totalCount}/{maxDeckSize})
+                  {botMode ? "Deck" : "Mon deck"} ({totalCount}/{maxDeckSize})
                 </h3>
                 <div className="flex rounded-lg border border-white/10 bg-white/5 p-0.5" role="group" aria-label="Trier le deck">
                   {DECK_SORT_OPTIONS.map((opt) => (
@@ -517,7 +563,9 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
                   ))}
                 </div>
               </div>
-              {selectedDeckId === null ? (
+              {botMode ? (
+                <p className="text-xs text-white/50">Type : Duel ({BOT_DECK_SIZE} cartes)</p>
+              ) : selectedDeckId === null ? (
                 <label className="flex items-center justify-between gap-2 text-xs text-white/60">
                   Type de deck
                   <select
@@ -545,6 +593,17 @@ export default function DeckBuilderPage({ token, onBack, user, onLogout, onUpdat
               >
                 {selectedDeckId ? "Enregistrer les modifications" : "Enregistrer le deck"}
               </button>
+              {botMode && selectedDeckId && (
+                <button
+                  type="button"
+                  onClick={handleDeleteDeck}
+                  disabled={saving}
+                  className="flex w-full appearance-none items-center justify-center gap-1.5 rounded-lg border border-red-400/30 bg-red-500/10 py-2 text-sm font-medium text-red-200 transition hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Supprimer ce deck
+                </button>
+              )}
             </div>
 
             <ul className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">

@@ -8,6 +8,8 @@ import FloatingHeader from "../../components/lobby/FloatingHeader";
 const TABS = [
   { id: "cards", label: "Cartes" },
   { id: "announcements", label: "Annonces" },
+  // Not an in-page tab: opens the deck builder on the bot's decks.
+  { id: "bot-decks", label: "Decks de l'Automate" },
 ];
 
 const CARD_TYPES = ["creature", "spell", "equipment", "building"];
@@ -241,7 +243,7 @@ function AnnouncementsPanel({ token }) {
   );
 }
 
-export default function AdminPage({ token, onBack, user, onLogout, onUpdateUser, initialTab = "cards" }) {
+export default function AdminPage({ token, onBack, user, onLogout, onUpdateUser, onOpenBotDecks, initialTab = "cards" }) {
   const [tab, setTab] = useState(initialTab);
   const [cards, setCards] = useState([]);
   const [keywords, setKeywords] = useState([]);
@@ -534,7 +536,7 @@ export default function AdminPage({ token, onBack, user, onLogout, onUpdateUser,
             <button
               key={t.id}
               type="button"
-              onClick={() => setTab(t.id)}
+              onClick={() => (t.id === "bot-decks" ? onOpenBotDecks() : setTab(t.id))}
               className={`appearance-none rounded-full border px-4 py-1.5 text-sm font-medium transition ${
                 tab === t.id
                   ? "border-indigo-400 bg-indigo-500/20 text-white"
