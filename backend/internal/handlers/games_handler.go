@@ -115,6 +115,7 @@ type GameHandler struct {
 	repo       repository.Repository
 	hub        *ws.Hub
 	matchmaker *Matchmaker
+	botUserID  int64
 }
 
 func NewGameHandler(repo repository.Repository, hub *ws.Hub) *GameHandler {
@@ -369,7 +370,9 @@ func (h *GameHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 // errGameAlreadyStarted means a concurrent request installed the room's match first.
 var errGameAlreadyStarted = errors.New("game has already started")
 
-func (h *GameHandler) startGame(gameRow db.Game, players []db.GetPlayersByGameRow) error {
+// startGame deals every seat its deck and installs the live match in the
+// game's room. bots lists the seats played by the server-side bot.
+func (h *GameHandler) startGame(gameRow db.Game, players []db.GetPlayersByGameRow, bots ...int64) error {
 	gameID := gameRow.ID
 	room, ok := h.hub.GetRoom(strconv.FormatInt(gameID, 10))
 	if !ok {
@@ -406,7 +409,7 @@ func (h *GameHandler) startGame(gameRow db.Game, players []db.GetPlayersByGameRo
 		ManaPerTurn:  int(gameRow.ManaPerTurn),
 		MaxMana:      int(gameRow.MaxMana),
 	}
-	if !room.SetState(game.NewState(gameID, statePlayers, turnOrder, h.cardCatalog(), rules)) {
+	if !room.SetStateWithBots(game.NewState(gameID, statePlayers, turnOrder, h.cardCatalog(), rules), bots) {
 		return errGameAlreadyStarted
 	}
 	return nil

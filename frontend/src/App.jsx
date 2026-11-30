@@ -147,7 +147,13 @@ function App() {
       setPage("home");
       return null;
     }
-    pageContent = (<AdminPage token={token} user={user} onLogout={handleLogout} onUpdateUser={handleUpdateUser} initialTab={adminTab} onBack={() => setPage("home")}/>);
+    pageContent = (<AdminPage token={token} user={user} onLogout={handleLogout} onUpdateUser={handleUpdateUser} initialTab={adminTab} onOpenBotDecks={() => setPage("botdecks")} onBack={() => setPage("home")}/>);
+  } else if (page === "botdecks") {
+    if (user.role !== "admin") {
+      setPage("home");
+      return null;
+    }
+    pageContent = (<DeckBuilderPage botMode token={token} user={user} onLogout={handleLogout} onUpdateUser={handleUpdateUser} onBack={() => setPage("admin")}/>);
   } else if (page === "room") {
     pageContent = (
       <RoomPage

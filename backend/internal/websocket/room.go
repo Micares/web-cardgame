@@ -22,6 +22,7 @@ type actionMessage struct {
 
 type stateRequest struct {
 	state *game.State
+	bots  []int64
 	reply chan bool
 }
 
@@ -49,6 +50,14 @@ type Room struct {
 	phaseExpired   chan uint64
 	ranked         bool
 	closed         chan struct{}
+
+	// bots are the seats played by the server-side AI (see game.BotStep).
+	bots          map[int64]bool
+	botTimer      *time.Timer
+	botStepID     uint64
+	botDue        chan uint64
+	seenSpellSeq  int64
+	seenCombatSeq int64
 }
 
 const phaseDuration = 60 * time.Second
@@ -67,6 +76,7 @@ func NewRoom(id string, repo repository.Repository, ranked bool) *Room {
 		phaseExpired: make(chan uint64, 1),
 		ranked:       ranked,
 		closed:       make(chan struct{}),
+		botDue:       make(chan uint64),
 	}
 }
 
@@ -97,12 +107,7 @@ func (r *Room) Run() {
 			}
 			// If the room is now empty and there is no active match in progress, self-remove from the hub.
 			if len(r.clients) == 0 && r.hub != nil && (r.state == nil || r.state.Finished) {
-				if r.phaseTimer != nil {
-					r.phaseTimer.Stop()
-				}
-				r.hub.RemoveRoom(r.ID)
-				log.Printf("[room %s] empty with no active match - removed", r.ID)
-				close(r.closed)
+				r.shutdown()
 				return
 			}
 
@@ -118,6 +123,12 @@ func (r *Room) Run() {
 				continue
 			}
 			r.state = req.state
+			if len(req.bots) > 0 {
+				r.bots = make(map[int64]bool, len(req.bots))
+				for _, id := range req.bots {
+					r.bots[id] = true
+				}
+			}
 			req.reply <- true
 			// Push the freshly-started match to whoever is already connected
 			r.broadcastState()
@@ -139,8 +150,33 @@ func (r *Room) Run() {
 
 		case id := <-r.phaseExpired:
 			r.handlePhaseTimeout(id)
+
+		case id := <-r.botDue:
+			r.runBotStep(id)
+		}
+
+		// A match that ended while nobody was connected (e.g. a player left a
+		// bot game and forfeited on inactivity) gets no unregister event to
+		// trigger the cleanup above, so check here as well.
+		if len(r.clients) == 0 && r.hub != nil && r.state != nil && r.state.Finished {
+			r.shutdown()
+			return
 		}
 	}
+}
+
+// shutdown stops the room's timers, removes it from the hub and releases
+// anyone blocked on it. Only call from Run(), which must return right after.
+func (r *Room) shutdown() {
+	if r.phaseTimer != nil {
+		r.phaseTimer.Stop()
+	}
+	if r.botTimer != nil {
+		r.botTimer.Stop()
+	}
+	r.hub.RemoveRoom(r.ID)
+	log.Printf("[room %s] empty with no active match - removed", r.ID)
+	close(r.closed)
 }
 
 // Join enqueues a client registration (goroutine-safe).
@@ -195,9 +231,15 @@ func (r *Room) IsConnected(userID int64) bool {
 // SetState installs the live game.State for this room once a match starts (goroutine-safe).
 // Returns false if a match was already installed or the room has shut down.
 func (r *Room) SetState(s *game.State) bool {
+	return r.SetStateWithBots(s, nil)
+}
+
+// SetStateWithBots is SetState for a match where the given seats are played
+// by the server-side bot instead of a connected client.
+func (r *Room) SetStateWithBots(s *game.State, bots []int64) bool {
 	reply := make(chan bool, 1)
 	select {
-	case r.setState <- stateRequest{state: s, reply: reply}:
+	case r.setState <- stateRequest{state: s, bots: bots, reply: reply}:
 		return <-reply
 	case <-r.closed:
 		return false
@@ -544,6 +586,7 @@ func (r *Room) broadcastState() {
 			r.sendRaw(client, data)
 		}
 	}
+	r.scheduleBot()
 }
 
 func (r *Room) marshalStateFor(viewerID int64) ([]byte, bool) {

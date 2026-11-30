@@ -71,6 +71,12 @@ func main() {
 	hub := game.NewHub(repo)
 	go hub.Run()
 	gameHandler := handlers.NewGameHandler(repo, hub)
+	if botUserID, err := handlers.EnsureBotUser(repo); err != nil {
+		log.Println("bot: disabled, could not set up the bot account:", err)
+	} else {
+		gameHandler.SetBotUserID(botUserID)
+		deckHandler.SetBotUserID(botUserID)
+	}
 	wsHandler := handlers.NewWebSocketHandler(hub, cfg.AllowedOrigins)
 
 	cors := middleware.NewCORSMiddleware(cfg.AllowedOrigins)
@@ -158,6 +164,9 @@ func main() {
 	http.Handle("GET /matchmaking/status", middleware.Chain(
 		http.HandlerFunc(gameHandler.MatchmakingStatus), cors, middleware.AuthMiddleware,
 	))
+	http.Handle("POST /matchmaking/bot", middleware.Chain(
+		http.HandlerFunc(gameHandler.PlayBot), cors, middleware.AuthMiddleware,
+	))
 	http.Handle("GET /matchmaking/history", middleware.Chain(
 		http.HandlerFunc(gameHandler.MatchHistory), cors, middleware.AuthMiddleware,
 	))
@@ -236,6 +245,23 @@ func main() {
 	))
 	http.Handle("POST /announcements/{id}/deactivate", middleware.Chain(
 		http.HandlerFunc(announcementHandler.DeactivateAnnouncement), cors, middleware.AuthMiddleware, requireAdmin,
+	))
+
+	// Decks played by the bot, managed by admins.
+	http.Handle("GET /admin/bot/decks", middleware.Chain(
+		http.HandlerFunc(deckHandler.ListBotDecks), cors, middleware.AuthMiddleware, requireAdmin,
+	))
+	http.Handle("POST /admin/bot/decks", middleware.Chain(
+		http.HandlerFunc(deckHandler.CreateBotDeck), cors, middleware.AuthMiddleware, requireAdmin,
+	))
+	http.Handle("GET /admin/bot/decks/{id}", middleware.Chain(
+		http.HandlerFunc(deckHandler.GetBotDeck), cors, middleware.AuthMiddleware, requireAdmin,
+	))
+	http.Handle("PUT /admin/bot/decks/{id}/cards", middleware.Chain(
+		http.HandlerFunc(deckHandler.SetBotDeckCards), cors, middleware.AuthMiddleware, requireAdmin,
+	))
+	http.Handle("DELETE /admin/bot/decks/{id}", middleware.Chain(
+		http.HandlerFunc(deckHandler.DeleteBotDeck), cors, middleware.AuthMiddleware, requireAdmin,
 	))
 
 	if err := http.ListenAndServe(":"+port, nil); err != nil {

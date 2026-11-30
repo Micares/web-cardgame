@@ -22,6 +22,11 @@ What the project focuses on:
 Under the hood, a Go backend serves a REST API and the WebSocket game engine,
 and a React/Three.js frontend renders the board.
 
+## Try it
+
+The game is live at **[worktheassembly.com](https://worktheassembly.com/)**:
+create an account and start a match right in your browser, nothing to install.
+
 ## Stack
 
 - **Backend** — Go, `net/http` (stdlib router), WebSocket via
